@@ -1,0 +1,135 @@
+import hmac
+import json
+import logging
+import os
+
+from django.conf import settings
+from django.db.models import Q
+from django.http import JsonResponse
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from . import events, pins, tuya
+from .errors import ApiError
+from .models import Property, SmartLock
+from .tuya import TuyaApiError
+
+logger = logging.getLogger(__name__)
+
+ACTIONS = ["status", "lock", "unlock", *pins.PIN_ACTIONS]
+
+
+def health(request):
+    return JsonResponse({"ok": True})
+
+
+def _authorized_lock(user_id, device_id):
+    """The signed-in admin must own the property the lock belongs to (same rule as before)."""
+    locks = list(SmartLock.objects.filter(device_id=device_id))
+    if not locks:
+        raise ApiError("Smart lock not found.", 404)
+
+    property_ids = {l.property_id for l in locks if l.property_id}
+    if not property_ids:
+        raise ApiError("Smart lock has no associated property.", 403)
+
+    owned = {
+        p.id: p for p in Property.objects.filter(id__in=property_ids).filter(Q(created_by=user_id) | Q(admin_id=user_id))
+    }
+    for lock in locks:
+        if lock.property_id in owned:
+            return lock, owned[lock.property_id]
+
+    raise ApiError("You do not have access to this smart lock.", 403)
+
+
+def _json_secret(name):
+    value = os.environ.get(name)
+    if not value:
+        raise ApiError(f"Missing server setting: {name}", 500)
+    try:
+        return json.loads(value)
+    except ValueError:
+        raise ApiError(f"{name} must contain a valid JSON value.", 500)
+
+
+class TuyaLockView(APIView):
+    """Same request and response shapes as the old Supabase edge function."""
+
+    def post(self, request):
+        try:
+            return self._handle(request)
+        except ApiError as error:
+            return Response({"error": error.message, **error.extra}, status=error.status)
+        except TuyaApiError as error:
+            return Response(
+                {"error": tuya.describe_error(error), "tuyaCode": error.code, "tuyaMessage": error.tuya_message},
+                status=502,
+            )
+        except Exception as error:
+            logger.exception("Lock operation failed")
+            return Response({"error": f"Smart lock operation failed: {str(error)[:200]}"}, status=502)
+
+    def _handle(self, request):
+        if not (settings.TUYA_ACCESS_ID and settings.TUYA_ACCESS_SECRET):
+            raise ApiError("Server configuration is incomplete.", 500)
+
+        body = request.data if isinstance(request.data, dict) else {}
+        action = body.get("action") if isinstance(body.get("action"), str) else "status"
+        device_id = body.get("deviceId").strip() if isinstance(body.get("deviceId"), str) else ""
+
+        if not device_id or len(device_id) > 200:
+            raise ApiError("Invalid device ID.", 400)
+        if action not in ACTIONS:
+            raise ApiError("Unsupported action.", 400)
+
+        lock, owner = _authorized_lock(request.user.id, device_id)
+        verified_device_id = lock.device_id  # only ever use the ID from the database record
+        token = tuya.get_access_token()
+
+        if action in pins.PIN_ACTIONS:
+            result = pins.handle_pin_action(action, body, lock, verified_device_id, token)
+            try:
+                recipients = list(dict.fromkeys(a for a in (owner.created_by, owner.admin_id, request.user.id) if a))
+                pins.record_pin_activity(action, body, lock, request.user.id, recipients)
+            except Exception:
+                logger.exception("Recording PIN activity failed")
+            return Response(result)
+
+        if action == "status":
+            status = tuya.get_device_status(verified_device_id, token)
+            return Response({"success": True, "action": "status", "deviceId": verified_device_id, "status": status})
+
+        prefix = "TUYA_LOCK" if action == "lock" else "TUYA_UNLOCK"
+        code = os.environ.get(f"{prefix}_COMMAND_CODE")
+        if not code:
+            raise ApiError(f"Lock command is not configured ({prefix}_COMMAND_CODE).", 501)
+
+        value = _json_secret(f"{prefix}_COMMAND_VALUE")
+        result = tuya.send_device_command(verified_device_id, token, code, value)
+        return Response({"success": True, "action": action, "deviceId": verified_device_id, "result": result})
+
+
+class SyncEventsView(APIView):
+    """Called every minute by a scheduler with a shared secret (not by a signed-in user)."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        secret = settings.SYNC_SECRET
+        provided = request.headers.get("X-Sync-Secret", "")
+
+        if not secret or not hmac.compare_digest(provided.encode(), secret.encode()):
+            return Response({"error": "Unauthorized."}, status=401)
+
+        body = request.data if isinstance(request.data, dict) else {}
+
+        try:
+            return Response(events.sync_all(debug=body.get("debug") is True))
+        except TuyaApiError as error:
+            return Response({"error": tuya.describe_error(error)}, status=502)
+        except Exception:
+            logger.exception("Event sync failed")
+            return Response({"error": "Event sync failed."}, status=500)

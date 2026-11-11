@@ -1,0 +1,314 @@
+import uuid
+from datetime import datetime, timezone
+from unittest import mock
+
+from Crypto.Cipher import AES
+from Crypto.Util.Padding import pad, unpad
+from django.db import connection
+from django.test import TransactionTestCase, override_settings
+from rest_framework.test import APIClient
+
+from locks import events, notify, pins, tuya
+from locks.models import (ActivityLog, AdminPushToken, AppNotification, EntryLog,
+                          LockPasscode, Property, SmartLock)
+
+SECRET = "s" * 32  # 32-char Tuya access secret
+RAW_KEY = b"0123456789abcdef"  # the key Tuya's ticket hands out
+MODELS = [Property, SmartLock, LockPasscode, EntryLog, ActivityLog, AppNotification, AdminPushToken]
+
+ADMIN = uuid.uuid4()
+OTHER = uuid.uuid4()
+
+
+def fake_supabase(user_id):
+    response = mock.Mock(status_code=200)
+    response.json.return_value = {"id": str(user_id), "email": "a@example.com"}
+    return response
+
+
+class FakeTuya:
+    """Stands in for tuya.request and records every call."""
+
+    def __init__(self, on_lock=None):
+        self.calls = []
+        self.on_lock = on_lock if on_lock is not None else []  # [{"id": "...", "phase": 2}]
+        self.created_password = None
+
+    def __call__(self, method, path, access_token=None, body=None):
+        self.calls.append((method, path, body))
+
+        if path.startswith("/v1.0/token"):
+            return {"result": {"access_token": "tok", "expire_time": 7200}}
+        if path.endswith("/password-ticket"):
+            enc = AES.new(SECRET.encode(), AES.MODE_ECB).encrypt(pad(RAW_KEY, 16)).hex().upper()
+            return {"result": {"ticket_id": "t1", "ticket_key": enc}}
+        if method == "POST" and path.endswith("/door-lock/temp-password"):
+            self.created_password = body["password"]
+            self.on_lock.append({"id": "NEW1", "phase": 1})
+            return {"result": {"id": "NEW1"}}
+        if method == "GET" and path.endswith("/door-lock/temp-passwords"):
+            return {"result": [dict(p) for p in self.on_lock]}
+        if method == "DELETE" and "/temp-passwords/" in path:
+            pid = path.rsplit("/", 1)[1]
+            self.on_lock[:] = [p for p in self.on_lock if p["id"] != pid]
+            return {"result": True}
+        if path.endswith("/temp-passwords/rest-password"):
+            return {"result": True}
+        if path.endswith("/status"):
+            return {"result": [{"code": "residual_electricity", "value": 64}, {"code": "closed_opened", "value": "closed"}]}
+        raise AssertionError(f"Unexpected Tuya call: {method} {path}")
+
+    def deleted_ids(self):
+        return [p.rsplit("/", 1)[1] for m, p, _ in self.calls if m == "DELETE"]
+
+
+@override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET=SECRET, SUPABASE_URL="https://x.supabase.co",
+                   SUPABASE_ANON_KEY="anon", SYNC_SECRET="sync-secret")
+class ApiTests(TransactionTestCase):
+    def setUp(self):
+        with connection.schema_editor() as editor:
+            for model in MODELS:
+                editor.create_model(model)
+        with connection.cursor() as cursor:
+            cursor.execute("create unique index entry_dedupe on entry_logs (admin_id, lock_device_id, tuya_record_id)")
+
+        self.prop = Property.objects.create(name="Villa", created_by=ADMIN, admin_id=None)
+        self.lock = SmartLock.objects.create(property_id=self.prop.id, lock_name="Front door", device_id="dev123")
+        self.client = APIClient()
+        self.cache_patch = mock.patch("locks.auth.cache", mock.Mock(get=lambda k: None, set=lambda *a, **k: None))
+        self.cache_patch.start()
+        self.addCleanup(self.cache_patch.stop)
+        self.tuya = FakeTuya()
+        patcher = mock.patch.object(tuya, "request", self.tuya)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        tuya._token_cache.update(token=None, expires_at=0.0)
+        self.sent = []
+        sender = mock.patch.object(notify, "requests")  # never hit Expo
+        sender.start()
+        self.addCleanup(sender.stop)
+
+    def tearDown(self):
+        with connection.schema_editor() as editor:
+            for model in reversed(MODELS):
+                editor.delete_model(model)
+
+    def call(self, body, user=ADMIN):
+        with mock.patch("locks.auth.requests.get", return_value=fake_supabase(user)):
+            return self.client.post("/api/tuya-lock/", body, format="json", HTTP_AUTHORIZATION="Bearer abc")
+
+    # ---- auth and ownership -------------------------------------------------
+    def test_requires_login(self):
+        response = self.client.post("/api/tuya-lock/", {"deviceId": "dev123"}, format="json")
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("error", response.json())
+
+    def test_rejects_bad_token(self):
+        bad = mock.Mock(status_code=401)
+        with mock.patch("locks.auth.requests.get", return_value=bad):
+            response = self.client.post("/api/tuya-lock/", {"deviceId": "dev123"}, format="json", HTTP_AUTHORIZATION="Bearer nope")
+        self.assertEqual(response.status_code, 401)
+
+    def test_other_admin_gets_403(self):
+        response = self.call({"action": "status", "deviceId": "dev123"}, user=OTHER)
+        self.assertEqual(response.status_code, 403)
+
+    def test_unknown_device_404_and_bad_action_400(self):
+        self.assertEqual(self.call({"action": "status", "deviceId": "nope"}).status_code, 404)
+        self.assertEqual(self.call({"action": "explode", "deviceId": "dev123"}).status_code, 400)
+        self.assertEqual(self.call({"action": "status"}).status_code, 400)
+
+    # ---- status and errors --------------------------------------------------
+    def test_status(self):
+        response = self.call({"action": "status", "deviceId": "dev123"})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["success"])
+        self.assertEqual(data["deviceId"], "dev123")
+        self.assertEqual(data["status"][0]["code"], "residual_electricity")
+
+    def test_tuya_error_is_mapped(self):
+        def boom(*args, **kwargs):
+            if args[1].startswith("/v1.0/token"):
+                return {"result": {"access_token": "tok", "expire_time": 7200}}
+            raise tuya.TuyaApiError(2009, "not support this device", args[1])
+
+        with mock.patch.object(tuya, "request", boom):
+            response = self.call({"action": "pin_create", "deviceId": "dev123"})
+        self.assertEqual(response.status_code, 502)
+        data = response.json()
+        self.assertEqual(data["tuyaCode"], 2009)
+        self.assertIn("not support this device", data["error"])
+
+    # ---- PINs ---------------------------------------------------------------
+    @mock.patch.dict("os.environ", {"TUYA_PIN_LENGTH": "7"})
+    def test_create_pin_replaces_older_ones(self):
+        old = LockPasscode.objects.create(lock_id=self.lock.id, label="old", passcode="1357924", status="active", tuya_password_id="OLD1")
+        self.tuya.on_lock.append({"id": "OLD1", "phase": 2})
+        self.tuya.on_lock.append({"id": "UNTRACKED", "phase": 2})   # made outside the app
+
+        response = self.call({"action": "pin_create", "deviceId": "dev123", "label": "Maria", "replaceOthers": True})
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+
+        self.assertEqual(len(data["pin"]), 7)
+        self.assertTrue(data["pin"].isdigit())
+        # The PIN sent to Tuya decrypts back to the PIN the app received.
+        plain = unpad(AES.new(RAW_KEY, AES.MODE_ECB).decrypt(bytes.fromhex(self.tuya.created_password)), 16)
+        self.assertEqual(plain.decode(), data["pin"])
+
+        self.assertCountEqual(self.tuya.deleted_ids(), ["OLD1", "UNTRACKED"])
+        self.assertNotIn("NEW1", self.tuya.deleted_ids())
+        self.assertEqual(data["failed"], 0)
+        old.refresh_from_db()
+        self.assertEqual(old.status, "revoked")
+        new = LockPasscode.objects.get(id=data["passcodeId"])
+        self.assertEqual((new.status, new.label, new.tuya_password_id), ("active", "Maria", "NEW1"))
+        # Dashboard activity written, and the PIN itself never appears in it.
+        activity = ActivityLog.objects.get(activity_type="pin_created")
+        self.assertNotIn(data["pin"], activity.description)
+
+    def test_create_pin_rejects_bad_window(self):
+        response = self.call({"action": "pin_create", "deviceId": "dev123", "validUntil": "2000-01-01T00:00:00Z"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_revoke_deletes_on_lock_then_marks_revoked(self):
+        row = LockPasscode.objects.create(lock_id=self.lock.id, label="x", passcode="1357924", status="active", tuya_password_id="P9")
+        self.tuya.on_lock.append({"id": "P9", "phase": 2})
+        response = self.call({"action": "pin_revoke", "deviceId": "dev123", "passcodeId": str(row.id)})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.tuya.deleted_ids(), ["P9"])
+        row.refresh_from_db()
+        self.assertEqual(row.status, "revoked")
+
+    def test_failed_delete_keeps_pin_active(self):
+        row = LockPasscode.objects.create(lock_id=self.lock.id, label="x", passcode="1357924", status="active", tuya_password_id="P9")
+        original = self.tuya.__call__
+
+        def failing(method, path, token=None, body=None):
+            if method == "DELETE":
+                raise tuya.TuyaApiError(2328, "operation in progress", path)
+            return original(method, path, token, body)
+
+        with mock.patch.object(tuya, "request", failing):
+            response = self.call({"action": "pin_revoke", "deviceId": "dev123", "passcodeId": str(row.id)})
+        self.assertEqual(response.status_code, 502)
+        row.refresh_from_db()
+        self.assertEqual(row.status, "active")
+
+    def test_reset_all(self):
+        a = LockPasscode.objects.create(lock_id=self.lock.id, label="a", passcode="1357924", status="active", tuya_password_id="A")
+        self.tuya.on_lock += [{"id": "A", "phase": 2}, {"id": "B", "phase": 1}, {"id": "GONE", "phase": 0}]
+        response = self.call({"action": "pin_reset_all", "deviceId": "dev123"})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual((data["remaining"], data["verified"]), (0, True))
+        self.assertCountEqual(self.tuya.deleted_ids(), ["A", "B"])
+        a.refresh_from_db()
+        self.assertEqual(a.status, "revoked")
+
+    def test_reset_all_reports_pins_that_would_not_delete(self):
+        a = LockPasscode.objects.create(lock_id=self.lock.id, label="a", passcode="1357924", status="active", tuya_password_id="A")
+        self.tuya.on_lock.append({"id": "A", "phase": 2})
+        original = self.tuya.__call__
+
+        def stubborn(method, path, token=None, body=None):
+            if method == "DELETE":
+                raise tuya.TuyaApiError(1, "lock offline", path)
+            return original(method, path, token, body)
+
+        with mock.patch.object(tuya, "request", stubborn):
+            response = self.call({"action": "pin_reset_all", "deviceId": "dev123"})
+        data = response.json()
+        self.assertEqual(data["remaining"], 1)
+        a.refresh_from_db()
+        self.assertEqual(a.status, "active")   # not marked revoked while still on the lock
+
+    # ---- events -------------------------------------------------------------
+    def test_event_sync_dedupes_and_notifies_once(self):
+        now_s = int(datetime.now(timezone.utc).timestamp())
+
+        def fake(method, path, token=None, body=None):
+            if path.startswith("/v1.0/token"):
+                return {"result": {"access_token": "tok", "expire_time": 7200}}
+            if path.endswith("/dev123"):
+                return {"result": {"online": True}}
+            if path.endswith("/status"):
+                return {"result": [{"code": "residual_electricity", "value": 8}]}
+            if "open-logs" in path:
+                return {"result": {"logs": [{"log_id": "L1", "update_time": now_s, "status": {"code": "unlock_password", "value": 3}}]}}
+            if "alarm-logs" in path:
+                return {"result": {"records": []}}
+            raise AssertionError(path)
+
+        captured = []
+        with mock.patch.object(tuya, "request", fake), \
+             mock.patch.object(events, "send_notices", lambda n: captured.append(list(n))):
+            first = events.sync_all()
+            second = events.sync_all()
+
+        self.assertTrue(first["success"])
+        self.assertEqual(EntryLog.objects.count(), 1)
+        entry = EntryLog.objects.get()
+        self.assertEqual((entry.event_type, entry.access_method, entry.result), ("unlock", "unlock_password", "success"))
+        self.assertEqual(ActivityLog.objects.filter(activity_type="door_unlocked").count(), 1)
+        titles = [n.title for batch in captured for n in batch]
+        self.assertEqual(titles.count("Door unlocked"), 1)          # not repeated on the second run
+        self.assertEqual(titles.count("Battery critically low"), 1)  # 8% -> one alert, then cooldown
+        self.lock.refresh_from_db()
+        self.assertEqual(self.lock.battery_level, 8)
+
+    def test_sync_endpoint_needs_secret(self):
+        self.assertEqual(self.client.post("/api/internal/sync-events/", {}, format="json").status_code, 401)
+        self.assertEqual(self.client.post("/api/internal/sync-events/", {}, format="json", HTTP_X_SYNC_SECRET="wrong").status_code, 401)
+        with mock.patch.object(events, "sync_all", return_value={"success": True, "locks": 0}):
+            ok = self.client.post("/api/internal/sync-events/", {}, format="json", HTTP_X_SYNC_SECRET="sync-secret")
+        self.assertEqual(ok.status_code, 200)
+
+
+from locks.models import Guest  # noqa: E402
+
+
+@override_settings(FORM_SECRET="form-secret")
+class GuestFormTests(TransactionTestCase):
+    def setUp(self):
+        with connection.schema_editor() as editor:
+            for model in [Property, ActivityLog, AppNotification, AdminPushToken, Guest]:
+                editor.create_model(model)
+        self.prop = Property.objects.create(name="Villa", created_by=ADMIN)
+        self.client = APIClient()
+        patcher = mock.patch.object(notify, "requests")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        with connection.schema_editor() as editor:
+            for model in [Guest, AdminPushToken, AppNotification, ActivityLog, Property]:
+                editor.delete_model(model)
+
+    def post(self, body, secret="form-secret"):
+        return self.client.post("/api/guest-registration/", body, format="json", HTTP_X_FORM_SECRET=secret)
+
+    def good(self, **kw):
+        d = {"propertyId": str(self.prop.id), "firstName": "Maria", "lastName": "Cruz", "email": "m@x.com",
+             "checkIn": "2026-12-01T14:00:00Z", "checkOut": "2026-12-03T11:00:00Z"}
+        d.update(kw)
+        return d
+
+    def test_requires_secret(self):
+        self.assertEqual(self.post(self.good(), secret="bad").status_code, 401)
+
+    def test_creates_reserved_guest_once(self):
+        r = self.post(self.good())
+        self.assertEqual(r.status_code, 201, r.content)
+        g = Guest.objects.get()
+        self.assertEqual((g.status, g.created_by, g.payment_status), ("reserved", ADMIN, "pending"))
+        self.assertTrue(g.booking_reference.startswith("SEC-"))
+        self.assertEqual(AppNotification.objects.count(), 1)
+        self.assertTrue(self.post(self.good()).json()["duplicate"])
+        self.assertEqual(Guest.objects.count(), 1)
+
+    def test_validation(self):
+        self.assertEqual(self.post(self.good(checkOut="2026-11-01T00:00:00Z")).status_code, 400)
+        self.assertEqual(self.post(self.good(email="nope")).status_code, 400)
+        self.assertEqual(self.post(self.good(propertyId=str(uuid.uuid4()))).status_code, 404)

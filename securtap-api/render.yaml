@@ -1,0 +1,57 @@
+# Render Blueprint (repo root = Django project). In Render choose New > Blueprint.
+# Region and plan are plain values below: change them here (e.g. plan: starter)
+# and re-sync the Blueprint. Every env var can also be edited in the dashboard.
+services:
+  - type: web
+    name: securtap-api
+    runtime: python
+    region: singapore
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: TUYA_ACCESS_ID
+        sync: false
+      - key: TUYA_ACCESS_SECRET
+        sync: false
+      - key: TUYA_API_BASE_URL
+        value: https://openapi-sg.iotbing.com
+      - key: TUYA_PIN_LENGTH
+        value: "7"
+      - key: TUYA_LOCK_COMMAND_CODE
+        sync: false
+      - key: TUYA_LOCK_COMMAND_VALUE
+        sync: false
+      - key: TUYA_UNLOCK_COMMAND_CODE
+        sync: false
+      - key: TUYA_UNLOCK_COMMAND_VALUE
+        sync: false
+      - key: SYNC_SECRET
+        sync: false
+      - key: FORM_SECRET
+        sync: false
+      - key: EVENT_LOOKBACK_MINUTES
+        value: "15"
+      - key: BATTERY_LOW_PERCENT
+        value: "20"
+      - key: BATTERY_CRITICAL_PERCENT
+        value: "10"
+      - key: BATTERY_RESET_PERCENT
+        value: "30"
+      - key: PIN_MAX_DAYS
+        value: "365"
+      - key: PIN_DEFAULT_HOURS
+        value: "24"

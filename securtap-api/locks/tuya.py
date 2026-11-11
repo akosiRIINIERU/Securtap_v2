@@ -1,0 +1,200 @@
+"""Tuya Cloud client: request signing, access token, device status/commands."""
+import hashlib
+import hmac
+import json
+import logging
+import threading
+import time
+import uuid
+from urllib.parse import quote
+
+import requests
+from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
+_token_lock = threading.Lock()
+_token_cache = {"token": None, "expires_at": 0.0}
+
+
+class TuyaApiError(Exception):
+    def __init__(self, code, tuya_message, path, http_status=502):
+        super().__init__(f"Tuya API request failed (code {code}).")
+        self.code = code
+        self.tuya_message = tuya_message
+        self.path = path
+        self.http_status = http_status
+
+
+def numeric_code(code):
+    try:
+        return int(code)
+    except (TypeError, ValueError):
+        return None
+
+
+def describe_error(error):
+    code = numeric_code(error.code)
+
+    if code == 1114:
+        return ("Tuya blocked this server IP. Disable the Cloud authorization IP allowlist on the "
+                "Tuya cloud project, or allowlist this server's IP.")
+    if code == 1106:
+        return ("Tuya denied access to this lock. In Cloud > Development > your project > Devices, "
+                "confirm the lock is listed, authorize IoT Core on this project, use the Tuya device_id "
+                "(not the UUID), and match TUYA_API_BASE_URL to the lock's data center.")
+    if code == 40001900:
+        return ("Tuya IoT Core has no space permission for this lock. Transfer the lock into a space "
+                "that belongs to this project, then retry.")
+    if code == 2328:
+        return "The lock is busy with an earlier operation. Wait about a minute, touch the lock to wake it, and try again."
+    if code == 2010:
+        return "Tuya could not find this device ID in the configured data center."
+    if error.tuya_message:
+        return f"Tuya rejected the lock request: {error.tuya_message}."
+    return "Smart lock operation failed. Check the server logs."
+
+
+def should_try_next(error):
+    return isinstance(error, TuyaApiError) and numeric_code(error.code) in (1106, 2010, 28841105, 40001900)
+
+
+def encode_id(device_id):
+    return quote(device_id, safe="")
+
+
+def request(method, path_and_query, access_token=None, body=None):
+    timestamp = str(int(time.time() * 1000))
+    nonce = str(uuid.uuid4())
+
+    # Sign exactly the body string that is sent.
+    body_text = "" if body is None else json.dumps(body, separators=(",", ":"), ensure_ascii=False)
+    content_hash = hashlib.sha256(body_text.encode("utf-8")).hexdigest()
+    string_to_sign = "\n".join([method, content_hash, "", path_and_query])
+
+    sign_content = (
+        settings.TUYA_ACCESS_ID + (access_token or "") + timestamp + nonce + string_to_sign
+    )
+    sign = hmac.new(
+        settings.TUYA_ACCESS_SECRET.encode("utf-8"), sign_content.encode("utf-8"), hashlib.sha256
+    ).hexdigest().upper()
+
+    headers = {
+        "client_id": settings.TUYA_ACCESS_ID,
+        "sign": sign,
+        "sign_method": "HMAC-SHA256",
+        "t": timestamp,
+        "nonce": nonce,
+    }
+    if access_token:
+        headers["access_token"] = access_token
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+
+    response = requests.request(
+        method,
+        f"{settings.TUYA_API_BASE_URL}{path_and_query}",
+        headers=headers,
+        data=body_text.encode("utf-8") if body is not None else None,
+        timeout=settings.HTTP_TIMEOUT_TUYA,
+    )
+
+    try:
+        data = response.json()
+    except ValueError:
+        logger.error("Tuya returned a non-JSON response (HTTP %s) for %s", response.status_code, path_and_query)
+        raise RuntimeError("Tuya returned an invalid response.")
+
+    if not response.ok or data.get("success") is False:
+        logger.error(
+            "Tuya API request failed: http=%s path=%s code=%s message=%s",
+            response.status_code, path_and_query, data.get("code"), data.get("msg") or data.get("message"),
+        )
+        raise TuyaApiError(data.get("code"), data.get("msg") or data.get("message"), path_and_query, response.status_code)
+
+    return data
+
+
+def get_access_token():
+    """Tuya tokens last about 2 hours, so reuse one instead of asking every time."""
+    with _token_lock:
+        now = time.time()
+        if _token_cache["token"] and now < _token_cache["expires_at"]:
+            return _token_cache["token"]
+
+        data = request("GET", "/v1.0/token?grant_type=1")
+        result = data.get("result") or {}
+        token = result.get("access_token")
+
+        if not isinstance(token, str) or not token:
+            raise RuntimeError("Tuya did not return an access token.")
+
+        lifetime = float(result.get("expire_time") or settings.TUYA_TOKEN_DEFAULT_LIFETIME)
+        _token_cache["token"] = token
+        _token_cache["expires_at"] = now + max(60.0, lifetime - 120.0)
+        return token
+
+
+def try_attempts(attempts, access_token):
+    """Try each (name, method, path, body) in turn while the error means 'wrong API for this device'."""
+    last_error = None
+
+    for name, method, path, body in attempts:
+        try:
+            result = request(method, path, access_token, body)
+            logger.info("Tuya device API succeeded: %s", name)
+            return result
+        except TuyaApiError as error:
+            last_error = error
+            if not should_try_next(error):
+                raise
+            logger.warning("Tuya device API failed (%s); trying fallback. code=%s", name, error.code)
+
+    raise last_error
+
+
+def normalize_status(data):
+    result = data.get("result")
+
+    if isinstance(result, list):
+        if result and isinstance(result[0], dict) and isinstance(result[0].get("status"), list):
+            return result[0]["status"]
+        return result
+
+    if isinstance(result, dict) and isinstance(result.get("properties"), list):
+        return [{"code": item.get("code"), "value": item.get("value")} for item in result["properties"]]
+
+    return result
+
+
+def get_device_status(device_id, access_token):
+    i = encode_id(device_id)
+    data = try_attempts(
+        [
+            ("smart-home-status", "GET", f"/v1.0/devices/{i}/status", None),
+            ("iot-03-status", "GET", f"/v1.0/iot-03/devices/{i}/status", None),
+            ("iot-03-multi-status", "GET", f"/v1.0/iot-03/devices/status?device_ids={i}", None),
+            ("iot-core-v2-properties", "GET", f"/v2.0/cloud/thing/{i}/shadow/properties", None),
+        ],
+        access_token,
+    )
+    return normalize_status(data)
+
+
+def send_device_command(device_id, access_token, code, value):
+    i = encode_id(device_id)
+    commands = {"commands": [{"code": code, "value": value}]}
+    data = try_attempts(
+        [
+            ("smart-home-commands", "POST", f"/v1.0/devices/{i}/commands", commands),
+            ("iot-03-commands", "POST", f"/v1.0/iot-03/devices/{i}/commands", commands),
+            (
+                "iot-core-v2-issue",
+                "POST",
+                f"/v2.0/cloud/thing/{i}/shadow/properties/issue",
+                {"properties": json.dumps({code: value})},
+            ),
+        ],
+        access_token,
+    )
+    return data.get("result")
