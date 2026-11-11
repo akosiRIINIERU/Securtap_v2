@@ -61,3 +61,7 @@ Stop the old Supabase one: `select cron.unschedule('lock-events-sync');`
 
 Restart the Render service after changing env vars, and restart Expo (`npx expo start -c`) after changing `.env`.
 Still in code on purpose: table/column names, notification wording, colors and layout.
+
+## Restored app files
+The app folder is now complete (restored from the original repo): all screens, `NetworkStatus`, `ThemeContext`, `app.json` (with the `expo-notifications` plugin added), assets and `package.json`.
+Before push notifications work on Android: run `npx eas init` (writes `extra.eas.projectId` into `app.json`), add your Firebase `google-services.json` and set `"googleServicesFile": "./google-services.json"` under `android` in `app.json`. Then `npm install` and `npx expo start -c`.
