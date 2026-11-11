@@ -13,14 +13,18 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { supabase, getSupabaseErrorMessage } from '../lib/supabase';
-import { APP_NAME, AUTH_CONFIRM_URL } from '../constants';
+import { api, getErrorMessage } from '../lib/api';
+import { APP_NAME } from '../constants';
 
+// type: 'signup' (confirm a new account) or 'recovery' (forgot password).
 export default function OtpVerificationScreen({
   email,
+  type = 'signup',
   onVerified,
   onBackToSignUp,
+  backLabel = 'Back to Registration',
 }) {
+  const isRecovery = type === 'recovery';
   const [token, setToken] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -40,7 +44,7 @@ export default function OtpVerificationScreen({
     if (!/^\d{6}$/.test(cleanToken)) {
       Alert.alert(
         'Invalid Code',
-        'Please enter the six-digit code sent to your Gmail.'
+        'Please enter the six-digit code sent to your email.'
       );
       return;
     }
@@ -48,16 +52,16 @@ export default function OtpVerificationScreen({
     setLoading(true);
 
     try {
-      const { data, error } = await supabase.auth.verifyOtp({
+      const { data, error } = await api.auth.verifyOtp({
         email: cleanEmail,
         token: cleanToken,
-        type: 'signup',
+        type,
       });
 
       if (error) {
         Alert.alert(
           'Verification Failed',
-          getSupabaseErrorMessage(error)
+          getErrorMessage(error)
         );
         return;
       }
@@ -65,18 +69,20 @@ export default function OtpVerificationScreen({
       if (!data?.user) {
         Alert.alert(
           'Verification Incomplete',
-          'Supabase did not return a verified user. Please try again.'
+          'The server did not return a verified account. Please try again.'
         );
         return;
       }
 
-      Alert.alert(
-        'Email Verified',
-        `Your ${APP_NAME} email has been verified successfully.`
-      );
+      if (!isRecovery) {
+        Alert.alert(
+          'Email Verified',
+          `Your ${APP_NAME} email has been verified successfully.`
+        );
+      }
 
       // Let App.js update its authentication screen.
-      // Supabase's auth-state listener should handle the new session.
+      // The auth-state listener in App.js picks up the new session.
       if (typeof onVerified === 'function') {
         onVerified(data);
       }
@@ -85,7 +91,7 @@ export default function OtpVerificationScreen({
 
       Alert.alert(
         'Verification Error',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setLoading(false);
@@ -106,15 +112,15 @@ export default function OtpVerificationScreen({
     setResending(true);
 
     try {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
+      const { error } = await api.auth.resend({
+        type,
         email: cleanEmail,
       });
 
       if (error) {
         Alert.alert(
           'Unable to Resend',
-          getSupabaseErrorMessage(error)
+          getErrorMessage(error)
         );
         return;
       }
@@ -123,14 +129,14 @@ export default function OtpVerificationScreen({
 
       Alert.alert(
         'New Code Requested',
-        'Check your Gmail inbox and spam folder. Use the latest code you receive.'
+        'Check your inbox and spam folder. Use the latest code you receive.'
       );
     } catch (error) {
       console.error('Resend OTP error:', error);
 
       Alert.alert(
         'Resend Error',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setResending(false);
@@ -157,11 +163,13 @@ export default function OtpVerificationScreen({
           </Text>
 
           <Text style={styles.title}>
-            Verify Your Gmail
+            {isRecovery ? 'Reset Your Password' : 'Verify Your Email'}
           </Text>
 
           <Text style={styles.subtitle}>
-            Enter the six-digit verification code sent to:
+            {isRecovery
+              ? 'Enter the six-digit reset code sent to:'
+              : 'Enter the six-digit verification code sent to:'}
           </Text>
 
           <Text style={styles.email}>
@@ -200,7 +208,7 @@ export default function OtpVerificationScreen({
               <ActivityIndicator color="#ffffff" />
             ) : (
               <Text style={styles.primaryButtonText}>
-                Verify Account
+                {isRecovery ? 'Continue' : 'Verify Account'}
               </Text>
             )}
           </TouchableOpacity>
@@ -235,13 +243,13 @@ export default function OtpVerificationScreen({
               color="#111111"
             />
             <Text style={styles.backButtonText}>
-              Back to Registration
+              {backLabel}
             </Text>
           </TouchableOpacity>
 
           <Text style={styles.infoText}>
-            Use the latest 6-digit code, or open the confirmation
-            link sent to Gmail. That link opens {AUTH_CONFIRM_URL}.
+            Use the latest 6-digit code. It expires in 15 minutes.
+            If you cannot find the email, check your spam folder.
           </Text>
         </View>
       </KeyboardAvoidingView>

@@ -12,10 +12,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import {
-  supabase,
-  getSupabaseErrorMessage,
-} from '../lib/supabase';
-import { APP_NAME, AUTH_RESET_URL } from '../constants';
+  api,
+  getErrorMessage,
+} from '../lib/api';
+import { APP_NAME } from '../constants';
+import OtpVerificationScreen from './OtpVerificationScreen';
 
 export default function LoginScreen({
   onLoginSuccess,
@@ -28,6 +29,9 @@ export default function LoginScreen({
 
   const [loading, setLoading] = useState(false);
   const [forgotLoading, setForgotLoading] = useState(false);
+  // { email, type } while the user enters an emailed code
+  // (type 'recovery' for a password reset, 'signup' for an unverified account).
+  const [codeStep, setCodeStep] = useState(null);
 
   // =========================
   // LOGIN
@@ -48,7 +52,7 @@ export default function LoginScreen({
       setLoading(true);
 
       const { data, error } =
-        await supabase.auth.signInWithPassword({
+        await api.auth.signInWithPassword({
           email: cleanEmail,
           password,
         });
@@ -56,9 +60,16 @@ export default function LoginScreen({
       if (error) {
         console.error('Login error:', error);
 
+        if (error.code === 'email_not_confirmed') {
+          // The server emailed a fresh code; verifying it signs the user in.
+          Alert.alert('Verify Your Email', getErrorMessage(error));
+          setCodeStep({ email: cleanEmail, type: 'signup' });
+          return;
+        }
+
         Alert.alert(
           'Login Failed',
-          getSupabaseErrorMessage(error)
+          getErrorMessage(error)
         );
 
         return;
@@ -72,7 +83,7 @@ export default function LoginScreen({
 
       Alert.alert(
         'Login Error',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setLoading(false);
@@ -106,33 +117,29 @@ const handleForgotPassword = async () => {
   try {
     setForgotLoading(true);
 
-    const { error } = await supabase.auth.resetPasswordForEmail(
-      cleanEmail,
-      {
-        redirectTo: AUTH_RESET_URL,
-      }
-    );
+    const { error } = await api.auth.resetPasswordForEmail(cleanEmail);
 
     if (error) {
       console.error('Password recovery error:', error);
 
       Alert.alert(
         'Unable to Send Reset Email',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
       return;
     }
 
     Alert.alert(
-      'Reset Email Requested',
-      `If an account exists for ${cleanEmail}, open the reset link in your email. Open the link on this device to securely choose a new password in ${APP_NAME}.`
+      'Reset Code Requested',
+      `If an account exists for ${cleanEmail}, we emailed a 6-digit code. Enter it on the next screen to choose a new password.`
     );
+    setCodeStep({ email: cleanEmail, type: 'recovery' });
   } catch (error) {
     console.error('Unexpected password recovery error:', error);
 
     Alert.alert(
       'Reset Error',
-      getSupabaseErrorMessage(error)
+      getErrorMessage(error)
     );
   } finally {
     setForgotLoading(false);
@@ -143,6 +150,17 @@ const handleForgotPassword = async () => {
   // =========================
   // UI
   // =========================
+
+  if (codeStep) {
+    return (
+      <OtpVerificationScreen
+        email={codeStep.email}
+        type={codeStep.type}
+        backLabel="Back to Sign In"
+        onBackToSignUp={() => setCodeStep(null)}
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>

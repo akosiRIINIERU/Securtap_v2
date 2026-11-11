@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import { supabase, getSupabaseErrorMessage } from '../lib/supabase';
+import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
 import { APP_NAME } from '../constants';
 
@@ -38,7 +38,7 @@ export default function PropertiesScreen({ navigation }) {
       const {
         data: { user },
         error: userError,
-      } = await supabase.auth.getUser();
+      } = await api.auth.getUser();
 
       if (userError) {
         throw userError;
@@ -49,7 +49,7 @@ export default function PropertiesScreen({ navigation }) {
         return;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('properties')
         .select('*')
         .order('created_at', {
@@ -66,7 +66,7 @@ export default function PropertiesScreen({ navigation }) {
 
       Alert.alert(
         'Unable to Load Properties',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setLoading(false);
@@ -77,7 +77,7 @@ export default function PropertiesScreen({ navigation }) {
   useEffect(() => {
     loadProperties();
 
-    const channel = supabase
+    const channel = api
       .channel('properties-realtime')
       .on(
         'postgres_changes',
@@ -102,7 +102,7 @@ export default function PropertiesScreen({ navigation }) {
       });
 
     return () => {
-      supabase.removeChannel(channel);
+      api.removeChannel(channel);
     };
   }, [loadProperties]);
 
@@ -129,7 +129,7 @@ export default function PropertiesScreen({ navigation }) {
       const {
         data: { user },
         error: userError,
-      } = await supabase.auth.getUser();
+      } = await api.auth.getUser();
 
       if (userError) {
         throw userError;
@@ -145,7 +145,7 @@ export default function PropertiesScreen({ navigation }) {
 
       // property_name is required by the database.
       // name is also populated for compatibility with the current UI.
-      const { error } = await supabase
+      const { error } = await api
         .from('properties')
         .insert({
           property_name: cleanName,
@@ -172,7 +172,7 @@ export default function PropertiesScreen({ navigation }) {
     } catch (error) {
       console.error('Add property error:', error);
 
-      console.error('Supabase error details:', {
+      console.error('API error details:', {
         code: error?.code,
         message: error?.message,
         details: error?.details,
@@ -181,7 +181,7 @@ export default function PropertiesScreen({ navigation }) {
 
       Alert.alert(
         'Unable to Add Property',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setAdding(false);
@@ -205,7 +205,7 @@ export default function PropertiesScreen({ navigation }) {
     }
     try {
       setAdding(true);
-      const { error } = await supabase.from('properties').update({
+      const { error } = await api.from('properties').update({
         property_name: cleanName,
         name: cleanName,
         address: address.trim() || null,
@@ -215,7 +215,7 @@ export default function PropertiesScreen({ navigation }) {
       // Unit numbers are stored in property_units, not on the property itself.
       const cleanUnit = unitNumber.trim();
       if (cleanUnit) {
-        const { error: unitError } = await supabase.from('property_units').insert({
+        const { error: unitError } = await api.from('property_units').insert({
           property_id: editingProperty.id,
           unit_name: cleanUnit,
           unit_number: cleanUnit,
@@ -228,7 +228,7 @@ export default function PropertiesScreen({ navigation }) {
       Alert.alert('Property Updated', 'Property details were saved.');
     } catch (error) {
       console.error('Update property error:', error);
-      Alert.alert('Unable to Save Changes', getSupabaseErrorMessage(error));
+      Alert.alert('Unable to Save Changes', getErrorMessage(error));
     } finally {
       setAdding(false);
     }

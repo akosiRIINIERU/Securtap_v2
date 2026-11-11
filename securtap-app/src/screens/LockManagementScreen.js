@@ -15,9 +15,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import {
-  supabase,
-  getSupabaseErrorMessage,
-} from '../lib/supabase';
+  api,
+  getErrorMessage,
+} from '../lib/api';
 import { invokeTuyaLock, summarizeLockStatus } from '../lib/tuya';
 import { useTheme } from '../context/ThemeContext';
 import { APP_NAME, PIN_DURATIONS, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
@@ -79,7 +79,7 @@ export default function LockManagementScreen() {
       const {
         data: { user },
         error: authError,
-      } = await supabase.auth.getUser();
+      } = await api.auth.getUser();
 
       if (authError) throw authError;
 
@@ -88,7 +88,7 @@ export default function LockManagementScreen() {
         return;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('smart_locks')
         .select(LOCK_COLUMNS)
         .order('created_at', { ascending: false });
@@ -101,7 +101,7 @@ export default function LockManagementScreen() {
 
       Alert.alert(
         'Unable to Load Locks',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setLoading(false);
@@ -113,7 +113,7 @@ export default function LockManagementScreen() {
       const {
         data: { user },
         error: authError,
-      } = await supabase.auth.getUser();
+      } = await api.auth.getUser();
 
       if (authError) throw authError;
 
@@ -122,7 +122,7 @@ export default function LockManagementScreen() {
         return;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('properties')
         .select('id, property_name, name')
         .order('property_name', { ascending: true });
@@ -135,7 +135,7 @@ export default function LockManagementScreen() {
 
       Alert.alert(
         'Unable to Load Properties',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     }
   }, []);
@@ -144,7 +144,7 @@ export default function LockManagementScreen() {
     loadLocks();
     loadProperties();
 
-    const channel = supabase
+    const channel = api
       .channel('smart-locks-realtime')
       .on(
         'postgres_changes',
@@ -185,7 +185,7 @@ export default function LockManagementScreen() {
 
     return () => {
       clearInterval(poll);
-      supabase.removeChannel(channel);
+      api.removeChannel(channel);
     };
   }, [loadLocks, loadProperties]);
 
@@ -206,7 +206,7 @@ export default function LockManagementScreen() {
 
     const updatedAt = new Date().toISOString();
 
-    const { error } = await supabase
+    const { error } = await api
       .from('smart_locks')
       .update({
         status: nextStatus,
@@ -273,7 +273,7 @@ export default function LockManagementScreen() {
         action === 'status'
           ? 'Connection Failed'
           : 'Command Failed',
-        error?.message || getSupabaseErrorMessage(error)
+        error?.message || getErrorMessage(error)
       );
     } finally {
       setBusyLockId('');
@@ -316,7 +316,7 @@ export default function LockManagementScreen() {
       const {
         data: { user },
         error: authError,
-      } = await supabase.auth.getUser();
+      } = await api.auth.getUser();
 
       if (authError) throw authError;
 
@@ -330,7 +330,7 @@ export default function LockManagementScreen() {
 
       const now = new Date().toISOString();
 
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('smart_locks')
         .insert({
           property_id: propertyId,
@@ -375,7 +375,7 @@ export default function LockManagementScreen() {
 
         Alert.alert(
           'Lock Saved — Connection Pending',
-          `${cleanName} was saved, but its initial Tuya status check failed.\n\n${connectError?.message || 'Check the Tuya Edge Function and device configuration.'}`
+          `${cleanName} was saved, but its initial Tuya status check failed.\n\n${connectError?.message || 'Check the server settings on Render and the device ID.'}`
         );
       }
     } catch (error) {
@@ -383,7 +383,7 @@ export default function LockManagementScreen() {
 
       Alert.alert(
         'Unable to Register Lock',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setSaving(false);
@@ -391,14 +391,14 @@ export default function LockManagementScreen() {
   };
 
   const reloadPins = async (lock) => {
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('lock_passcodes')
       .select('id, label, passcode, status, valid_from, valid_until, created_at, guest_id, tuya_password_id')
       .eq('lock_id', lock.id)
       .order('created_at', { ascending: false });
 
     if (error) {
-      Alert.alert('Unable to load PINs', getSupabaseErrorMessage(error));
+      Alert.alert('Unable to load PINs', getErrorMessage(error));
       setPasscodes([]);
     } else {
       setPasscodes(data || []);
@@ -419,7 +419,7 @@ export default function LockManagementScreen() {
       (!p.valid_until || new Date(p.valid_until).getTime() > Date.now())
   );
 
-  // Runs a PIN action on the Tuya lock through the Edge Function.
+  // Runs a PIN action on the Tuya lock through the SecurTap server.
   const runPinAction = async (params, failTitle) => {
     const deviceId = selectedLock?.device_id || selectedLock?.tuya_device_id;
 
@@ -435,7 +435,7 @@ export default function LockManagementScreen() {
       await reloadPins(selectedLock);
       return result;
     } catch (e) {
-      Alert.alert(failTitle, e?.message || getSupabaseErrorMessage(e));
+      Alert.alert(failTitle, e?.message || getErrorMessage(e));
       return null;
     } finally {
       setPinBusy(false);
@@ -593,8 +593,8 @@ export default function LockManagementScreen() {
   const removeLock = (lock) => Alert.alert('Remove lock from SECURTAP?', 'This removes the database record and associated PIN/NFC/fingerprint records according to your foreign-key rules. It does not unpair the lock from Tuya or erase credentials on the physical lock.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Remove record', style: 'destructive', onPress: async () => {
-      const { error } = await supabase.from('smart_locks').delete().eq('id', lock.id);
-      if (error) Alert.alert('Unable to remove lock', getSupabaseErrorMessage(error));
+      const { error } = await api.from('smart_locks').delete().eq('id', lock.id);
+      if (error) Alert.alert('Unable to remove lock', getErrorMessage(error));
       else { setSelectedLock(null); await loadLocks(); }
     } },
   ]);
@@ -954,7 +954,7 @@ export default function LockManagementScreen() {
                 }}
               >
                 No properties found. Create a property first or check
-                your Supabase access policies.
+                that you are signed in with the right account.
               </Text>
             ) : (
               <ScrollView

@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { APP_NAME } from '../constants';
 
 const FILTERS = ['All', 'Granted', 'Denied'];
@@ -30,7 +30,7 @@ export default function EntryLogsScreen() {
     try {
       setError('');
 
-      const { data, error: queryError } = await supabase
+      const { data, error: queryError } = await api
         .from('entry_logs')
         .select(
           'id, guest_name, event_type, access_method, result, event_time, lock_device_id, property_id'
@@ -53,7 +53,7 @@ export default function EntryLogsScreen() {
   useEffect(() => {
     loadLogs();
 
-    const channel = supabase
+    const channel = api
       .channel('entry-logs-screen')
       .on(
         'postgres_changes',
@@ -69,7 +69,7 @@ export default function EntryLogsScreen() {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      api.removeChannel(channel);
     };
   }, [loadLogs]);
 

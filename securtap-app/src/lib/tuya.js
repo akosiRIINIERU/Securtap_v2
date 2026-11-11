@@ -1,5 +1,5 @@
 
-import { supabase } from './supabase';
+import { getAccessToken } from './api';
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '../constants';
 
 function formatTuyaFunctionError(parsed, fallbackError, httpStatus) {
@@ -20,7 +20,7 @@ function formatTuyaFunctionError(parsed, fallbackError, httpStatus) {
 
   return (
     fallbackError?.message ||
-    'The Smart Lock function failed. Check Supabase logs.'
+    'The Smart Lock request failed. Check the server logs on Render.'
   );
 }
 
@@ -35,18 +35,10 @@ export async function invokeTuyaLock({
       throw new Error('EXPO_PUBLIC_API_URL is not set. Add it to your .env file and restart Expo.');
     }
 
-    // 1. Check the Supabase session (login still uses Supabase).
-    const {
-      data: { session },
-      error: sessionError,
-    } = await supabase.auth.getSession();
+    // 1. Get the signed-in admin's token (refreshed automatically when needed).
+    const accessToken = await getAccessToken();
 
-    if (sessionError) {
-      console.error('Supabase session error:', sessionError.message);
-      throw new Error('Unable to verify your session. Please log in again.');
-    }
-
-    if (!session?.access_token) {
+    if (!accessToken) {
       throw new Error('Please log in again.');
     }
 
@@ -61,7 +53,7 @@ export async function invokeTuyaLock({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           ...params,

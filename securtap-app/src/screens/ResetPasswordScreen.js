@@ -9,7 +9,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { supabase, getSupabaseErrorMessage } from '../lib/supabase';
+import { api, getErrorMessage } from '../lib/api';
 import { APP_NAME } from '../constants';
 
 export default function ResetPasswordScreen({ onPasswordUpdated }) {
@@ -45,14 +45,14 @@ export default function ResetPasswordScreen({ onPasswordUpdated }) {
     try {
       setLoading(true);
 
-      const { error } = await supabase.auth.updateUser({
+      const { error } = await api.auth.updateUser({
         password,
       });
 
       if (error) {
         Alert.alert(
           'Password Reset Failed',
-          getSupabaseErrorMessage(error)
+          getErrorMessage(error)
         );
         return;
       }
@@ -74,7 +74,7 @@ export default function ResetPasswordScreen({ onPasswordUpdated }) {
     } catch (error) {
       Alert.alert(
         'Reset Error',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setLoading(false);

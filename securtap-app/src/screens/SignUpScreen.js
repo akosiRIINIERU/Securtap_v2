@@ -11,8 +11,9 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { supabase, getSupabaseErrorMessage } from '../lib/supabase';
-import { APP_NAME, AUTH_CONFIRM_URL } from '../constants';
+import { api, getErrorMessage } from '../lib/api';
+import { APP_NAME } from '../constants';
+import OtpVerificationScreen from './OtpVerificationScreen';
 
 export default function SignUpScreen({
   onBackToLogin,
@@ -22,6 +23,8 @@ export default function SignUpScreen({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  // Set after a successful sign-up: shows the code entry screen.
+  const [pendingEmail, setPendingEmail] = useState('');
 
   const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
@@ -88,33 +91,36 @@ export default function SignUpScreen({
     setLoading(true);
 
     try {
-      const { data, error } = await supabase.auth.signUp({
+      const { data, error } = await api.auth.signUp({
         email: cleanEmail,
         password,
         options: {
           data: {
             full_name: cleanName,
           },
-          emailRedirectTo: AUTH_CONFIRM_URL,
         },
       });
 
       if (error) {
         console.error('Sign up error:', error);
 
+        if (error.code === 'email_send_failed') {
+          // The account exists; let the user request the code again.
+          Alert.alert('Email Not Sent', getErrorMessage(error));
+          setPendingEmail(cleanEmail);
+          return;
+        }
+
         Alert.alert(
           'Sign Up Failed',
-          getSupabaseErrorMessage(error)
+          getErrorMessage(error)
         );
         return;
       }
 
-      if (data?.user && !data?.session) {
-        Alert.alert(
-          'Check Your Email',
-          `We sent a confirmation link to ${cleanEmail}. Open it on this device to verify your email. The app should complete confirmation automatically; if it returns to sign-in, sign in normally.`,
-          [{ text: 'Back to Sign In', onPress: onBackToLogin }]
-        );
+      if (data?.user) {
+        // A 6-digit code was emailed; verifying it signs the user in.
+        setPendingEmail(cleanEmail);
         return;
       }
 
@@ -127,12 +133,22 @@ export default function SignUpScreen({
 
       Alert.alert(
         'Sign Up Error',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setLoading(false);
     }
   };
+
+  if (pendingEmail) {
+    return (
+      <OtpVerificationScreen
+        email={pendingEmail}
+        type="signup"
+        onBackToSignUp={() => setPendingEmail('')}
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>

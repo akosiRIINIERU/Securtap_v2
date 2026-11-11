@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
-import { supabase } from './supabase';
+import { api } from './api';
 
 // Show alerts even while the app is open.
 Notifications.setNotificationHandler({
@@ -54,7 +54,7 @@ export async function registerForPush(userId) {
 
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
 
-    const { error } = await supabase.from('admin_push_tokens').upsert(
+    const { error } = await api.from('admin_push_tokens').upsert(
       {
         admin_id: userId,
         expo_push_token: token,
@@ -84,7 +84,7 @@ export async function unregisterPush() {
       return;
     }
 
-    await supabase
+    await api
       .from('admin_push_tokens')
       .delete()
       .eq('expo_push_token', currentToken);

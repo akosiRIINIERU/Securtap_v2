@@ -7,7 +7,7 @@
  * Nothing needs editing in this file. Script properties:
  *   API_URL        required  https://YOUR-SERVICE.onrender.com/api/guest-registration/
  *   FORM_SECRET    required  same value as FORM_SECRET on Render
- *   PROPERTY_ID    required  property UUID from the Supabase properties table
+ *   PROPERTY_ID    required  property id (Render > securtap-db > PSQL: select id, name from properties;)
  *   TIMEZONE_OFFSET optional default +08:00
  *   CHECK_IN_TIME   optional default 14:00:00
  *   CHECK_OUT_TIME  optional default 11:00:00

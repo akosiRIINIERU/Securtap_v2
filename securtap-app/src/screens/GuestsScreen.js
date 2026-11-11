@@ -22,9 +22,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import {
-  supabase,
-  getSupabaseErrorMessage,
-} from '../lib/supabase';
+  api,
+  getErrorMessage,
+} from '../lib/api';
 
 import { useTheme } from '../context/ThemeContext';
 
@@ -259,7 +259,7 @@ export default function GuestsScreen() {
     loadData();
     loadRetentionSetting();
 
-    const channel = supabase
+    const channel = api
       .channel(
         'guests-screen-realtime'
       )
@@ -285,7 +285,7 @@ export default function GuestsScreen() {
       );
 
     return () => {
-      supabase.removeChannel(
+      api.removeChannel(
         channel
       );
     };
@@ -307,7 +307,7 @@ export default function GuestsScreen() {
       const {
         data,
         error,
-      } = await supabase
+      } = await api
         .from('guests')
         .select('*')
         .order(
@@ -324,7 +324,7 @@ export default function GuestsScreen() {
         );
 
         setErrorMessage(
-          getSupabaseErrorMessage(
+          getErrorMessage(
             error
           )
         );
@@ -345,7 +345,7 @@ export default function GuestsScreen() {
       setGuests([]);
 
       setErrorMessage(
-        getSupabaseErrorMessage(
+        getErrorMessage(
           error
         )
       );
@@ -356,7 +356,7 @@ export default function GuestsScreen() {
     const {
       data,
       error,
-    } = await supabase
+    } = await api
       .from('properties')
       .select(
         'id, name, address'
@@ -381,7 +381,7 @@ export default function GuestsScreen() {
     const {
       data,
       error,
-    } = await supabase
+    } = await api
       .from('property_units')
       .select('*')
       .order(
@@ -409,14 +409,14 @@ export default function GuestsScreen() {
         user,
       },
     } =
-      await supabase.auth.getUser();
+      await api.auth.getUser();
 
     if (!user) return;
 
     const {
       data,
       error,
-    } = await supabase
+    } = await api
       .from('admin_settings')
       .select(
         'guest_data_retention_months'
@@ -467,7 +467,7 @@ export default function GuestsScreen() {
           user,
         },
       } =
-        await supabase.auth.getUser();
+        await api.auth.getUser();
 
       if (!user) {
         throw new Error(
@@ -477,7 +477,7 @@ export default function GuestsScreen() {
 
       const {
         error,
-      } = await supabase
+      } = await api
         .from('admin_settings')
         .upsert(
           {
@@ -519,7 +519,7 @@ export default function GuestsScreen() {
     } catch (error) {
       Alert.alert(
         'Unable to Save',
-        getSupabaseErrorMessage(
+        getErrorMessage(
           error
         )
       );
@@ -722,7 +722,7 @@ export default function GuestsScreen() {
       const {
         data: { user },
       } =
-        await supabase.auth.getUser();
+        await api.auth.getUser();
 
       if (!user) {
         throw new Error(
@@ -742,7 +742,7 @@ export default function GuestsScreen() {
       const {
         data,
         error,
-      } = await supabase
+      } = await api
         .from('guests')
         .insert({
           property_id:
@@ -835,7 +835,7 @@ export default function GuestsScreen() {
 
       Alert.alert(
         'Registration Failed',
-        getSupabaseErrorMessage(
+        getErrorMessage(
           error
         )
       );
@@ -848,7 +848,7 @@ export default function GuestsScreen() {
     try {
       const now = new Date().toISOString();
 
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('guests')
         .update({
           status: 'checked_in',
@@ -867,7 +867,7 @@ export default function GuestsScreen() {
         current.map((item) => (item.id === guest.id ? data : item))
       );
     } catch (error) {
-      Alert.alert('Check-in Failed', getSupabaseErrorMessage(error));
+      Alert.alert('Check-in Failed', getErrorMessage(error));
     }
   }
 
@@ -910,7 +910,7 @@ export default function GuestsScreen() {
       const {
         data,
         error,
-      } = await supabase
+      } = await api
         .from('guests')
         .update({
           status:
@@ -962,7 +962,7 @@ export default function GuestsScreen() {
 
       Alert.alert(
         'Checkout Failed',
-        getSupabaseErrorMessage(
+        getErrorMessage(
           error
         )
       );

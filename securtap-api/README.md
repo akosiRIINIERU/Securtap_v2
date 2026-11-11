@@ -1,39 +1,44 @@
-# SecurTap backend (Django REST Framework)
+# SecurTap backend (Django REST Framework on Render)
 
-Replaces the two Supabase Edge Functions (`tuya-lock-status`, `lock-events-sync`).
-The mobile app calls this API for lock status, lock/unlock, PIN management, and
-the scheduled event/battery check that sends push notifications.
+The app talks only to this API. It handles:
+- **Sign-in** (`accounts/`): email + password, 6-digit email codes for sign-up and password reset,
+  short-lived access tokens with rotating refresh tokens.
+- **Data** (`locks/data.py`): table reads and writes for the app, limited to the signed-in admin's
+  properties (the job Supabase Row Level Security used to do).
+- **Locks** (`locks/views.py`, `pins.py`): Tuya lock status, lock/unlock and PIN management.
+- **Events** (`locks/events.py`): the scheduled door-event and battery check that sends push notifications.
+- **Guest registration** from the Google Form (`locks/guests.py`).
 
-## What stays on Supabase (for now)
-- **Login** (Supabase Auth). Django verifies each request's token with Supabase.
-- **Postgres database.** Django connects to the same tables with `DATABASE_URL`.
-- The app's direct reads (dashboard, guests, properties, logs) and push-token saving.
+Django owns the database: `python manage.py migrate` creates and updates the tables. On Render it runs
+every time the service starts (see `render.yaml` at the repo root).
 
-Because Django connects as the database owner, it bypasses Row Level Security.
-Access is enforced in code instead: every lock request checks that the signed-in
-admin created or administers the lock's property (`locks/views.py`,
-`_authorized_lock`). Keep `DATABASE_URL` secret.
+## Run locally
+```
+cd securtap-api
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env    # then edit; EMAIL_PROVIDER=console prints codes to the terminal
+export DJANGO_SECRET_KEY=dev DJANGO_DEBUG=true ALLOWED_HOSTS=*
+python manage.py migrate
+python manage.py runserver 0.0.0.0:8000
+```
+Without `DATABASE_URL` it uses a local `db.sqlite3`. Point the app at it with
+`EXPO_PUBLIC_API_URL=http://<your-computer-ip>:8000`.
 
 ## Run the tests
 ```
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: DATABASE_SSL=false python manage.py test locks
+DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 ```
-**Never run `python manage.py migrate` against your real database.** The models
-map tables that already exist; Django does not manage them.
 
 ## Deploy on Render
-1. Put the `backend/` folder and `render.yaml` in your Git repo (render.yaml at the repo root). Push to GitHub.
-2. Render dashboard: **New > Blueprint**, pick the repo. It creates `securtap-api` (Singapore, free plan).
-3. Fill the environment variables Render asks for (values from your Supabase and Tuya settings):
-   - `DATABASE_URL`: Supabase > Connect > **Session pooler** connection string (the direct one is IPv6-only and often fails from Render).
-   - `SUPABASE_URL`, `SUPABASE_ANON_KEY`: same as in the app.
-   - `TUYA_ACCESS_ID`, `TUYA_ACCESS_SECRET`, and the four lock/unlock command values if you use them.
-   - `SYNC_SECRET`: any long random string.
-4. When it is live, open `https://<your-service>.onrender.com/api/health/`. You should see `{"ok": true}`.
-5. In the app, set `EXPO_PUBLIC_API_URL` to that URL (or edit `API_BASE_URL` in `src/constants.js`) and rebuild.
+See `SETUP.md` at the repo root. In short: Render > New > Blueprint > pick the repo, then fill in
+`BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` and the Tuya values.
+
+## Email
+`EMAIL_PROVIDER`:
+- `brevo` (default on Render): HTTPS API, works on the free plan. Needs `BREVO_API_KEY` and a verified `EMAIL_FROM_ADDRESS`.
+- `smtp`: e.g. Gmail with an app password. Render blocks SMTP ports on free instances, so this needs a paid one.
+- `console`: prints emails to the log.
 
 ## Scheduled notifications
 Make any scheduler send this once a minute (for example a free cron-job.org job):
@@ -41,16 +46,23 @@ Make any scheduler send this once a minute (for example a free cron-job.org job)
 POST https://<your-service>.onrender.com/api/internal/sync-events/
 Header: X-Sync-Secret: <your SYNC_SECRET>
 ```
-This also keeps the free Render service awake (free services sleep after 15 idle minutes and take about a minute to wake).
+This also deletes guest records past their retention date and keeps the free service awake
+(free services sleep after 15 idle minutes and take about a minute to wake).
 Add `{"debug": true}` as the JSON body once to see what Tuya returns for your lock.
-Alternative: a Render Cron Job running `python manage.py sync_lock_events`.
-
-## Cut over from Supabase Edge Functions
-After Django works from the app:
-1. Stop the old scheduler: `select cron.unschedule('lock-events-sync');`
-2. Delete the edge functions `tuya-lock-status` and `lock-events-sync` in Supabase, and remove their secrets.
 
 ## API
-`POST /api/tuya-lock/` (header `Authorization: Bearer <Supabase access token>`)
-Body: `{ "action": "status|lock|unlock|pin_create|pin_modify|pin_revoke|pin_regenerate|pin_reset_all", "deviceId": "...", ... }`
-Same request and response shapes as the old edge function.
+Auth (`/api/auth/`): `signup/`, `verify/`, `resend/`, `recover/`, `login/`, `refresh/`, `logout/`, `user/` (GET, PATCH).
+
+Data (`/api/data/<table>/`, header `Authorization: Bearer <access token>`):
+```
+GET    ?select=a,b&col=eq.value&order=col.desc&limit=5
+POST   body: row or [rows]          (?on_conflict=col for upsert)
+PATCH  ?id=eq.<uuid>  body: changes
+DELETE ?id=eq.<uuid>
+GET    /api/data/changes/?tables=a,b   -> stamps the app polls to refresh screens
+```
+Tables: properties, property_units, smart_locks, lock_passcodes (read-only), guests, activity_logs
+(read-only), entry_logs (read-only), app_notifications, admin_settings, admin_push_tokens.
+
+Locks: `POST /api/tuya-lock/` with
+`{ "action": "status|lock|unlock|pin_create|pin_modify|pin_revoke|pin_regenerate|pin_reset_all", "deviceId": "...", ... }`

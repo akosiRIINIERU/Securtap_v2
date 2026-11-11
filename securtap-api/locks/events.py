@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from django.conf import settings
 
 from . import tuya
-from .models import ActivityLog, EntryLog, Property, SmartLock
+from .models import ActivityLog, EntryLog, Guest, Property, SmartLock
 from .notify import Notice, send_notices
 from .tuya import TuyaApiError, encode_id
 
@@ -244,7 +244,8 @@ def _sync_lock(lock, recipients, token, debug):
             errors.append({"api": "activity_logs", "message": str(error)})
 
     if updates:
-        SmartLock.objects.filter(id=lock.id).update(**updates)
+        # updated_at lets the app's change check notice the new battery/online state.
+        SmartLock.objects.filter(id=lock.id).update(**updates, updated_at=datetime.now(timezone.utc))
 
     send_notices(notices)
     report["notificationsSent"] = len(notices)
@@ -274,4 +275,17 @@ def sync_all(debug=False):
             logger.exception("Lock sync failed for %s", lock.id)
             reports.append({"lock": lock.lock_name, "error": _err(error).get("message")})
 
-    return {"success": True, "locks": len(reports), **({"reports": reports} if debug else {})}
+    purged = purge_expired_guests()
+
+    return {"success": True, "locks": len(reports), "guestsPurged": purged, **({"reports": reports} if debug else {})}
+
+
+def purge_expired_guests():
+    """Delete checked-out guest records whose retention period has ended."""
+    try:
+        deleted, _ = Guest.objects.filter(deletion_scheduled_at__isnull=False,
+                                          deletion_scheduled_at__lte=datetime.now(timezone.utc)).delete()
+        return deleted
+    except Exception:
+        logger.exception("Purging expired guests failed")
+        return 0

@@ -1,0 +1,553 @@
+// Client for the SecurTap Django API on Render.
+//
+// It keeps the small part of the supabase-js interface the screens used, so
+// screen code reads the same:
+//   api.auth.signInWithPassword / signUp / verifyOtp / resend / getSession /
+//     getUser / updateUser / resetPasswordForEmail / signOut / onAuthStateChange
+//   api.from('table').select().eq().order().limit().single() / insert / update / upsert / delete
+//   api.channel(name).on('postgres_changes', { table }, cb).subscribe()
+//     -> polls /api/data/changes/ and calls cb when that table changes
+// Every call resolves to { data, error } like supabase-js.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
+import { API_BASE_URL, REQUEST_TIMEOUT_MS, CHANGE_POLL_INTERVAL_MS } from '../constants';
+
+const SESSION_KEY = '@securtap_session';
+const REFRESH_MARGIN_SECONDS = 60;
+
+export class ApiError extends Error {
+  constructor(message, { code = null, status = null } = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// HTTP
+// ---------------------------------------------------------------------------
+
+async function request(path, { method = 'GET', body, token } = {}) {
+  if (!API_BASE_URL) {
+    throw new ApiError(
+      'EXPO_PUBLIC_API_URL is not set. Add it to your .env file and restart Expo with: npx expo start -c',
+      { code: 'config' }
+    );
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new ApiError(
+        'The server took too long to answer. It may be waking up. Try again in a minute.',
+        { code: 'timeout' }
+      );
+    }
+    throw new ApiError('Could not reach the SecurTap server. Check your internet connection.', {
+      code: 'network',
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Not JSON (for example an HTML error page while the server starts).
+  }
+
+  if (!response.ok) {
+    throw new ApiError(data?.error || `Request failed (HTTP ${response.status}).`, {
+      code: data?.code || null,
+      status: response.status,
+    });
+  }
+
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// Session storage and refresh
+// ---------------------------------------------------------------------------
+
+let session = null;
+let sessionLoaded = null;
+let refreshing = null;
+const listeners = new Set();
+
+function loadSession() {
+  if (!sessionLoaded) {
+    sessionLoaded = AsyncStorage.getItem(SESSION_KEY)
+      .then((raw) => {
+        session = raw ? JSON.parse(raw) : null;
+      })
+      .catch(() => {
+        session = null;
+      });
+  }
+  return sessionLoaded;
+}
+
+async function saveSession(next, event) {
+  session = next;
+  try {
+    if (next) {
+      await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    } else {
+      await AsyncStorage.removeItem(SESSION_KEY);
+    }
+  } catch (error) {
+    console.warn('Saving session failed:', error?.message);
+  }
+  if (event) {
+    listeners.forEach((cb) => {
+      try {
+        cb(event, next);
+      } catch (error) {
+        console.error('Auth listener error:', error);
+      }
+    });
+  }
+}
+
+async function refreshSession() {
+  if (!session?.refresh_token) {
+    return null;
+  }
+  if (!refreshing) {
+    const refreshToken = session.refresh_token;
+    refreshing = request('/api/auth/refresh/', {
+      method: 'POST',
+      body: { refresh_token: refreshToken },
+    })
+      .then(async (result) => {
+        await saveSession(result.session, 'TOKEN_REFRESHED');
+        return result.session;
+      })
+      .catch(async (error) => {
+        if (error.status === 401) {
+          // The refresh token is no longer valid: sign out locally.
+          await saveSession(null, 'SIGNED_OUT');
+          return null;
+        }
+        // Offline or server waking up: keep the session and try again later.
+        return session;
+      })
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
+
+async function currentSession() {
+  await loadSession();
+  if (!session) {
+    return null;
+  }
+  const now = Math.floor(Date.now() / 1000);
+  if (!session.expires_at || session.expires_at - REFRESH_MARGIN_SECONDS <= now) {
+    return refreshSession();
+  }
+  return session;
+}
+
+// Signed-in request: adds the token and retries once after a refresh on 401.
+async function authed(path, options = {}) {
+  const active = await currentSession();
+  if (!active?.access_token) {
+    throw new ApiError('Your session has expired. Please log in again.', { code: 'no_session', status: 401 });
+  }
+  try {
+    return await request(path, { ...options, token: active.access_token });
+  } catch (error) {
+    if (error.status !== 401) {
+      throw error;
+    }
+    const renewed = await refreshSession();
+    if (!renewed?.access_token || renewed.access_token === active.access_token) {
+      throw error;
+    }
+    return request(path, { ...options, token: renewed.access_token });
+  }
+}
+
+// Wraps a promise into supabase-style { data, error }.
+async function wrap(fn) {
+  try {
+    return { data: await fn(), error: null };
+  } catch (error) {
+    return { data: null, error: error instanceof Error ? error : new ApiError(String(error)) };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+
+const auth = {
+  // Returns the saved session right away (no network wait at app start, which
+  // matters while a free Render instance wakes up). An expired access token is
+  // refreshed in the background and on the next API call.
+  async getSession() {
+    return wrap(async () => {
+      await loadSession();
+      const now = Math.floor(Date.now() / 1000);
+      if (session && (!session.expires_at || session.expires_at - REFRESH_MARGIN_SECONDS <= now)) {
+        refreshSession();
+      }
+      return { session };
+    });
+  },
+
+  async getUser() {
+    return wrap(async () => {
+      const active = await currentSession();
+      return { user: active?.user ?? null };
+    });
+  },
+
+  onAuthStateChange(callback) {
+    listeners.add(callback);
+    loadSession().then(() => {
+      if (listeners.has(callback)) callback('INITIAL_SESSION', session);
+    });
+    return {
+      data: {
+        subscription: { unsubscribe: () => listeners.delete(callback) },
+      },
+    };
+  },
+
+  async signInWithPassword({ email, password }) {
+    return wrap(async () => {
+      const result = await request('/api/auth/login/', { method: 'POST', body: { email, password } });
+      await saveSession(result.session, 'SIGNED_IN');
+      return { user: result.user, session: result.session };
+    });
+  },
+
+  async signUp({ email, password, options = {} }) {
+    return wrap(async () => {
+      const result = await request('/api/auth/signup/', {
+        method: 'POST',
+        body: { email, password, full_name: options?.data?.full_name || '' },
+      });
+      return { user: result.user, session: null };
+    });
+  },
+
+  // type: 'signup' (confirm a new account) or 'recovery' (forgot password).
+  async verifyOtp({ email, token, type = 'signup' }) {
+    return wrap(async () => {
+      const result = await request('/api/auth/verify/', {
+        method: 'POST',
+        body: { email, token, type },
+      });
+      await saveSession(result.session, type === 'recovery' ? 'PASSWORD_RECOVERY' : 'SIGNED_IN');
+      return { user: result.user, session: result.session };
+    });
+  },
+
+  async resend({ type = 'signup', email }) {
+    return wrap(() => request('/api/auth/resend/', { method: 'POST', body: { type, email } }));
+  },
+
+  async resetPasswordForEmail(email) {
+    return wrap(() => request('/api/auth/recover/', { method: 'POST', body: { email } }));
+  },
+
+  async updateUser({ password, data } = {}) {
+    return wrap(async () => {
+      const body = {};
+      if (password !== undefined) body.password = password;
+      if (data !== undefined) body.data = data;
+      const result = await authed('/api/auth/user/', { method: 'PATCH', body });
+      // A password change returns a fresh session (other devices are signed out).
+      const next = result.session || { ...session, user: result.user };
+      await saveSession(next, 'USER_UPDATED');
+      return { user: result.user };
+    });
+  },
+
+  async signOut() {
+    await loadSession();
+    const refreshToken = session?.refresh_token;
+    await saveSession(null, 'SIGNED_OUT');
+    if (refreshToken) {
+      try {
+        await request('/api/auth/logout/', { method: 'POST', body: { refresh_token: refreshToken } });
+      } catch {
+        // Already signed out locally; the server token expires on its own.
+      }
+    }
+    return { error: null };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Tables
+// ---------------------------------------------------------------------------
+
+function formatValue(value) {
+  if (value === null || value === undefined) return 'null';
+  return String(value);
+}
+
+class Query {
+  constructor(table) {
+    this.table = table;
+    this.method = 'GET';
+    this.body = undefined;
+    this.columns = null;
+    this.filters = [];
+    this.orders = [];
+    this.limitCount = null;
+    this.onConflict = null;
+    this.mode = null; // 'single' | 'maybe'
+  }
+
+  select(columns = '*') {
+    const list = Array.isArray(columns) ? columns.join(',') : String(columns);
+    this.columns = list.replace(/\s+/g, '');
+    return this;
+  }
+
+  insert(values) {
+    this.method = 'POST';
+    this.body = values;
+    return this;
+  }
+
+  upsert(values, { onConflict } = {}) {
+    this.method = 'POST';
+    this.body = values;
+    this.onConflict = onConflict || null;
+    return this;
+  }
+
+  update(values) {
+    this.method = 'PATCH';
+    this.body = values;
+    return this;
+  }
+
+  delete() {
+    this.method = 'DELETE';
+    return this;
+  }
+
+  eq(column, value) {
+    this.filters.push([column, `eq.${formatValue(value)}`]);
+    return this;
+  }
+
+  neq(column, value) {
+    this.filters.push([column, `neq.${formatValue(value)}`]);
+    return this;
+  }
+
+  in(column, values) {
+    this.filters.push([column, `in.(${(values || []).map(formatValue).join(',')})`]);
+    return this;
+  }
+
+  is(column, value) {
+    if (value === null) this.filters.push([column, 'is.null']);
+    return this;
+  }
+
+  order(column, { ascending = true } = {}) {
+    this.orders.push(`${column}.${ascending ? 'asc' : 'desc'}`);
+    return this;
+  }
+
+  limit(count) {
+    this.limitCount = count;
+    return this;
+  }
+
+  single() {
+    this.mode = 'single';
+    return this;
+  }
+
+  maybeSingle() {
+    this.mode = 'maybe';
+    return this;
+  }
+
+  buildPath() {
+    const parts = [];
+    const add = (key, value) => parts.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`);
+    if (this.columns) add('select', this.columns);
+    this.filters.forEach(([key, value]) => add(key, value));
+    if (this.orders.length) add('order', this.orders.join(','));
+    if (this.limitCount != null) add('limit', this.limitCount);
+    if (this.onConflict) add('on_conflict', this.onConflict);
+    return `/api/data/${encodeURIComponent(this.table)}/${parts.length ? `?${parts.join('&')}` : ''}`;
+  }
+
+  async execute() {
+    const result = await wrap(() =>
+      authed(this.buildPath(), { method: this.method, body: this.body })
+    );
+    if (result.error) return result;
+
+    let data = result.data;
+    if (this.method === 'DELETE') {
+      return { data: null, error: null, count: data?.deleted ?? 0 };
+    }
+
+    if (this.mode) {
+      const rows = Array.isArray(data) ? data : [];
+      if (rows.length > 1 || (this.mode === 'single' && rows.length === 0)) {
+        return {
+          data: null,
+          error: new ApiError(
+            rows.length === 0 ? 'The record was not found or you do not have access to it.' : 'More than one record matched.',
+            { code: 'PGRST116' }
+          ),
+        };
+      }
+      data = rows[0] ?? null;
+    }
+
+    return { data, error: null };
+  }
+
+  then(resolve, reject) {
+    return this.execute().then(resolve, reject);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Live updates (polling)
+// ---------------------------------------------------------------------------
+
+class Channel {
+  constructor(name) {
+    this.name = name;
+    this.handlers = [];
+    this.timer = null;
+    this.stamps = null;
+    this.appState = AppState.currentState;
+    this.appStateSub = null;
+  }
+
+  on(_type, filter, callback) {
+    if (filter?.table) {
+      this.handlers.push({ table: filter.table, callback });
+    }
+    return this;
+  }
+
+  async check() {
+    if (this.appState !== 'active' || !this.handlers.length) return;
+    const tables = [...new Set(this.handlers.map((h) => h.table))];
+    try {
+      const stamps = await authed(`/api/data/changes/?tables=${encodeURIComponent(tables.join(','))}`);
+      const previous = this.stamps;
+      this.stamps = stamps;
+      if (!previous) return; // first check only records where we are
+      const changed = new Set(tables.filter((t) => stamps[t] !== previous[t]));
+      if (!changed.size) return;
+      const called = new Set();
+      this.handlers.forEach(({ table, callback }) => {
+        if (changed.has(table) && !called.has(callback)) {
+          called.add(callback);
+          try {
+            callback({ table, eventType: '*' });
+          } catch (error) {
+            console.error(`Live update handler failed (${this.name}):`, error);
+          }
+        }
+      });
+    } catch {
+      // Offline or signed out; try again on the next tick.
+    }
+  }
+
+  subscribe(statusCallback) {
+    if (this.timer) return this;
+    this.check();
+    this.timer = setInterval(() => this.check(), CHANGE_POLL_INTERVAL_MS);
+    this.appStateSub = AppState.addEventListener('change', (state) => {
+      const resumed = this.appState !== 'active' && state === 'active';
+      this.appState = state;
+      if (resumed) this.check();
+    });
+    if (typeof statusCallback === 'function') statusCallback('SUBSCRIBED');
+    return this;
+  }
+
+  unsubscribe() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.appStateSub?.remove();
+    this.appStateSub = null;
+  }
+}
+
+export const api = {
+  auth,
+  from: (table) => new Query(table),
+  channel: (name) => new Channel(name),
+  removeChannel: (channel) => channel?.unsubscribe?.(),
+};
+
+// Returns the access token for direct API calls (used by the lock client).
+export async function getAccessToken() {
+  const active = await currentSession();
+  return active?.access_token || null;
+}
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+export function getErrorMessage(error) {
+  if (!error) {
+    return 'An unknown error occurred.';
+  }
+
+  console.error('API error details:', {
+    code: error.code,
+    status: error.status,
+    message: error.message,
+  });
+
+  switch (error.code) {
+    case 'invalid_credentials':
+      return 'The email or password is incorrect.';
+    case 'email_not_confirmed':
+      return error.message || 'Please verify your email before logging in.';
+    case 'no_session':
+    case 'refresh_token_not_found':
+      return 'Your session has expired. Please log in again.';
+    default:
+      break;
+  }
+
+  if (error.status === 403) {
+    return error.message || 'You do not have permission to access this data.';
+  }
+
+  return error.message || 'Something went wrong. Please try again.';
+}

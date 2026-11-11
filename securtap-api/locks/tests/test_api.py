@@ -4,26 +4,25 @@ from unittest import mock
 
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
-from django.db import connection
 from django.test import TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
+from accounts.models import User
+from accounts.tokens import make_access_token
 from locks import events, notify, pins, tuya
-from locks.models import (ActivityLog, AdminPushToken, AppNotification, EntryLog,
-                          LockPasscode, Property, SmartLock)
+from locks.models import ActivityLog, AppNotification, EntryLog, LockPasscode, Property, SmartLock
 
 SECRET = "s" * 32  # 32-char Tuya access secret
 RAW_KEY = b"0123456789abcdef"  # the key Tuya's ticket hands out
-MODELS = [Property, SmartLock, LockPasscode, EntryLog, ActivityLog, AppNotification, AdminPushToken]
-
 ADMIN = uuid.uuid4()
 OTHER = uuid.uuid4()
 
 
-def fake_supabase(user_id):
-    response = mock.Mock(status_code=200)
-    response.json.return_value = {"id": str(user_id), "email": "a@example.com"}
-    return response
+def make_user(user_id, email):
+    user = User(id=user_id, email=email, email_verified=True)
+    user.set_password("password123")
+    user.save()
+    return user
 
 
 class FakeTuya:
@@ -62,22 +61,13 @@ class FakeTuya:
         return [p.rsplit("/", 1)[1] for m, p, _ in self.calls if m == "DELETE"]
 
 
-@override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET=SECRET, SUPABASE_URL="https://x.supabase.co",
-                   SUPABASE_ANON_KEY="anon", SYNC_SECRET="sync-secret")
+@override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET=SECRET, SYNC_SECRET="sync-secret")
 class ApiTests(TransactionTestCase):
     def setUp(self):
-        with connection.schema_editor() as editor:
-            for model in MODELS:
-                editor.create_model(model)
-        with connection.cursor() as cursor:
-            cursor.execute("create unique index entry_dedupe on entry_logs (admin_id, lock_device_id, tuya_record_id)")
-
+        self.users = {ADMIN: make_user(ADMIN, "admin@example.com"), OTHER: make_user(OTHER, "other@example.com")}
         self.prop = Property.objects.create(name="Villa", created_by=ADMIN, admin_id=None)
         self.lock = SmartLock.objects.create(property_id=self.prop.id, lock_name="Front door", device_id="dev123")
         self.client = APIClient()
-        self.cache_patch = mock.patch("locks.auth.cache", mock.Mock(get=lambda k: None, set=lambda *a, **k: None))
-        self.cache_patch.start()
-        self.addCleanup(self.cache_patch.stop)
         self.tuya = FakeTuya()
         patcher = mock.patch.object(tuya, "request", self.tuya)
         patcher.start()
@@ -88,14 +78,9 @@ class ApiTests(TransactionTestCase):
         sender.start()
         self.addCleanup(sender.stop)
 
-    def tearDown(self):
-        with connection.schema_editor() as editor:
-            for model in reversed(MODELS):
-                editor.delete_model(model)
-
     def call(self, body, user=ADMIN):
-        with mock.patch("locks.auth.requests.get", return_value=fake_supabase(user)):
-            return self.client.post("/api/tuya-lock/", body, format="json", HTTP_AUTHORIZATION="Bearer abc")
+        token = make_access_token(self.users[user])
+        return self.client.post("/api/tuya-lock/", body, format="json", HTTP_AUTHORIZATION=f"Bearer {token}")
 
     # ---- auth and ownership -------------------------------------------------
     def test_requires_login(self):
@@ -104,9 +89,7 @@ class ApiTests(TransactionTestCase):
         self.assertIn("error", response.json())
 
     def test_rejects_bad_token(self):
-        bad = mock.Mock(status_code=401)
-        with mock.patch("locks.auth.requests.get", return_value=bad):
-            response = self.client.post("/api/tuya-lock/", {"deviceId": "dev123"}, format="json", HTTP_AUTHORIZATION="Bearer nope")
+        response = self.client.post("/api/tuya-lock/", {"deviceId": "dev123"}, format="json", HTTP_AUTHORIZATION="Bearer nope")
         self.assertEqual(response.status_code, 401)
 
     def test_other_admin_gets_403(self):
@@ -272,19 +255,11 @@ from locks.models import Guest  # noqa: E402
 @override_settings(FORM_SECRET="form-secret")
 class GuestFormTests(TransactionTestCase):
     def setUp(self):
-        with connection.schema_editor() as editor:
-            for model in [Property, ActivityLog, AppNotification, AdminPushToken, Guest]:
-                editor.create_model(model)
         self.prop = Property.objects.create(name="Villa", created_by=ADMIN)
         self.client = APIClient()
         patcher = mock.patch.object(notify, "requests")
         patcher.start()
         self.addCleanup(patcher.stop)
-
-    def tearDown(self):
-        with connection.schema_editor() as editor:
-            for model in [Guest, AdminPushToken, AppNotification, ActivityLog, Property]:
-                editor.delete_model(model)
 
     def post(self, body, secret="form-secret"):
         return self.client.post("/api/guest-registration/", body, format="json", HTTP_X_FORM_SECRET=secret)

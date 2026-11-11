@@ -8,13 +8,17 @@ function toInt(value, fallback) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-export const APP_NAME = env.EXPO_PUBLIC_APP_NAME || 'Random Client';
+export const APP_NAME = env.EXPO_PUBLIC_APP_NAME || 'SecurTap';
 
 // Base URL of the Django API on Render, e.g. https://securtap-api.onrender.com
 export const API_BASE_URL = (env.EXPO_PUBLIC_API_URL || '').replace(/\/+$/, '');
 
 // Free Render servers can take about a minute to wake up.
 export const REQUEST_TIMEOUT_MS = toInt(env.EXPO_PUBLIC_REQUEST_TIMEOUT_MS, 65000);
+
+// How often open screens ask the server whether their data changed
+// (replaces Supabase realtime). Lower = fresher, but more requests.
+export const CHANGE_POLL_INTERVAL_MS = toInt(env.EXPO_PUBLIC_REFRESH_INTERVAL_MS, 10000);
 
 // How often the lock screen re-checks lock status.
 export const LOCK_POLL_INTERVAL_MS = toInt(env.EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS, 8000);
@@ -37,8 +41,3 @@ export const PIN_DURATIONS = (env.EXPO_PUBLIC_PIN_DURATION_HOURS || '1,24,168,72
 export const DEFAULT_PIN_HOURS = PIN_DURATIONS.some((d) => d.hours === 24)
   ? 24
   : PIN_DURATIONS[0]?.hours || 24;
-
-// Configure these redirect URLs in Supabase Authentication > URL Configuration.
-const SCHEME = env.EXPO_PUBLIC_APP_SCHEME || 'securtapp';
-export const AUTH_CONFIRM_URL = `${SCHEME}://auth/callback`;
-export const AUTH_RESET_URL = `${SCHEME}://auth/reset-password`;

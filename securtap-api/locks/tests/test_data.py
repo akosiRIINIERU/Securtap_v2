@@ -1,0 +1,118 @@
+import uuid
+
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from accounts.tokens import make_access_token
+from locks.models import AdminPushToken, Guest, LockPasscode, Property, PropertyUnit, SmartLock
+
+
+def make_user(email):
+    user = User(email=email, email_verified=True)
+    user.set_password("password123")
+    user.save()
+    return user
+
+
+class DataApiTests(TestCase):
+    def setUp(self):
+        self.me = make_user("me@example.com")
+        self.them = make_user("them@example.com")
+        self.mine = Property.objects.create(name="Mine", created_by=self.me.id, admin_id=self.me.id)
+        self.theirs = Property.objects.create(name="Theirs", created_by=self.them.id, admin_id=self.them.id)
+        self.client = APIClient()
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.me)}")
+
+    def test_requires_login(self):
+        self.assertEqual(APIClient().get("/api/data/properties/").status_code, 401)
+
+    def test_select_only_sees_own_rows(self):
+        r = self.client.get("/api/data/properties/?select=id,name&order=name.asc")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([p["name"] for p in r.json()], ["Mine"])
+        self.assertEqual(set(r.json()[0]), {"id", "name"})
+
+    def test_unknown_table_and_column(self):
+        self.assertEqual(self.client.get("/api/data/users/").status_code, 404)
+        self.assertEqual(self.client.get("/api/data/properties/?select=password").status_code, 400)
+
+    def test_insert_forces_owner(self):
+        r = self.client.post("/api/data/properties/", {"name": "New", "property_name": "New",
+                                                       "created_by": str(self.them.id)}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        row = Property.objects.get(name="New")
+        self.assertEqual((row.created_by, row.admin_id), (self.me.id, self.me.id))
+
+    def test_cannot_add_lock_or_unit_to_someone_elses_property(self):
+        r = self.client.post("/api/data/smart_locks/", {"property_id": str(self.theirs.id), "lock_name": "x",
+                                                        "device_id": "d"}, format="json")
+        self.assertEqual(r.status_code, 403)
+        r = self.client.post("/api/data/property_units/", {"property_id": str(self.theirs.id), "unit_name": "1"},
+                             format="json")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(SmartLock.objects.count() + PropertyUnit.objects.count(), 0)
+
+    def test_update_and_delete_are_scoped(self):
+        lock = SmartLock.objects.create(property_id=self.theirs.id, lock_name="Their door")
+        r = self.client.patch(f"/api/data/smart_locks/?id=eq.{lock.id}", {"status": "locked"}, format="json")
+        self.assertEqual(r.json(), [])
+        r = self.client.delete(f"/api/data/smart_locks/?id=eq.{lock.id}")
+        self.assertEqual(r.json()["deleted"], 0)
+        self.assertTrue(SmartLock.objects.filter(id=lock.id).exists())
+
+    def test_update_needs_filter_and_moving_lock_away_is_blocked(self):
+        lock = SmartLock.objects.create(property_id=self.mine.id, lock_name="Door")
+        self.assertEqual(self.client.patch("/api/data/smart_locks/", {"status": "x"}, format="json").status_code, 400)
+        r = self.client.patch(f"/api/data/smart_locks/?id=eq.{lock.id}", {"property_id": str(self.theirs.id)},
+                              format="json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_delete_lock_removes_its_pins(self):
+        lock = SmartLock.objects.create(property_id=self.mine.id, lock_name="Door")
+        LockPasscode.objects.create(lock_id=lock.id, label="a", passcode="1", status="active")
+        r = self.client.delete(f"/api/data/smart_locks/?id=eq.{lock.id}")
+        self.assertEqual(r.json()["deleted"], 1)
+        self.assertEqual(LockPasscode.objects.count(), 0)
+
+    def test_pins_are_read_only(self):
+        self.assertEqual(self.client.post("/api/data/lock_passcodes/", {}, format="json").status_code, 403)
+
+    def test_guest_insert_and_update(self):
+        r = self.client.post("/api/data/guests/", {
+            "property_id": str(self.mine.id), "first_name": "Maria", "last_name": "Cruz",
+            "check_in": "2026-12-01T14:00:00Z", "archived_at": None,
+        }, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        gid = r.json()[0]["id"]
+        self.assertEqual(Guest.objects.get(id=gid).created_by, self.me.id)
+        r = self.client.patch(f"/api/data/guests/?id=eq.{gid}", {"status": "checked_in"}, format="json")
+        self.assertEqual(r.json()[0]["status"], "checked_in")
+        r = self.client.post("/api/data/guests/", {"first_name": ""}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_upserts(self):
+        r = self.client.post("/api/data/admin_settings/?on_conflict=admin_id",
+                             {"guest_data_retention_months": 3}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.client.post("/api/data/admin_settings/?on_conflict=admin_id", {"guest_data_retention_months": 9},
+                         format="json")
+        r = self.client.get(f"/api/data/admin_settings/?admin_id=eq.{self.me.id}")
+        self.assertEqual([s["guest_data_retention_months"] for s in r.json()], [9])
+
+        # A phone that was registered to another admin moves to the one now signed in.
+        AdminPushToken.objects.create(admin_id=self.them.id, expo_push_token="ExponentPushToken[abc]")
+        self.client.post("/api/data/admin_push_tokens/?on_conflict=expo_push_token",
+                         {"expo_push_token": "ExponentPushToken[abc]", "device_label": "Pixel"}, format="json")
+        self.assertEqual(AdminPushToken.objects.get().admin_id, self.me.id)
+
+    def test_changes_stamp(self):
+        before = self.client.get("/api/data/changes/?tables=properties,guests").json()
+        self.assertEqual(set(before), {"properties", "guests"})
+        self.client.post("/api/data/properties/", {"name": "Another"}, format="json")
+        after = self.client.get("/api/data/changes/?tables=properties,guests").json()
+        self.assertNotEqual(before["properties"], after["properties"])
+        self.assertEqual(before["guests"], after["guests"])
+        # Someone else's change does not wake this admin's screens.
+        Property.objects.create(name="Elsewhere", created_by=uuid.uuid4())
+        self.assertEqual(after, self.client.get("/api/data/changes/?tables=properties,guests").json())

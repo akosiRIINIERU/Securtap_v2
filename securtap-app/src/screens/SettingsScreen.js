@@ -18,9 +18,9 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { registerForPush, unregisterPush } from '../lib/notifications';
 
 import {
-  supabase,
-  getSupabaseErrorMessage,
-} from '../lib/supabase';
+  api,
+  getErrorMessage,
+} from '../lib/api';
 
 import { useTheme } from '../context/ThemeContext';
 import { APP_NAME } from '../constants';
@@ -71,7 +71,7 @@ export default function SettingsScreen({ onLogout }) {
     try {
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await api.auth.getUser();
 
       if (!user) {
         return;
@@ -259,7 +259,7 @@ export default function SettingsScreen({ onLogout }) {
       setSavingProfile(true);
 
       const { error } =
-        await supabase.auth.updateUser({
+        await api.auth.updateUser({
           data: {
             full_name: cleanName,
           },
@@ -279,7 +279,7 @@ export default function SettingsScreen({ onLogout }) {
     } catch (error) {
       Alert.alert(
         'Unable to Update Profile',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setSavingProfile(false);
@@ -295,10 +295,10 @@ export default function SettingsScreen({ onLogout }) {
       return;
     }
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8) {
       Alert.alert(
         'Password Too Short',
-        'Password must contain at least 6 characters.'
+        'Password must contain at least 8 characters.'
       );
       return;
     }
@@ -315,7 +315,7 @@ export default function SettingsScreen({ onLogout }) {
       setSavingPassword(true);
 
       const { error } =
-        await supabase.auth.updateUser({
+        await api.auth.updateUser({
           password: newPassword,
         });
 
@@ -334,7 +334,7 @@ export default function SettingsScreen({ onLogout }) {
     } catch (error) {
       Alert.alert(
         'Unable to Change Password',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     } finally {
       setSavingPassword(false);
@@ -346,14 +346,14 @@ export default function SettingsScreen({ onLogout }) {
       'Security',
       `Email: ${user?.email || 'Unknown'}\n\nAccount ID: ${
         user?.id || 'Unknown'
-      }\n\nYour authentication is managed by Supabase Auth.`
+      }\n\nYour sign-in is handled by the ${APP_NAME} server.`
     );
   };
 
   const handleDataStorage = () => {
     Alert.alert(
       'Data & Storage',
-      `${APP_NAME} stores account, property, guest, lock, and activity information in Supabase. Local preferences stay on this device.`
+      `${APP_NAME} stores account, property, guest, lock, and activity information in a private database on the ${APP_NAME} server (Render). Local preferences stay on this device.`
     );
   };
 

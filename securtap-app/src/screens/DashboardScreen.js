@@ -14,9 +14,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import {
-  supabase,
-  getSupabaseErrorMessage,
-} from '../lib/supabase';
+  api,
+  getErrorMessage,
+} from '../lib/api';
 import { APP_NAME } from '../constants';
 
 export default function DashboardScreen() {
@@ -38,19 +38,19 @@ export default function DashboardScreen() {
         activitiesResult,
         guestsResult,
       ] = await Promise.all([
-        supabase
+        api
           .from('properties')
           .select('*'),
 
-        supabase
+        api
           .from('property_units')
           .select('*'),
 
-        supabase
+        api
           .from('smart_locks')
           .select('*'),
 
-        supabase
+        api
           .from('activity_logs')
           .select('*')
           .order('created_at', {
@@ -58,7 +58,7 @@ export default function DashboardScreen() {
           })
           .limit(5),
 
-        supabase
+        api
           .from('guests')
           .select('*'),
       ]);
@@ -94,7 +94,7 @@ export default function DashboardScreen() {
 
       Alert.alert(
         'Dashboard Error',
-        getSupabaseErrorMessage(error)
+        getErrorMessage(error)
       );
     }
   }, []);
@@ -112,7 +112,7 @@ export default function DashboardScreen() {
 
     initialize();
 
-    const channel = supabase
+    const channel = api
       .channel('dashboard-realtime')
       .on(
         'postgres_changes',
@@ -163,7 +163,7 @@ export default function DashboardScreen() {
       });
 
     return () => {
-      supabase.removeChannel(channel);
+      api.removeChannel(channel);
     };
   }, [loadDashboardData]);
 

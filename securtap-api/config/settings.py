@@ -23,11 +23,12 @@ _render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
 if _render_host:
     ALLOWED_HOSTS.append(_render_host)
 
-# No Django auth/admin/sessions: login is verified against Supabase Auth and
-# the existing tables are mapped as unmanaged models, so `migrate` must never
-# be run against this database.
+# Django owns the database (Render Postgres). `python manage.py migrate` runs
+# on every deploy (see render.yaml) and creates/updates the tables.
+# Login is handled by the `accounts` app (email + password, emailed codes).
 INSTALLED_APPS = [
     "rest_framework",
+    "accounts",
     "locks",
 ]
 
@@ -39,23 +40,24 @@ MIDDLEWARE = [
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 
-_ssl_required = os.environ.get("DATABASE_SSL", "true").lower() == "true"
+# Render's internal database URL does not need SSL; set DATABASE_SSL=true when
+# connecting through the external URL (for example from your own computer).
+_ssl_required = os.environ.get("DATABASE_SSL", "false").lower() == "true"
 DATABASES = {
     "default": dj_database_url.config(
         env="DATABASE_URL",
-        conn_max_age=0,  # safe with connection poolers
+        default="sqlite:///" + str(BASE_DIR / "db.sqlite3"),  # local development only
+        conn_max_age=env_int("DB_CONN_MAX_AGE", 60),
         ssl_require=_ssl_required,
     )
 }
-# Required when connecting through a transaction pooler (pgbouncer).
-DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
 TIME_ZONE = "UTC"
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["locks.auth.SupabaseAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.BearerTokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
@@ -66,8 +68,32 @@ REST_FRAMEWORK = {
 # Render terminates HTTPS in front of the app.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
-SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY", "")
+APP_NAME = os.environ.get("APP_NAME", "SecurTap")
+
+# ---- Sign-in ----
+ACCESS_TOKEN_SECONDS = env_int("ACCESS_TOKEN_SECONDS", 3600)   # app refreshes it automatically
+REFRESH_TOKEN_DAYS = env_int("REFRESH_TOKEN_DAYS", 30)          # stay signed in this long without use
+PASSWORD_MIN_LENGTH = env_int("PASSWORD_MIN_LENGTH", 8)
+EMAIL_CODE_MINUTES = env_int("EMAIL_CODE_MINUTES", 15)          # sign-up / reset code lifetime
+EMAIL_RESEND_SECONDS = env_int("EMAIL_RESEND_SECONDS", 60)      # wait between code emails
+LOGIN_MAX_FAILURES = env_int("LOGIN_MAX_FAILURES", 10)
+LOGIN_LOCKOUT_SECONDS = env_int("LOGIN_LOCKOUT_SECONDS", 900)
+
+# ---- Email (sign-up and password-reset codes) ----
+# brevo: HTTPS API, works on Render's free plan (SMTP ports are blocked there).
+# smtp: e.g. Gmail + app password; needs a paid Render instance.
+# console: prints emails to the log.
+EMAIL_PROVIDER = os.environ.get("EMAIL_PROVIDER", "console").lower()
+EMAIL_FROM_ADDRESS = os.environ.get("EMAIL_FROM_ADDRESS", "")
+EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", APP_NAME)
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = env_int("EMAIL_PORT", 587)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() == "true"
+EMAIL_TIMEOUT = env_int("HTTP_TIMEOUT_EMAIL", 15)
+HTTP_TIMEOUT_EMAIL = EMAIL_TIMEOUT
 
 TUYA_ACCESS_ID = os.environ.get("TUYA_ACCESS_ID", "")
 TUYA_ACCESS_SECRET = os.environ.get("TUYA_ACCESS_SECRET", "")
@@ -76,10 +102,8 @@ TUYA_API_BASE_URL = os.environ.get("TUYA_API_BASE_URL", "https://openapi-sg.iotb
 EXPO_PUSH_URL = os.environ.get("EXPO_PUSH_URL", "https://exp.host/--/api/v2/push/send")
 
 # ---- Tunable behaviour (all optional; defaults shown) ----
-HTTP_TIMEOUT_AUTH = env_int("HTTP_TIMEOUT_AUTH", 10)        # seconds, Supabase token check
 HTTP_TIMEOUT_TUYA = env_int("HTTP_TIMEOUT_TUYA", 20)        # seconds, Tuya API calls
 HTTP_TIMEOUT_PUSH = env_int("HTTP_TIMEOUT_PUSH", 15)        # seconds, Expo push
-AUTH_CACHE_SECONDS = env_int("AUTH_CACHE_SECONDS", 60)      # how long a verified login is remembered
 TUYA_TOKEN_DEFAULT_LIFETIME = env_int("TUYA_TOKEN_DEFAULT_LIFETIME", 7200)
 
 EVENT_LOOKBACK_MINUTES = env_int("EVENT_LOOKBACK_MINUTES", 15)  # how far back each sync looks

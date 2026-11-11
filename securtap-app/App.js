@@ -3,7 +3,6 @@ import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
-import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
@@ -18,7 +17,7 @@ import NetworkStatus from './src/components/NetworkStatus';
 import SignUpScreen from './src/screens/SignUpScreen';
 import EntryLogsScreen from './src/screens/EntryLogsScreen';
 import { ThemeProvider } from './src/context/ThemeContext';
-import { supabase } from './src/lib/supabase';
+import { api } from './src/lib/api';
 import { registerForPush, unregisterPush } from './src/lib/notifications';
 import { APP_NAME } from './src/constants';
 
@@ -141,10 +140,10 @@ export default function App() {
         const {
           data: { session: currentSession },
           error,
-        } = await supabase.auth.getSession();
+        } = await api.auth.getSession();
 
         if (error) {
-          console.error('Supabase getSession error:', error);
+          console.error('getSession error:', error);
         }
 
         if (mounted) {
@@ -165,7 +164,7 @@ export default function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, newSession) => {
+    } = api.auth.onAuthStateChange((event, newSession) => {
       if (!mounted) {
         return;
       }
@@ -202,59 +201,6 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    const handleDeepLink = async (url) => {
-      if (!url) return;
-
-      try {
-        const parsed = new URL(url);
-        const params = new URLSearchParams(parsed.search);
-        const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-        const code = params.get('code');
-        const accessToken = hashParams.get('access_token');
-        const refreshToken = hashParams.get('refresh_token');
-        const recovery = url.includes('reset-password') ||
-          params.get('type') === 'recovery' || hashParams.get('type') === 'recovery';
-
-        if (code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
-          if (error) throw error;
-        } else if (accessToken && refreshToken) {
-          const { error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-          if (error) throw error;
-        }
-
-        if (recovery) setIsPasswordRecovery(true);
-      } catch (error) {
-        console.error('Authentication deep link could not be processed:', error);
-      }
-    };
-
-    const checkInitialUrl = async () => {
-      try {
-        const initialUrl = await Linking.getInitialURL();
-        if (initialUrl) {
-          await handleDeepLink(initialUrl);
-        }
-      } catch (error) {
-        console.error('Initial deep link error:', error);
-      }
-    };
-
-    checkInitialUrl();
-
-    const subscription = Linking.addEventListener('url', ({ url }) => {
-      handleDeepLink(url);
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, []);
-
   // Register this phone for push notifications once signed in.
   useEffect(() => {
     const userId = session?.user?.id;
@@ -280,7 +226,7 @@ export default function App() {
     setIsPasswordRecovery(false);
 
     try {
-      await supabase.auth.signOut();
+      await api.auth.signOut();
     } catch (error) {
       console.error('Sign out after password reset failed:', error);
     }
@@ -292,7 +238,7 @@ export default function App() {
     try {
       await unregisterPush();
 
-      const { error } = await supabase.auth.signOut();
+      const { error } = await api.auth.signOut();
 
       if (error) {
         console.error('Logout error:', error);
