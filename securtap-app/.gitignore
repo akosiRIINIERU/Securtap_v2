@@ -1,0 +1,32 @@
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# native builds (npx expo run:android / prebuild)
+android/
+ios/
+
+# local env (copy .env.example)
+.env
+.env*.local
+
+# Firebase / signing
+google-services.json
+GoogleService-Info.plist
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# misc
+.DS_Store
+npm-debug.*
+yarn-error.*
+*.log
