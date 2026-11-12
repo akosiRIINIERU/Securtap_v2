@@ -363,6 +363,26 @@ class Query {
     return this;
   }
 
+  gt(column, value) {
+    this.filters.push([column, `gt.${formatValue(value)}`]);
+    return this;
+  }
+
+  gte(column, value) {
+    this.filters.push([column, `gte.${formatValue(value)}`]);
+    return this;
+  }
+
+  lt(column, value) {
+    this.filters.push([column, `lt.${formatValue(value)}`]);
+    return this;
+  }
+
+  lte(column, value) {
+    this.filters.push([column, `lte.${formatValue(value)}`]);
+    return this;
+  }
+
   in(column, values) {
     this.filters.push([column, `in.(${(values || []).map(formatValue).join(',')})`]);
     return this;

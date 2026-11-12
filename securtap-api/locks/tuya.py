@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
 
@@ -232,6 +233,11 @@ def get_device_online(device_id, access_token):
     The status endpoints return the last known values even while the lock is
     unreachable, so online state has to come from the device record.
     """
+    cache_key = f"tuya-online:{device_id}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached["online"]
+
     i = encode_id(device_id)
     try:
         data = try_attempts(
@@ -245,11 +251,14 @@ def get_device_online(device_id, access_token):
         logger.warning("Could not read online state for device: %s", error)
         return None
     result = data.get("result")
+    online = None
     if isinstance(result, dict) and isinstance(result.get("online"), bool):
-        return result["online"]
-    if isinstance(result, dict) and isinstance(result.get("is_online"), bool):
-        return result["is_online"]
-    return None
+        online = result["online"]
+    elif isinstance(result, dict) and isinstance(result.get("is_online"), bool):
+        online = result["is_online"]
+    # Online state changes slowly; reusing it saves Tuya API quota on fast polls.
+    cache.set(cache_key, {"online": online}, settings.TUYA_ONLINE_CACHE_SECONDS)
+    return online
 
 
 def send_device_command(device_id, access_token, code, value):

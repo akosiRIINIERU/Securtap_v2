@@ -106,6 +106,21 @@ class DataApiTests(TestCase):
                          {"expo_push_token": "ExponentPushToken[abc]", "device_label": "Pixel"}, format="json")
         self.assertEqual(AdminPushToken.objects.get().admin_id, self.me.id)
 
+    def test_comparison_filters_and_clearing_activities(self):
+        from datetime import datetime, timedelta, timezone as tz
+        from locks.models import ActivityLog
+        old = datetime.now(tz.utc) - timedelta(hours=2)
+        ActivityLog.objects.create(admin_id=self.me.id, activity_type="pin_created", title="Old", created_at=old)
+        ActivityLog.objects.create(admin_id=self.me.id, activity_type="door_unlocked", title="New")
+        cutoff = (datetime.now(tz.utc) - timedelta(hours=1)).isoformat()
+        r = self.client.get("/api/data/activity_logs/", {"created_at": f"gt.{cutoff}", "select": "title"})
+        self.assertEqual([a["title"] for a in r.json()], ["New"])
+
+        r = self.client.post("/api/data/admin_settings/?on_conflict=admin_id",
+                             {"activities_cleared_at": datetime.now(tz.utc).isoformat()}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertIsNotNone(r.json()[0]["activities_cleared_at"])
+
     def test_changes_stamp(self):
         before = self.client.get("/api/data/changes/?tables=properties,guests").json()
         self.assertEqual(set(before), {"properties", "guests"})

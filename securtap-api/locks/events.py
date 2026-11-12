@@ -115,7 +115,20 @@ def _fetch_logs(label, paths, token, errors):
     return []
 
 
-def _sync_lock(lock, recipients, token, debug):
+class _Skip(Exception):
+    """Used to skip the device checks when only door events are wanted."""
+
+
+def check_events_now(lock, token):
+    """Look for new door events on one lock right away (used by the app's live status check)."""
+    prop = Property.objects.filter(id=lock.property_id).first()
+    recipients = list(dict.fromkeys(a for a in (prop.created_by, prop.admin_id) if a)) if prop else []
+    if not recipients:
+        return None
+    return _sync_lock(lock, recipients, token, debug=False, device_checks=False)
+
+
+def _sync_lock(lock, recipients, token, debug, device_checks=True):
     i = encode_id(lock.device_id)
     name = lock.lock_name or "Your lock"
     notices, errors, updates = [], [], {}
@@ -126,6 +139,8 @@ def _sync_lock(lock, recipients, token, debug):
     # ---- online / offline ----
     online = None
     try:
+        if not device_checks:
+            raise _Skip()
         online = (tuya.request("GET", f"/v1.0/devices/{i}", token).get("result") or {}).get("online")
         report["online"] = online
         if online is False and not lock.offline_notified:
@@ -139,11 +154,15 @@ def _sync_lock(lock, recipients, token, debug):
                 notices += [Notice(a, "Lock back online", f"{name} is connected again.", "lock_online") for a in recipients]
                 _activity(lock, recipients[0], "lock_online", "Lock back online", f"{name} is connected again.",
                           status="online")
+    except _Skip:
+        pass
     except Exception as error:
         errors.append({"api": "device-info", **_err(error)})
 
     # ---- battery ----
     try:
+        if not device_checks:
+            raise _Skip()
         status = tuya.request("GET", f"/v1.0/devices/{i}/status", token).get("result")
         level = tuya.battery_level(status)
         report["batteryRaw"] = level
@@ -165,6 +184,8 @@ def _sync_lock(lock, recipients, token, debug):
                 _activity(lock, recipients[0], "low_battery", title, f"{name} battery is at {level}%.", status=f"{level}%")
             elif level > settings.BATTERY_RESET_PERCENT and last is not None:
                 updates["low_battery_notified_at"] = None
+    except _Skip:
+        pass
     except Exception as error:
         errors.append({"api": "status", **_err(error)})
 

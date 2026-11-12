@@ -154,6 +154,8 @@ class AdminSettings(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4)
     admin_id = models.UUIDField(unique=True)
     guest_data_retention_months = models.IntegerField(default=6)
+    # Recent Activities only shows entries newer than this ("Clear" button).
+    activities_cleared_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

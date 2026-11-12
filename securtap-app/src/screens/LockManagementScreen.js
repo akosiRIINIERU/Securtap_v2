@@ -1,9 +1,8 @@
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  AppState,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -18,13 +17,13 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from '@react-navigation/native';
 
 import {
   api,
   getErrorMessage,
 } from '../lib/api';
 import { invokeTuyaLock } from '../lib/tuya';
+import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 import { useTheme } from '../context/ThemeContext';
 import { APP_NAME, PIN_DURATIONS, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
 
@@ -109,13 +108,6 @@ export default function LockManagementScreen() {
   const [pinBusy, setPinBusy] = useState(false);
   const [pinLabel, setPinLabel] = useState('');
   const [pinHours, setPinHours] = useState(DEFAULT_PIN_HOURS);
-  const locksRef = useRef([]);
-
-  // Keep the latest lock list available to the background poll without
-  // rebuilding the timer or realtime subscription whenever status changes.
-  useEffect(() => {
-    locksRef.current = locks;
-  }, [locks]);
 
   const [lockName, setLockName] = useState('');
   const [deviceId, setDeviceId] = useState('');
@@ -241,44 +233,8 @@ export default function LockManagementScreen() {
     setSelectedLock((current) => (current ? update(current) : current));
   }, []);
 
-  // Live lock status, only while this tab is on screen and the app is open.
-  // Each check costs Tuya API calls (monthly quota), so it never runs in the
-  // background.
-  useFocusEffect(
-    useCallback(() => {
-      let stopped = false;
-      let running = false;
-
-      const check = async () => {
-        if (running || stopped || AppState.currentState !== 'active') return;
-        running = true;
-        try {
-          for (const lock of locksRef.current) {
-            if (stopped) break;
-            const id = lock.device_id || lock.tuya_device_id;
-            if (!id) continue;
-            try {
-              const result = await invokeTuyaLock({ action: 'status', deviceId: id });
-              if (!stopped) applyStatus(lock.id, result);
-            } catch (e) {
-              console.warn('Automatic lock status check failed:', lock.id, e?.message);
-            }
-          }
-        } finally {
-          running = false;
-        }
-      };
-
-      const first = setTimeout(check, 1500);
-      const timer = setInterval(check, LOCK_POLL_INTERVAL_MS);
-
-      return () => {
-        stopped = true;
-        clearTimeout(first);
-        clearInterval(timer);
-      };
-    }, [applyStatus])
-  );
+  // Live lock status every few seconds while this tab is on screen.
+  useLiveLockStatus(locks, applyStatus);
 
   // Refresh button in the lock details. `quiet` skips the error alert
   // (used when the details open).

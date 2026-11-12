@@ -4,6 +4,7 @@ from unittest import mock
 
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
+from django.core.cache import cache
 from django.test import TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -66,6 +67,7 @@ class FakeTuya:
 @override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET=SECRET, SYNC_SECRET="sync-secret")
 class ApiTests(TransactionTestCase):
     def setUp(self):
+        cache.clear()
         self.users = {ADMIN: make_user(ADMIN, "admin@example.com"), OTHER: make_user(OTHER, "other@example.com")}
         self.prop = Property.objects.create(name="Villa", created_by=ADMIN, admin_id=None)
         self.lock = SmartLock.objects.create(property_id=self.prop.id, lock_name="Front door", device_id="dev123")
@@ -124,6 +126,26 @@ class ApiTests(TransactionTestCase):
         self.call({"action": "status", "deviceId": "dev123"})
         self.lock.refresh_from_db()
         self.assertEqual(self.lock.updated_at, first_update)     # nothing changed -> no reload trigger
+
+    def test_status_check_picks_up_door_events_quickly(self):
+        now_s = int(datetime.now(timezone.utc).timestamp())
+        original = self.tuya.__call__
+
+        def with_logs(method, path, token=None, body=None):
+            if "open-logs" in path:
+                return {"result": {"logs": [{"log_id": "Q1", "update_time": now_s,
+                                             "status": {"code": "unlock_fingerprint", "value": 1}}]}}
+            if "alarm-logs" in path:
+                return {"result": {"records": []}}
+            return original(method, path, token, body)
+
+        with mock.patch.object(tuya, "request", with_logs):
+            self.call({"action": "status", "deviceId": "dev123"})
+            self.call({"action": "status", "deviceId": "dev123"})   # throttled: no second log check
+
+        self.assertEqual(ActivityLog.objects.filter(activity_type="door_unlocked").count(), 1)
+        self.assertEqual(sum(1 for m, p, _ in self.tuya.calls if "open-logs" in p), 0)  # went through with_logs
+        self.assertEqual(EntryLog.objects.count(), 1)
 
     def test_lock_state_and_battery_parsing(self):
         self.assertEqual(tuya.lock_state([{"code": "closed_opened", "value": "closed"}], True), "locked")

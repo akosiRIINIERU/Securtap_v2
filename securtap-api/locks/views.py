@@ -4,6 +4,7 @@ import logging
 import os
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
@@ -76,6 +77,20 @@ def _save_lock_status(lock, status, online):
     }
 
 
+def _maybe_check_events(lock, token, changed):
+    """While someone has the app open, pick up door events quickly instead of
+    waiting for the every-minute sync: right away when the lock state changed,
+    otherwise at most every LIVE_EVENT_CHECK_SECONDS per lock."""
+    key = f"live-events:{lock.id}"
+    if not changed and cache.get(key):
+        return
+    cache.set(key, True, settings.LIVE_EVENT_CHECK_SECONDS)
+    try:
+        events.check_events_now(lock, token)
+    except Exception:
+        logger.exception("Live event check failed")
+
+
 def _json_secret(name):
     value = os.environ.get(name)
     if not value:
@@ -139,10 +154,12 @@ class TuyaLockView(APIView):
         if action == "status":
             status = tuya.get_device_status(verified_device_id, token)
             online = tuya.get_device_online(verified_device_id, token)
+            previous = lock.status
+            saved = _save_lock_status(lock, status, online)
+            _maybe_check_events(lock, token, changed=saved["status"] != previous)
             return Response({
                 "success": True, "action": "status", "deviceId": verified_device_id,
-                "status": status, "online": online,
-                "lock": _save_lock_status(lock, status, online),
+                "status": status, "online": online, "lock": saved,
             })
 
         prefix = "TUYA_LOCK" if action == "lock" else "TUYA_UNLOCK"

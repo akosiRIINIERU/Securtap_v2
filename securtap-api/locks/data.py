@@ -168,7 +168,7 @@ def _coerce(table, column, value):
 
 
 def _filters(table, params):
-    """Read PostgREST-style filters: col=eq.v, col=neq.v, col=in.(a,b), col=is.null."""
+    """Read PostgREST-style filters: col=eq.v, neq, gt, gte, lt, lte, in.(a,b), is.null."""
     q = Q()
     count = 0
     for key, raw in params.items():
@@ -184,6 +184,8 @@ def _filters(table, params):
         elif op == "in":
             values = [v.strip() for v in value.strip("()").split(",") if v.strip()]
             q &= Q(**{f"{key}__in": [_coerce(table, key, v) for v in values]})
+        elif op in ("gt", "gte", "lt", "lte"):
+            q &= Q(**{f"{key}__{op}": _coerce(table, key, value)})
         elif op == "is" and value == "null":
             q &= Q(**{f"{key}__isnull": True})
         else:

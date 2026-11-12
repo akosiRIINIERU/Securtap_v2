@@ -1,13 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
+  Modal,
   RefreshControl,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 
@@ -18,6 +21,10 @@ import {
   getErrorMessage,
 } from '../lib/api';
 import { APP_NAME } from '../constants';
+import { useLiveLockStatus } from '../lib/useLiveLockStatus';
+
+const RECENT_COUNT = 10;
+const ALL_COUNT = 200;
 
 // Icon and color for each kind of activity.
 const ACTIVITY_LOOKS = {
@@ -69,7 +76,41 @@ export default function DashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadDashboardData = useCallback(async () => {
+  // Recent Activities: "Clear" hides everything older than clearedAt.
+  const [clearedAt, setClearedAt] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  const [allActivities, setAllActivities] = useState([]);
+  const [loadingAll, setLoadingAll] = useState(false);
+  const clearedAtRef = useRef(null);
+
+  const activitiesQuery = (count) => {
+    let query = api
+      .from('activity_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(count);
+    if (clearedAtRef.current) {
+      query = query.gt('created_at', clearedAtRef.current);
+    }
+    return query;
+  };
+
+  const loadClearedAt = useCallback(async () => {
+    const {
+      data: { user },
+    } = await api.auth.getUser();
+    if (!user) return;
+    const { data } = await api
+      .from('admin_settings')
+      .select('activities_cleared_at')
+      .eq('admin_id', user.id)
+      .maybeSingle();
+    clearedAtRef.current = data?.activities_cleared_at || null;
+    setClearedAt(clearedAtRef.current);
+  }, []);
+
+  // `silent`: background refreshes (every few seconds) never show error popups.
+  const loadDashboardData = useCallback(async ({ silent = false } = {}) => {
     try {
       const [
         propertiesResult,
@@ -90,13 +131,7 @@ export default function DashboardScreen() {
           .from('smart_locks')
           .select('*'),
 
-        api
-          .from('activity_logs')
-          .select('*')
-          .order('created_at', {
-            ascending: false,
-          })
-          .limit(10),
+        activitiesQuery(RECENT_COUNT),
 
         api
           .from('guests')
@@ -130,20 +165,88 @@ export default function DashboardScreen() {
       setGuests(guestsResult.data || []);
 
     } catch (error) {
-      console.error('Dashboard loading error:', error);
+      console.error('Dashboard loading error:', error?.message);
 
-      Alert.alert(
-        'Dashboard Error',
-        getErrorMessage(error)
-      );
+      if (!silent) {
+        Alert.alert(
+          'Dashboard Error',
+          getErrorMessage(error)
+        );
+      }
     }
   }, []);
+
+  const reloadSilently = useCallback(() => loadDashboardData({ silent: true }), [loadDashboardData]);
+
+  // Live lock state and battery every few seconds while the Dashboard is open.
+  const applyStatus = useCallback((lockId, result) => {
+    const saved = result?.lock;
+    if (!saved) return;
+    setLocks((current) =>
+      current.map((lock) =>
+        lock.id === lockId
+          ? {
+              ...lock,
+              status: saved.status ?? lock.status,
+              battery_level: saved.battery_level ?? lock.battery_level,
+              online: result?.online,
+            }
+          : lock
+      )
+    );
+  }, []);
+  useLiveLockStatus(locks, applyStatus);
+
+  const clearActivities = () => {
+    Alert.alert(
+      'Clear recent activities?',
+      'They are hidden from the Dashboard. Entry Logs keep the full door history.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear',
+          style: 'destructive',
+          onPress: async () => {
+            const {
+              data: { user },
+            } = await api.auth.getUser();
+            if (!user) return;
+            const now = new Date().toISOString();
+            const { error } = await api
+              .from('admin_settings')
+              .upsert({ admin_id: user.id, activities_cleared_at: now }, { onConflict: 'admin_id' });
+            if (error) {
+              Alert.alert('Could not clear', getErrorMessage(error));
+              return;
+            }
+            clearedAtRef.current = now;
+            setClearedAt(now);
+            setActivities([]);
+            setAllActivities([]);
+          },
+        },
+      ]
+    );
+  };
+
+  const openAllActivities = async () => {
+    setShowAll(true);
+    setLoadingAll(true);
+    const { data, error } = await activitiesQuery(ALL_COUNT);
+    setLoadingAll(false);
+    if (error) {
+      Alert.alert('Could not load activities', getErrorMessage(error));
+      return;
+    }
+    setAllActivities(data || []);
+  };
 
   useEffect(() => {
     const initialize = async () => {
       setLoading(true);
 
       try {
+        await loadClearedAt();
         await loadDashboardData();
       } finally {
         setLoading(false);
@@ -161,7 +264,7 @@ export default function DashboardScreen() {
           schema: 'public',
           table: 'properties',
         },
-        loadDashboardData
+        reloadSilently
       )
       .on(
         'postgres_changes',
@@ -170,7 +273,7 @@ export default function DashboardScreen() {
           schema: 'public',
           table: 'property_units',
         },
-        loadDashboardData
+        reloadSilently
       )
       .on(
         'postgres_changes',
@@ -179,7 +282,7 @@ export default function DashboardScreen() {
           schema: 'public',
           table: 'smart_locks',
         },
-        loadDashboardData
+        reloadSilently
       )
       .on(
         'postgres_changes',
@@ -188,7 +291,7 @@ export default function DashboardScreen() {
           schema: 'public',
           table: 'activity_logs',
         },
-        loadDashboardData
+        reloadSilently
       )
       .subscribe((status, error) => {
         if (
@@ -205,7 +308,7 @@ export default function DashboardScreen() {
     return () => {
       api.removeChannel(channel);
     };
-  }, [loadDashboardData]);
+  }, [loadDashboardData, loadClearedAt, reloadSilently]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -228,8 +331,59 @@ export default function DashboardScreen() {
     );
   }
 
+  const renderBigActivity = ({ item }) => {
+    const look = activityLook(item.activity_type);
+    return (
+      <View style={styles.bigCard}>
+        <View style={[styles.bigIcon, { backgroundColor: `${look.color}1f` }]}>
+          <Ionicons name={look.icon} size={26} color={look.color} />
+        </View>
+        <View style={styles.activityInfo}>
+          <Text style={styles.bigTitle}>{item.title || item.activity_type || 'Activity'}</Text>
+          {item.description ? <Text style={styles.bigDescription}>{item.description}</Text> : null}
+          {item.created_at ? <Text style={styles.bigTime}>{formatWhen(item.created_at)}</Text> : null}
+        </View>
+      </View>
+    );
+  };
+
+  const allActivitiesModal = (
+    <Modal visible={showAll} animationType="slide" onRequestClose={() => setShowAll(false)}>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.bigHeader}>
+          <TouchableOpacity onPress={() => setShowAll(false)} style={styles.bigClose}>
+            <Ionicons name="arrow-back" size={26} color="#111" />
+          </TouchableOpacity>
+          <Text style={styles.bigHeaderTitle}>Recent Activities</Text>
+          {allActivities.length > 0 ? (
+            <TouchableOpacity onPress={clearActivities} style={styles.headerButton}>
+              <Ionicons name="trash-outline" size={18} color="#b42318" />
+              <Text style={[styles.headerButtonText, { color: '#b42318', fontSize: 15 }]}>Clear</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        {loadingAll ? (
+          <ActivityIndicator size="large" color="#111" style={{ marginTop: 40 }} />
+        ) : (
+          <FlatList
+            data={allActivities}
+            keyExtractor={(item) => item.id}
+            renderItem={renderBigActivity}
+            contentContainerStyle={{ padding: 18, paddingBottom: 40 }}
+            ListEmptyComponent={
+              <Text style={[styles.emptyText, { textAlign: 'center', marginTop: 40, fontSize: 16 }]}>
+                No activities to show.
+              </Text>
+            }
+          />
+        )}
+      </SafeAreaView>
+    </Modal>
+  );
+
   return (
     <SafeAreaView style={styles.container}>
+      {allActivitiesModal}
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -407,12 +561,24 @@ export default function DashboardScreen() {
             <Text style={styles.sectionTitle}>
               Recent Activities
             </Text>
+            <View style={styles.headerActions}>
+              {activities.length > 0 ? (
+                <TouchableOpacity onPress={clearActivities} style={styles.headerButton}>
+                  <Ionicons name="trash-outline" size={16} color="#b42318" />
+                  <Text style={[styles.headerButtonText, { color: '#b42318' }]}>Clear</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity onPress={openAllActivities} style={styles.headerButton}>
+                <Ionicons name="expand-outline" size={16} color="#111" />
+                <Text style={styles.headerButtonText}>View all</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {activities.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyText}>
-                No recent activities.
+                {clearedAt ? 'No new activities since you cleared them.' : 'No recent activities.'}
               </Text>
             </View>
           ) : (
@@ -634,6 +800,85 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '800',
     color: '#111',
+  },
+
+  headerActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+
+  headerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#f1f1f1',
+  },
+
+  headerButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#111',
+  },
+
+  bigHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#ddd',
+  },
+
+  bigClose: {
+    padding: 4,
+    marginRight: 8,
+  },
+
+  bigHeaderTitle: {
+    flex: 1,
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#111',
+  },
+
+  bigCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#f4f4f4',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 12,
+  },
+
+  bigIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  bigTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#111',
+  },
+
+  bigDescription: {
+    fontSize: 15,
+    color: '#444',
+    marginTop: 4,
+    lineHeight: 21,
+  },
+
+  bigTime: {
+    fontSize: 14,
+    color: '#888',
+    marginTop: 6,
+    fontWeight: '600',
   },
 
   viewAll: {
