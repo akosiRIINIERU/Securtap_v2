@@ -81,6 +81,12 @@ const STATUS_INFO = {
   online: { label: 'Online', icon: 'wifi', color: '#1565c0' },
 };
 
+function lastOpenedText(unlock) {
+  if (!unlock?.at) return null;
+  const who = unlock.guest ? ` (${unlock.guest})` : '';
+  return `Last opened ${formatDateTime(unlock.at)} · ${unlock.method || 'unlock'}${who}`;
+}
+
 function statusInfo(lock) {
   if (lock?.online === false) return STATUS_INFO.offline;
   return STATUS_INFO[lock?.status] || { label: 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' };
@@ -225,6 +231,7 @@ export default function LockManagementScreen() {
             status: saved.status ?? item.status,
             battery_level: saved.battery_level ?? item.battery_level,
             last_seen_at: saved.last_seen_at ?? item.last_seen_at,
+            last_unlock: saved.last_unlock ?? item.last_unlock,
             online: result?.online,
           }
         : item;
@@ -716,6 +723,12 @@ Enter it on the lock keypad.`,
                       {displayedDeviceId}
                     </Text>
 
+                    {lastOpenedText(lock.last_unlock) ? (
+                      <Text style={[styles.lockDevice, { color: colors.secondaryText }]} numberOfLines={1}>
+                        {lastOpenedText(lock.last_unlock)}
+                      </Text>
+                    ) : null}
+
                     <View style={styles.pillRow}>
                       <View style={[styles.pill, { backgroundColor: `${st.color}1f` }]}>
                         <Ionicons name={st.icon} size={14} color={st.color} />
@@ -802,6 +815,11 @@ Enter it on the lock keypad.`,
                   </View>
                 );
               })()}
+              {lastOpenedText(selectedLock?.last_unlock) ? (
+                <Text style={[styles.helpText, { color: colors.secondaryText, marginTop: 10, marginBottom: 0 }]}>
+                  {lastOpenedText(selectedLock.last_unlock)}
+                </Text>
+              ) : null}
               {selectedLock?.battery_level != null && selectedLock.battery_level <= 20 ? (
                 <Text style={styles.batteryWarning}>
                   Battery is low. Replace the lock batteries soon so guests are not locked out.

@@ -147,6 +147,31 @@ class ApiTests(TransactionTestCase):
         self.assertEqual(sum(1 for m, p, _ in self.tuya.calls if "open-logs" in p), 0)  # went through with_logs
         self.assertEqual(EntryLog.objects.count(), 1)
 
+    def test_recent_unlock_shows_unlocked_then_relocks(self):
+        now_s = int(datetime.now(timezone.utc).timestamp())
+        original = self.tuya.__call__
+
+        def with_unlock(method, path, token=None, body=None):
+            if path == "/v1.0/devices/dev123":
+                return {"result": {"online": True}}
+            if "open-logs" in path:
+                return {"result": {"logs": [{"log_id": "U1", "update_time": now_s, "nick_name": "Maria",
+                                             "status": {"code": "unlock_fingerprint", "value": 3}}]}}
+            if "alarm-logs" in path:
+                return {"result": {"records": []}}
+            return original(method, path, token, body)
+
+        with mock.patch.object(tuya, "request", with_unlock):
+            data = self.call({"action": "status", "deviceId": "dev123"}).json()
+        self.assertEqual(data["lock"]["status"], "unlocked")       # door sensor says closed, but it was just opened
+        self.assertEqual(data["lock"]["last_unlock"]["method"], "fingerprint")
+        self.assertEqual(data["lock"]["last_unlock"]["guest"], "Maria")
+
+        with mock.patch.object(tuya, "request", with_unlock), override_settings(UNLOCKED_DISPLAY_SECONDS=0):
+            cache.clear()
+            data = self.call({"action": "status", "deviceId": "dev123"}).json()
+        self.assertEqual(data["lock"]["status"], "locked")         # relocked after the display window
+
     def test_lock_state_and_battery_parsing(self):
         self.assertEqual(tuya.lock_state([{"code": "closed_opened", "value": "closed"}], True), "locked")
         self.assertEqual(tuya.lock_state([{"code": "lock_motor_state", "value": False}], None), "unlocked")

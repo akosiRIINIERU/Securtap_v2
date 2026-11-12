@@ -115,6 +115,30 @@ def _fetch_logs(label, paths, token, errors):
     return []
 
 
+def last_unlock(lock):
+    """The most recent unlock event saved for this lock: {at, method, guest} or None."""
+    row = (EntryLog.objects.filter(lock_device_id=lock.id, event_type="unlock")
+           .order_by("-event_time").values("event_time", "access_method", "guest_name").first())
+    if not row:
+        return None
+    code = row["access_method"] or "unlock"
+    return {
+        "at": row["event_time"],
+        "method": METHOD_LABELS.get(code, code.removeprefix("unlock_").replace("_", " ")),
+        "guest": row["guest_name"],
+    }
+
+
+def display_state(status, online, unlock):
+    """What the app shows. Many Tuya locks only report a door sensor and relock
+    on their own, so a fresh unlock event is the reliable "Unlocked" signal."""
+    state = tuya.lock_state(status, online)
+    if state == "offline" or not unlock:
+        return state
+    age = (datetime.now(timezone.utc) - unlock["at"]).total_seconds()
+    return "unlocked" if age <= settings.UNLOCKED_DISPLAY_SECONDS else state
+
+
 class _Skip(Exception):
     """Used to skip the device checks when only door events are wanted."""
 
@@ -138,6 +162,7 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
 
     # ---- online / offline ----
     online = None
+    status = None
     try:
         if not device_checks:
             raise _Skip()
@@ -166,10 +191,6 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
         status = tuya.request("GET", f"/v1.0/devices/{i}/status", token).get("result")
         level = tuya.battery_level(status)
         report["batteryRaw"] = level
-
-        state = tuya.lock_state(status, online)
-        if state != lock.status:
-            updates["status"] = state
 
         if level is not None:
             if level != lock.battery_level:
@@ -274,6 +295,12 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
             # When it actually happened at the door, not when the sync noticed it.
             when=datetime.fromtimestamp(ev["time_ms"] / 1000, tz=timezone.utc),
         )
+
+    if device_checks and status is not None:
+        # After saving events, so a fresh unlock shows as "Unlocked".
+        state = display_state(status, online, last_unlock(lock))
+        if state != lock.status:
+            updates["status"] = state
 
     if updates:
         # updated_at lets the app's change check notice a new state/battery. A

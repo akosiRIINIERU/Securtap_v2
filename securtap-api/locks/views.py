@@ -52,7 +52,8 @@ def _save_lock_status(lock, status, online):
     updated_at drives the app's change check, so writing it on every status
     poll would make every open screen reload for nothing.
     """
-    state = tuya.lock_state(status, online)
+    unlock = events.last_unlock(lock)
+    state = events.display_state(status, online, unlock)
     battery = tuya.battery_level(status)
     now = timezone.now()
 
@@ -74,6 +75,7 @@ def _save_lock_status(lock, status, online):
         "battery_level": battery if battery is not None else lock.battery_level,
         "online": online,
         "last_seen_at": (seen.get("last_seen_at") or lock.last_seen_at),
+        "last_unlock": unlock,
     }
 
 
@@ -154,9 +156,9 @@ class TuyaLockView(APIView):
         if action == "status":
             status = tuya.get_device_status(verified_device_id, token)
             online = tuya.get_device_online(verified_device_id, token)
-            previous = lock.status
+            # Look for new door events first, so a fresh unlock shows as "Unlocked".
+            _maybe_check_events(lock, token, changed=tuya.lock_state(status, online) != lock.status)
             saved = _save_lock_status(lock, status, online)
-            _maybe_check_events(lock, token, changed=saved["status"] != previous)
             return Response({
                 "success": True, "action": "status", "deviceId": verified_device_id,
                 "status": status, "online": online, "lock": saved,

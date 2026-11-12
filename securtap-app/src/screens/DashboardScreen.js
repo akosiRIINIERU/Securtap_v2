@@ -189,6 +189,7 @@ export default function DashboardScreen() {
               ...lock,
               status: saved.status ?? lock.status,
               battery_level: saved.battery_level ?? lock.battery_level,
+              last_unlock: saved.last_unlock ?? lock.last_unlock,
               online: result?.online,
             }
           : lock
@@ -505,11 +506,11 @@ export default function DashboardScreen() {
 
               return (
                 <View key={lock.id} style={styles.activityCard}>
-                  <View style={styles.activityIcon}>
+                  <View style={[styles.activityIcon, lock.status === 'unlocked' && lock.online !== false ? { backgroundColor: '#b26a001f' } : null]}>
                     <Ionicons
-                      name="lock-closed-outline"
+                      name={lock.status === 'unlocked' && lock.online !== false ? 'lock-open' : 'lock-closed-outline'}
                       size={20}
-                      color="#111"
+                      color={lock.status === 'unlocked' && lock.online !== false ? '#b26a00' : '#111'}
                     />
                   </View>
 
@@ -521,7 +522,15 @@ export default function DashboardScreen() {
                     <Text style={styles.activityDescription}>
                       {properties.find((item) => item.id === lock.property_id)
                         ?.name || 'Property'}
+                      {lock.status ? ` · ${lock.online === false ? 'Offline' : lock.status === 'unlocked' ? 'Unlocked' : lock.status === 'locked' ? 'Locked' : 'Online'}` : ''}
                     </Text>
+
+                    {lock.last_unlock?.at ? (
+                      <Text style={styles.activityTime}>
+                        Last opened {formatWhen(lock.last_unlock.at)} · {lock.last_unlock.method || 'unlock'}
+                        {lock.last_unlock.guest ? ` (${lock.last_unlock.guest})` : ''}
+                      </Text>
+                    ) : null}
                   </View>
 
                   <View style={styles.batteryBox}>

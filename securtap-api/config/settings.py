@@ -108,7 +108,9 @@ TUYA_TOKEN_DEFAULT_LIFETIME = env_int("TUYA_TOKEN_DEFAULT_LIFETIME", 7200)
 # Fast app polling saves Tuya API quota by reusing these for a while (seconds).
 TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 60)
 # While the app is open, a status check also looks for new door events at most this often.
-LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 30)
+LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 10)
+# After an unlock event the lock shows "Unlocked" for this long (most locks relock on their own).
+UNLOCKED_DISPLAY_SECONDS = env_int("UNLOCKED_DISPLAY_SECONDS", 30)
 
 EVENT_LOOKBACK_MINUTES = env_int("EVENT_LOOKBACK_MINUTES", 15)  # how far back each sync looks
 EVENT_PAGE_SIZE = env_int("EVENT_PAGE_SIZE", 20)
