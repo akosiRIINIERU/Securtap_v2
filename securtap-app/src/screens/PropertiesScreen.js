@@ -12,10 +12,26 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
 import { APP_NAME } from '../constants';
+
+// The property ID is needed for the Google Forms script (PROPERTY_ID).
+async function copyPropertyId(property) {
+  try {
+    await Clipboard.setStringAsync(property.id);
+    Alert.alert(
+      'Property ID copied',
+      `${property.id}
+
+Paste it as PROPERTY_ID in the Google Forms script properties.`
+    );
+  } catch {
+    Alert.alert('Property ID', property.id);
+  }
+}
 
 export default function PropertiesScreen({ navigation }) {
   const { colors } = useTheme();
@@ -500,6 +516,17 @@ export default function PropertiesScreen({ navigation }) {
                   >
                     {property.address || 'No address provided'}
                   </Text>
+
+                  <TouchableOpacity
+                    style={styles.idChip}
+                    onPress={() => copyPropertyId(property)}
+                    accessibilityLabel="Copy property ID"
+                  >
+                    <Ionicons name="copy-outline" size={14} color="#555" />
+                    <Text style={styles.idChipText} numberOfLines={1}>
+                      ID {property.id.slice(0, 8)}… · Copy
+                    </Text>
+                  </TouchableOpacity>
                 </View>
 
                 <Ionicons
@@ -519,6 +546,24 @@ export default function PropertiesScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+
+  idChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+    backgroundColor: '#e9e9e9',
+  },
+
+  idChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#555',
   },
 
   content: {

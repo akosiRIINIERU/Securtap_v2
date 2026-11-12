@@ -58,8 +58,7 @@ One Apps Script builds **both** forms in your Google account and sends their ans
 3. **Project Settings** (gear) > **Script properties** > add:
    - `API_URL` = `https://securtap-api.onrender.com`
    - `FORM_SECRET` = same value as `FORM_SECRET` in Render > securtap-api > Environment
-   - `PROPERTY_ID` = the property's id (Render > securtap-db > Connect > run the PSQL command, then
-     `select id, name from properties;`)
+   - `PROPERTY_ID` = the property's id: in the app open **Properties** and tap **ID … · Copy** on the property
    - optional `PROPERTY_NAME` (shown on the forms and in guest emails), `SEND_GUEST_EMAIL=false` to turn off guest emails
 4. In the toolbar choose **setupForms** > **Run**. Approve the permissions (Google warns because it is your own
    unverified script: Advanced > Go to SecurTap Forms).

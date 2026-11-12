@@ -9,7 +9,7 @@
  *   3. Project Settings (gear) > Script properties > add:
  *        API_URL       https://securtap-api.onrender.com
  *        FORM_SECRET   same value as FORM_SECRET on Render (securtap-api > Environment)
- *        PROPERTY_ID   the property's id (Render > securtap-db > PSQL: select id, name from properties;)
+ *        PROPERTY_ID   the property's id: in the SecurTap app, Properties > tap "ID ... Copy"
  *      Optional:
  *        PROPERTY_NAME      shown on the forms, e.g. "Casa Verde Villas" (default "SecurTap")
  *        SEND_GUEST_EMAIL   "false" to stop emailing guests their reference number
