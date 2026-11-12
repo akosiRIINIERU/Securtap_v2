@@ -126,6 +126,50 @@ function setupForms() {
   Logger.log('Complaints form (edit):               ' + complaintForm.getEditUrl());
 }
 
+// Run this if responses do not show up in the app. It checks every setting
+// against the server without creating anything, and prints what is wrong.
+function checkSetup() {
+  var props = PropertiesService.getScriptProperties();
+  ['API_URL', 'FORM_SECRET', 'PROPERTY_ID'].forEach(function (key) {
+    var v = props.getProperty(key);
+    Logger.log((v ? 'OK      ' : 'MISSING ') + key + (v && key !== 'FORM_SECRET' ? ' = ' + v : ''));
+  });
+
+  // Triggers: without them, form submissions never reach this script.
+  var handlers = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  ['onGuestSubmit', 'onComplaintSubmit'].forEach(function (fn) {
+    Logger.log((handlers.indexOf(fn) >= 0 ? 'OK      ' : 'MISSING ') + 'trigger ' + fn +
+      (handlers.indexOf(fn) >= 0 ? '' : '  -> run setupForms'));
+  });
+
+  // An almost-empty request: a correct secret and property give HTTP 400 ("name required"),
+  // so nothing is saved. 401 = wrong FORM_SECRET, 404 = wrong PROPERTY_ID.
+  [['/api/guest-registration/', 'Guest form'], ['/api/complaint/', 'Complaints form']].forEach(function (pair) {
+    var res;
+    try {
+      res = UrlFetchApp.fetch(apiUrl_(pair[0]), {
+        method: 'post',
+        contentType: 'application/json',
+        headers: { 'X-Form-Secret': setting_('FORM_SECRET') },
+        payload: JSON.stringify({ propertyId: setting_('PROPERTY_ID') }),
+        muteHttpExceptions: true
+      });
+    } catch (err) {
+      Logger.log('FAIL    ' + pair[1] + ': cannot reach the server (' + err + '). Check API_URL.');
+      return;
+    }
+    var code = res.getResponseCode();
+    var meaning = {
+      400: 'OK - secret and property are correct',
+      401: 'WRONG FORM_SECRET - copy it again from Render > securtap-api > Environment',
+      404: 'WRONG PROPERTY_ID (or API_URL) - copy the ID again from the app (Properties)',
+      502: 'Server is waking up - wait a minute and run checkSetup again',
+      503: 'Server is waking up - wait a minute and run checkSetup again'
+    }[code] || ('Unexpected reply: ' + res.getContentText().slice(0, 200));
+    Logger.log((code === 400 ? 'OK      ' : 'FAIL    ') + pair[1] + ' -> HTTP ' + code + ': ' + meaning);
+  });
+}
+
 function getOrCreateForm_(propertyKey, builder) {
   var props = PropertiesService.getScriptProperties();
   var id = props.getProperty(propertyKey);
