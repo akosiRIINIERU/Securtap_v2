@@ -90,6 +90,9 @@ export async function invokeTuyaLock({
         status: response.status,
         message: data?.error ?? null,
         tuyaCode: data?.tuyaCode ?? null,
+        action: data?.action ?? action,
+        tuyaPath: data?.tuyaPath ?? null,
+        tuyaAttempts: data?.tuyaAttempts ?? null,
       });
 
       throw new Error(formatTuyaFunctionError(data, null, response.status));

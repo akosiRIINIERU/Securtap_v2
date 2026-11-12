@@ -125,6 +125,9 @@ class ApiTests(TransactionTestCase):
         data = response.json()
         self.assertEqual(data["tuyaCode"], 2009)
         self.assertIn("not support this device", data["error"])
+        self.assertEqual(data["action"], "pin_create")
+        self.assertEqual(data["tuyaPath"], "/v1.0/devices/dev123/door-lock/password-ticket")
+        self.assertEqual(data["tuyaAttempts"][0]["api"], "door-lock-password-ticket")
 
     # ---- PINs ---------------------------------------------------------------
     @mock.patch.dict("os.environ", {"TUYA_PIN_LENGTH": "7"})

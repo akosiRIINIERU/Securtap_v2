@@ -63,8 +63,15 @@ class TuyaLockView(APIView):
         except ApiError as error:
             return Response({"error": error.message, **error.extra}, status=error.status)
         except TuyaApiError as error:
+            # tuyaPath/tuyaAttempts show which Tuya API refused the request. The
+            # caller already owns this lock, so its device ID is not a secret here.
             return Response(
-                {"error": tuya.describe_error(error), "tuyaCode": error.code, "tuyaMessage": error.tuya_message},
+                {
+                    "error": tuya.describe_error(error), "tuyaCode": error.code, "tuyaMessage": error.tuya_message,
+                    "tuyaPath": (error.path or "").split("?")[0],
+                    "tuyaAttempts": error.attempts or None,
+                    "action": request.data.get("action") if isinstance(request.data, dict) else None,
+                },
                 status=502,
             )
         except Exception as error:

@@ -24,6 +24,7 @@ class TuyaApiError(Exception):
         self.tuya_message = tuya_message
         self.path = path
         self.http_status = http_status
+        self.attempts = []  # filled by try_attempts: every API tried for this request
 
 
 def numeric_code(code):
@@ -138,6 +139,7 @@ def get_access_token():
 def try_attempts(attempts, access_token):
     """Try each (name, method, path, body) in turn while the error means 'wrong API for this device'."""
     last_error = None
+    tried = []
 
     for name, method, path, body in attempts:
         try:
@@ -145,6 +147,8 @@ def try_attempts(attempts, access_token):
             logger.info("Tuya device API succeeded: %s", name)
             return result
         except TuyaApiError as error:
+            tried.append({"api": name, "path": path.split("?")[0], "code": error.code, "message": error.tuya_message})
+            error.attempts = list(tried)
             last_error = error
             if not should_try_next(error):
                 raise
