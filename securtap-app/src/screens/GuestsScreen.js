@@ -29,6 +29,7 @@ import {
 } from '../lib/api';
 
 import { useTheme } from '../context/ThemeContext';
+import { ComplaintsList } from './ComplaintsScreen';
 
 const RETENTION_OPTIONS = [
   1,
@@ -192,6 +193,22 @@ export default function GuestsScreen() {
   const [expandedId, setExpandedId] = useState(null);
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('name');
+  const [openComplaints, setOpenComplaints] = useState(0);
+
+  useEffect(() => {
+    const loadComplaintCount = async () => {
+      const { data, error } = await api.from('complaints').select('id, status');
+      if (!error) {
+        setOpenComplaints((data || []).filter((c) => c.status !== 'resolved').length);
+      }
+    };
+    loadComplaintCount();
+    const channel = api
+      .channel('guests-complaint-count')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'complaints' }, loadComplaintCount)
+      .subscribe();
+    return () => api.removeChannel(channel);
+  }, []);
 
   const [
     drawerVisible,
@@ -1136,7 +1153,15 @@ export default function GuestsScreen() {
               {unitName ? `${unitName} · ` : ''}
               {formatDate(item.check_in)} → {formatDate(item.check_out)}
             </Text>
-            <View style={styles.statusRow}>{statusBadge}</View>
+            <View style={styles.statusRow}>
+              {statusBadge}
+              {(item.notes || '').includes('Registered via Google Form') ? (
+                <View style={styles.formBadge}>
+                  <Ionicons name="document-text-outline" size={11} color="#1565c0" />
+                  <Text style={styles.formBadgeText}>GOOGLE FORM</Text>
+                </View>
+              ) : null}
+            </View>
           </View>
 
           <Ionicons
@@ -2128,10 +2153,10 @@ export default function GuestsScreen() {
         </Pressable>
 
         <Pressable
-          style={[styles.statCard, selectedSection !== 'current' && styles.statCardActive]}
+          style={[styles.statCard, selectedSection === 'history' && styles.statCardActive]}
           onPress={() => switchSection('history')}
           accessibilityRole="tab"
-          accessibilityState={{ selected: selectedSection !== 'current' }}
+          accessibilityState={{ selected: selectedSection === 'history' }}
         >
           <Ionicons
             name="archive-outline"
@@ -2150,8 +2175,38 @@ export default function GuestsScreen() {
           </View>
         </Pressable>
 
+        <Pressable
+          style={[styles.statCard, selectedSection === 'complaints' && styles.statCardActive]}
+          onPress={() => switchSection('complaints')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: selectedSection === 'complaints' }}
+        >
+          <View>
+            <Ionicons
+              name="chatbox-ellipses-outline"
+              size={22}
+              color={openComplaints > 0 ? '#c62828' : colors.primary}
+            />
+            {openComplaints > 0 ? <View style={styles.tabDot} /> : null}
+          </View>
+
+          <View>
+            <Text style={[styles.statValue, openComplaints > 0 && { color: '#c62828' }]}>
+              {openComplaints}
+            </Text>
+
+            <Text style={styles.statLabel}>
+              Open Complaints
+            </Text>
+          </View>
+        </Pressable>
+
       </View>
 
+      {selectedSection === 'complaints' ? (
+        <ComplaintsList horizontalPadding={20} />
+      ) : (
+        <>
       <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color={colors.secondaryText} />
         <TextInput
@@ -2239,6 +2294,8 @@ export default function GuestsScreen() {
           onRefresh={loadGuests}
           keyboardShouldPersistTaps="handled"
         />
+      )}
+        </>
       )}
 
       {renderRegisterModal()}
@@ -2594,10 +2651,18 @@ function createStyles(
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 14,
-      padding: 13,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
+      padding: 12,
+      gap: 6,
+    },
+
+    tabDot: {
+      position: 'absolute',
+      top: -2,
+      right: -4,
+      width: 9,
+      height: 9,
+      borderRadius: 5,
+      backgroundColor: '#c62828',
     },
 
     statValue: {
@@ -2607,7 +2672,7 @@ function createStyles(
     },
 
     statLabel: {
-      fontSize: 11,
+      fontSize: 12,
       color: colors.secondaryText,
       marginTop: 1,
     },
@@ -2629,6 +2694,22 @@ function createStyles(
 
     guestCardOpen: {
       borderColor: colors.primary,
+    },
+
+    formBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+      backgroundColor: '#1565c01a',
+    },
+
+    formBadgeText: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: '#1565c0',
     },
 
     guestSummary: {

@@ -59,7 +59,32 @@ function formatWhen(value) {
   return `${date} · ${time}`;
 }
 
+// Full-page screen (More > Complaints).
 export default function ComplaintsScreen({ navigation }) {
+  const { colors } = useTheme();
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.header}>
+        {navigation?.canGoBack?.() ? (
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back}>
+            <Ionicons name="arrow-back" size={26} color={colors.text} />
+          </TouchableOpacity>
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: colors.text }]}>Complaints</Text>
+          <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
+            From the guest complaints form
+          </Text>
+        </View>
+      </View>
+      <ComplaintsList />
+    </SafeAreaView>
+  );
+}
+
+// Filters, complaint cards and the details sheet. Also used as a tab in the Guests screen.
+export function ComplaintsList({ horizontalPadding = 18 }) {
   const { colors } = useTheme();
   const [complaints, setComplaints] = useState([]);
   const [properties, setProperties] = useState([]);
@@ -199,22 +224,8 @@ export default function ComplaintsScreen({ navigation }) {
     : null;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
-        {navigation?.canGoBack?.() ? (
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back}>
-            <Ionicons name="arrow-back" size={26} color={colors.text} />
-          </TouchableOpacity>
-        ) : null}
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Complaints</Text>
-          <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
-            From the guest complaints form
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.filters}>
+    <View style={{ flex: 1 }}>
+      <View style={[styles.filters, { paddingHorizontal: horizontalPadding }]}>
         {FILTERS.map((f) => (
           <TouchableOpacity
             key={f.key}
@@ -235,7 +246,7 @@ export default function ComplaintsScreen({ navigation }) {
           data={shown}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
-          contentContainerStyle={{ padding: 18, paddingTop: 6, paddingBottom: 110 }}
+          contentContainerStyle={{ padding: horizontalPadding, paddingTop: 6, paddingBottom: 110 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -387,7 +398,7 @@ export default function ComplaintsScreen({ navigation }) {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
