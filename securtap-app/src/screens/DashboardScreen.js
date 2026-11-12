@@ -19,6 +19,37 @@ import {
 } from '../lib/api';
 import { APP_NAME } from '../constants';
 
+// Icon and color for each kind of activity.
+const ACTIVITY_LOOKS = {
+  door_unlocked: { icon: 'lock-open', color: '#b26a00' },
+  lock_alert: { icon: 'warning', color: '#c62828' },
+  guest_registered: { icon: 'person-add', color: '#1565c0' },
+  pin_created: { icon: 'key', color: '#2e7d32' },
+  pin_regenerated: { icon: 'key', color: '#2e7d32' },
+  pin_updated: { icon: 'time', color: '#1565c0' },
+  pin_revoked: { icon: 'close-circle', color: '#c62828' },
+  pin_reset: { icon: 'refresh-circle', color: '#c62828' },
+};
+
+function activityLook(type) {
+  return ACTIVITY_LOOKS[type] || { icon: 'time-outline', color: '#111111' };
+}
+
+// "Nov 12, 2026 · 6:55 PM (5 min ago)"
+function formatWhen(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const date = d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const mins = Math.round((Date.now() - d.getTime()) / 60000);
+  let ago = '';
+  if (mins < 1) ago = 'just now';
+  else if (mins < 60) ago = `${mins} min ago`;
+  else if (mins < 1440) ago = `${Math.floor(mins / 60)}h ago`;
+  else if (mins < 10080) ago = `${Math.floor(mins / 1440)}d ago`;
+  return `${date} · ${time}${ago ? ` (${ago})` : ''}`;
+}
+
 export default function DashboardScreen() {
   const [properties, setProperties] = useState([]);
   const [units, setUnits] = useState([]);
@@ -376,36 +407,41 @@ export default function DashboardScreen() {
               </Text>
             </View>
           ) : (
-            activities.map((activity) => (
-              <View
-                key={activity.id}
-                style={styles.activityCard}
-              >
-                <View style={styles.activityIcon}>
-                  <Ionicons
-                    name="time-outline"
-                    size={20}
-                    color="#111"
-                  />
-                </View>
+            activities.map((activity) => {
+              const look = activityLook(activity.activity_type);
+              return (
+                <View
+                  key={activity.id}
+                  style={styles.activityCard}
+                >
+                  <View style={[styles.activityIcon, { backgroundColor: `${look.color}1f` }]}>
+                    <Ionicons
+                      name={look.icon}
+                      size={20}
+                      color={look.color}
+                    />
+                  </View>
 
-                <View style={styles.activityInfo}>
-                  <Text style={styles.activityTitle}>
-                    {activity.title || activity.activity_type ||
-                      'Activity'}
-                  </Text>
+                  <View style={styles.activityInfo}>
+                    <Text style={styles.activityTitle}>
+                      {activity.title || activity.activity_type ||
+                        'Activity'}
+                    </Text>
 
-                  <Text
-                    style={
-                      styles.activityDescription
-                    }
-                  >
-                    {activity.description ||
-                      'Recent system activity'}
-                  </Text>
+                    <Text style={styles.activityDescription}>
+                      {activity.description ||
+                        'Recent system activity'}
+                    </Text>
+
+                    {activity.created_at ? (
+                      <Text style={styles.activityTime}>
+                        {formatWhen(activity.created_at)}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            ))
+              );
+            })
           )}
 
         </View>
@@ -630,6 +666,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#777',
     marginTop: 3,
+  },
+
+  activityTime: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 4,
+    fontWeight: '600',
   },
 
   checkInCard: {

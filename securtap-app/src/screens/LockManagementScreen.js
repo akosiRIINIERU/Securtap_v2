@@ -3,12 +3,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
   SafeAreaView,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -16,12 +18,13 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 
 import {
   api,
   getErrorMessage,
 } from '../lib/api';
-import { invokeTuyaLock, summarizeLockStatus } from '../lib/tuya';
+import { invokeTuyaLock } from '../lib/tuya';
 import { useTheme } from '../context/ThemeContext';
 import { APP_NAME, PIN_DURATIONS, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
 
@@ -47,6 +50,49 @@ const LOCK_COLUMNS = [
   'tuya_region',
   'last_synced_at',
 ].join(', ');
+
+// ---- display helpers ------------------------------------------------------
+
+function formatDateTime(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function timeLeft(value) {
+  if (!value) return 'No expiry';
+  const ms = new Date(value).getTime() - Date.now();
+  if (ms <= 0) return 'Expired';
+  const hours = Math.floor(ms / 3600000);
+  if (hours >= 48) return `${Math.floor(hours / 24)} days left`;
+  if (hours >= 1) return `${hours}h ${Math.floor((ms % 3600000) / 60000)}m left`;
+  return `${Math.max(1, Math.floor(ms / 60000))} min left`;
+}
+
+const STATUS_INFO = {
+  locked: { label: 'Locked', icon: 'lock-closed', color: '#2e7d32' },
+  unlocked: { label: 'Unlocked', icon: 'lock-open', color: '#b26a00' },
+  offline: { label: 'Offline', icon: 'cloud-offline-outline', color: '#8a8a8a' },
+  online: { label: 'Online', icon: 'wifi', color: '#1565c0' },
+};
+
+function statusInfo(lock) {
+  if (lock?.online === false) return STATUS_INFO.offline;
+  return STATUS_INFO[lock?.status] || { label: 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' };
+}
+
+function batteryInfo(level) {
+  if (level == null) return { label: '--', icon: 'battery-half-outline', color: '#8a8a8a' };
+  const color = level <= 20 ? '#c62828' : level <= 40 ? '#b26a00' : '#2e7d32';
+  const icon = level >= 60 ? 'battery-full' : level >= 25 ? 'battery-half' : 'battery-dead';
+  return { label: `${level}%`, icon, color };
+}
 
 export default function LockManagementScreen() {
   const { colors } = useTheme();
@@ -148,6 +194,7 @@ export default function LockManagementScreen() {
     loadLocks();
     loadProperties();
 
+    // Reload the list when a lock is added, removed or its saved status changes.
     const channel = api
       .channel('smart-locks-realtime')
       .on(
@@ -158,133 +205,99 @@ export default function LockManagementScreen() {
           table: 'smart_locks',
         },
         () => {
-          // Refresh data silently; don't replace the screen with a spinner.
           loadLocks({ silent: true });
         }
       )
       .subscribe();
 
-    // Background-only refresh. Keep the existing list interactive while data updates.
-    let pollInProgress = false;
-    const poll = setInterval(async () => {
-      if (pollInProgress) return;
-      pollInProgress = true;
-      try {
-        // Refresh lock metadata silently without triggering the initial loading UI.
-        await loadLocks({ silent: true });
-        for (const lock of locksRef.current) {
-          const id = lock.device_id || lock.tuya_device_id;
-          if (!id) continue;
-          try {
-            const result = await invokeTuyaLock({ action: 'status', deviceId: id });
-            await persistLockStatus(lock, result);
-          } catch (e) {
-            console.warn('Automatic lock status check failed:', lock.id, e?.message);
-          }
-        }
-      } finally {
-        pollInProgress = false;
-      }
-    }, LOCK_POLL_INTERVAL_MS);
-
     return () => {
-      clearInterval(poll);
       api.removeChannel(channel);
     };
   }, [loadLocks, loadProperties]);
 
-  const persistLockStatus = async (lock, result) => {
-    const summary = summarizeLockStatus(result?.status);
-
-    const nextStatus =
-      result?.online === false
-        ? 'offline'
-        : summary.locked === true
-          ? 'locked'
-          : summary.locked === false
-            ? 'unlocked'
-            : 'online';
-
-    const checkedAt =
-      result?.checkedAt || new Date().toISOString();
-
-    const updatedAt = new Date().toISOString();
-
-    const { error } = await api
-      .from('smart_locks')
-      .update({
-        status: nextStatus,
-        last_seen_at: checkedAt,
-        updated_at: updatedAt,
-      })
-      .eq('id', lock.id);
-
-    if (error) throw error;
-
-    setLocks((current) =>
-      current.map((item) =>
-        item.id === lock.id
-          ? {
-              ...item,
-              status: nextStatus,
-              last_seen_at: checkedAt,
-              updated_at: updatedAt,
-              live: summary,
-              online: result?.online,
-            }
-          : item
-      )
-    );
-  };
-
-  const connectLock = async (lock, action = 'status') => {
-    const tuyaDeviceId =
-      lock.device_id || lock.tuya_device_id;
-
-    if (!tuyaDeviceId) {
-      Alert.alert(
-        'Missing Device ID',
-        'This lock has no Tuya device ID. Register it with a valid device ID before connecting.'
+  // Puts a status result from the server on screen. The server already saved
+  // it (only when something changed), so the app does not write anything.
+  const applyStatus = useCallback((lockId, result) => {
+    const saved = result?.lock || {};
+    if (saved.battery_level == null) {
+      // Helps find the battery field name if this lock model uses an unusual one.
+      console.log(
+        'Lock reported no battery value. Status codes:',
+        JSON.stringify((result?.status || []).map((s) => `${s?.code}=${JSON.stringify(s?.value)}`))
       );
-      return;
     }
+    const update = (item) =>
+      item.id === lockId
+        ? {
+            ...item,
+            status: saved.status ?? item.status,
+            battery_level: saved.battery_level ?? item.battery_level,
+            last_seen_at: saved.last_seen_at ?? item.last_seen_at,
+            online: result?.online,
+          }
+        : item;
+
+    setLocks((current) => current.map(update));
+    setSelectedLock((current) => (current ? update(current) : current));
+  }, []);
+
+  // Live lock status, only while this tab is on screen and the app is open.
+  // Each check costs Tuya API calls (monthly quota), so it never runs in the
+  // background.
+  useFocusEffect(
+    useCallback(() => {
+      let stopped = false;
+      let running = false;
+
+      const check = async () => {
+        if (running || stopped || AppState.currentState !== 'active') return;
+        running = true;
+        try {
+          for (const lock of locksRef.current) {
+            if (stopped) break;
+            const id = lock.device_id || lock.tuya_device_id;
+            if (!id) continue;
+            try {
+              const result = await invokeTuyaLock({ action: 'status', deviceId: id });
+              if (!stopped) applyStatus(lock.id, result);
+            } catch (e) {
+              console.warn('Automatic lock status check failed:', lock.id, e?.message);
+            }
+          }
+        } finally {
+          running = false;
+        }
+      };
+
+      const first = setTimeout(check, 1500);
+      const timer = setInterval(check, LOCK_POLL_INTERVAL_MS);
+
+      return () => {
+        stopped = true;
+        clearTimeout(first);
+        clearInterval(timer);
+      };
+    }, [applyStatus])
+  );
+
+  // Refresh button in the lock details. `quiet` skips the error alert
+  // (used when the details open).
+  const refreshLock = async (lock, { quiet = false } = {}) => {
+    const deviceId = lock?.device_id || lock?.tuya_device_id;
+    if (!deviceId) return;
 
     setBusyLockId(lock.id);
-
     try {
-      const result = await invokeTuyaLock({
-        action,
-        deviceId: tuyaDeviceId,
-      });
-
-      await persistLockStatus(lock, result);
-
-      if (action === 'status') {
-        Alert.alert(
-          'Lock Status Refreshed',
-          `${lock.lock_name || 'Smart lock'} status has been refreshed.`
-        );
-      } else {
-        Alert.alert(
-          'Command Sent',
-          `The ${action} command was sent to ${lock.lock_name || 'the smart lock'}. Refresh status to confirm the result.`
-        );
-      }
+      const result = await invokeTuyaLock({ action: 'status', deviceId });
+      applyStatus(lock.id, result);
     } catch (error) {
-      console.error('Tuya lock operation error:', error);
-
-      Alert.alert(
-        action === 'status'
-          ? 'Connection Failed'
-          : 'Command Failed',
-        error?.message || getErrorMessage(error)
-      );
+      if (!quiet) {
+        Alert.alert('Could not refresh', error?.message || getErrorMessage(error));
+      }
     } finally {
       setBusyLockId('');
     }
   };
-
-
 
   const registerLock = async () => {
     const cleanName = lockName.trim();
@@ -365,7 +378,7 @@ export default function LockManagementScreen() {
           deviceId: cleanDeviceId,
         });
 
-        await persistLockStatus(data, result);
+        applyStatus(data.id, result);
 
         Alert.alert(
           'Smart Lock Connected',
@@ -414,7 +427,22 @@ export default function LockManagementScreen() {
     setNewPin('');
     setPinLabel('');
     setPinHours(DEFAULT_PIN_HOURS);
+    refreshLock(lock, { quiet: true });
     await reloadPins(lock);
+  };
+
+  const sharePin = async (pin, validUntil) => {
+    try {
+      await Share.share({
+        message: `Your ${APP_NAME} door PIN: ${pin}${
+          validUntil ? `
+Valid until ${formatDateTime(validUntil)}` : ''
+        }
+Enter it on the lock keypad.`,
+      });
+    } catch (error) {
+      console.warn('Share failed:', error?.message);
+    }
   };
 
   const activePins = passcodes.filter(
@@ -692,8 +720,6 @@ export default function LockManagementScreen() {
           </View>
         ) : (
           locks.map((lock) => {
-            const busy = busyLockId === lock.id;
-
             const property = properties.find(
               (item) => item.id === lock.property_id
             );
@@ -703,117 +729,201 @@ export default function LockManagementScreen() {
               lock.tuya_device_id ||
               'No device ID';
 
-            const displayedStatus =
-              lock.status || 'Unknown';
+            const st = statusInfo(lock);
+            const bat = batteryInfo(lock.battery_level);
 
             return (
-              <View
+              <TouchableOpacity
                 key={lock.id}
+                activeOpacity={0.85}
+                onPress={() => openLockDetails(lock)}
                 style={[
                   styles.lockCard,
                   { backgroundColor: colors.card },
                 ]}
               >
                 <View style={styles.lockTop}>
-                  <View style={styles.lockIcon}>
-                    <Ionicons
-                      name={
-                        lock.status === 'unlocked'
-                          ? 'lock-open-outline'
-                          : 'lock-closed-outline'
-                      }
-                      size={24}
-                      color="#111"
-                    />
+                  <View style={[styles.lockIcon, { backgroundColor: `${st.color}22` }]}>
+                    <Ionicons name={st.icon} size={26} color={st.color} />
                   </View>
 
                   <View style={styles.lockInfo}>
-                    <Text
-                      style={[
-                        styles.lockName,
-                        { color: colors.text },
-                      ]}
-                    >
+                    <Text style={[styles.lockName, { color: colors.text }]}>
                       {lock.lock_name || 'Unnamed Lock'}
                     </Text>
 
                     <Text
-                      style={[
-                        styles.lockDevice,
-                        { color: colors.secondaryText },
-                      ]}
+                      style={[styles.lockDevice, { color: colors.secondaryText }]}
+                      numberOfLines={1}
                     >
-                      {property
-                        ? `${getPropertyName(property)} · `
-                        : ''}
+                      {property ? `${getPropertyName(property)} · ` : ''}
                       {displayedDeviceId}
                     </Text>
 
-                    <Text
-                      style={[
-                        styles.lockStatus,
-                        { color: colors.secondaryText },
-                      ]}
-                    >
-                      Status: {displayedStatus}
-                      {lock.online === false ? ' · Offline' : ''}
-                    </Text>
-
-                    {lock.battery_level != null && (
-                      <Text
-                        style={[
-                          styles.lockDevice,
-                          { color: colors.secondaryText },
-                        ]}
-                      >
-                        Battery: {lock.battery_level}%
-                      </Text>
-                    )}
+                    <View style={styles.pillRow}>
+                      <View style={[styles.pill, { backgroundColor: `${st.color}1f` }]}>
+                        <Ionicons name={st.icon} size={14} color={st.color} />
+                        <Text style={[styles.pillText, { color: st.color }]}>{st.label}</Text>
+                      </View>
+                      <View style={[styles.pill, { backgroundColor: `${bat.color}1f` }]}>
+                        <Ionicons name={bat.icon} size={15} color={bat.color} />
+                        <Text style={[styles.pillText, { color: bat.color }]}>{bat.label}</Text>
+                      </View>
+                    </View>
                   </View>
+
+                  <Ionicons name="chevron-forward" size={22} color={colors.secondaryText} />
                 </View>
 
                 <View style={styles.actionRow}>
                   <TouchableOpacity style={styles.primaryAction} onPress={() => openLockDetails(lock)}>
-                    <Text style={styles.primaryActionText}>Manage</Text>
+                    <Ionicons name="key-outline" size={17} color="#fff" />
+                    <Text style={styles.primaryActionText}>Manage PINs</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.secondaryAction, { borderColor: '#b42318' }]} onPress={() => removeLock(lock)}>
                     <Text style={[styles.secondaryActionText, { color: '#b42318' }]}>Remove</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
+              </TouchableOpacity>
             );
           })
         )}
       </ScrollView>
 
       <Modal visible={!!selectedLock} transparent animationType="slide" onRequestClose={closeDetails}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modal, { backgroundColor: colors.card }]}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={[styles.modal, { backgroundColor: colors.background }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>{selectedLock?.lock_name || 'Lock details'}</Text>
-              <TouchableOpacity onPress={closeDetails}><Ionicons name="close" size={25} color={colors.text} /></TouchableOpacity>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.modalTitle, { color: colors.text }]} numberOfLines={1}>
+                  {selectedLock?.lock_name || 'Lock details'}
+                </Text>
+                <Text style={[styles.lockDevice, { color: colors.secondaryText }]} numberOfLines={1}>
+                  {selectedLock?.device_id || selectedLock?.tuya_device_id || 'No device ID'}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={closeDetails} style={styles.closeButton}>
+                <Ionicons name="close" size={26} color={colors.text} />
+              </TouchableOpacity>
             </View>
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <Text style={[styles.lockDevice, { color: colors.secondaryText }]}>Device: {selectedLock?.device_id || selectedLock?.tuya_device_id || 'Not configured'}</Text>
-              <Text style={[styles.lockDevice, { color: colors.secondaryText }]}>Status: {selectedLock?.status || 'Unknown'} · Battery: {selectedLock?.battery_level == null ? 'Unknown' : `${selectedLock.battery_level}%`}</Text>
 
-              <Text style={[styles.sectionHeading, { color: colors.text }]}>New PIN</Text>
-              <Text style={{ color: colors.secondaryText, fontSize: 12, marginBottom: 8 }}>Creating a new PIN deletes all older PINs from the lock, so only the newest one works.</Text>
-              {newPin ? (
-                <View style={[styles.pinReveal, { borderColor: colors.border }]}>
-                  <Text style={{ color: colors.secondaryText, fontSize: 12 }}>Sent to the lock. Share this PIN with your guest:</Text>
-                  <Text selectable style={[styles.pinValue, { color: colors.text }]}>{newPin}</Text>
-                </View>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {/* Status and battery */}
+              {(() => {
+                const st = statusInfo(selectedLock);
+                const bat = batteryInfo(selectedLock?.battery_level);
+                const refreshing = busyLockId === selectedLock?.id;
+                return (
+                  <View style={styles.tileRow}>
+                    <View style={[styles.tile, { backgroundColor: colors.card }]}>
+                      <Ionicons name={st.icon} size={28} color={st.color} />
+                      <Text style={[styles.tileValue, { color: st.color }]}>{st.label}</Text>
+                      <Text style={[styles.tileLabel, { color: colors.secondaryText }]}>Lock</Text>
+                    </View>
+                    <View style={[styles.tile, { backgroundColor: colors.card }]}>
+                      <Ionicons name={bat.icon} size={28} color={bat.color} />
+                      <Text style={[styles.tileValue, { color: bat.color }]}>{bat.label}</Text>
+                      <Text style={[styles.tileLabel, { color: colors.secondaryText }]}>Battery</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.tile, { backgroundColor: colors.card }]}
+                      onPress={() => refreshLock(selectedLock)}
+                      disabled={refreshing}
+                    >
+                      {refreshing ? (
+                        <ActivityIndicator color={colors.text} style={{ height: 28 }} />
+                      ) : (
+                        <Ionicons name="refresh" size={28} color={colors.text} />
+                      )}
+                      <Text style={[styles.tileValue, { color: colors.text }]}>Refresh</Text>
+                      <Text style={[styles.tileLabel, { color: colors.secondaryText }]} numberOfLines={1}>
+                        {selectedLock?.last_seen_at ? formatDateTime(selectedLock.last_seen_at) : 'Not checked'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })()}
+              {selectedLock?.battery_level != null && selectedLock.battery_level <= 20 ? (
+                <Text style={styles.batteryWarning}>
+                  Battery is low. Replace the lock batteries soon so guests are not locked out.
+                </Text>
               ) : null}
+
+              {/* Current PIN, shown big */}
+              {(() => {
+                const current = activePins[0];
+                const pin = newPin || current?.passcode;
+                if (!pin) {
+                  return (
+                    <View style={[styles.pinHero, styles.pinHeroEmpty, { borderColor: colors.border }]}>
+                      <Ionicons name="keypad-outline" size={34} color={colors.secondaryText} />
+                      <Text style={[styles.pinEmptyText, { color: colors.secondaryText }]}>
+                        No active PIN. Generate one below.
+                      </Text>
+                    </View>
+                  );
+                }
+                const isCurrent = current?.passcode === pin;
+                const until = isCurrent ? current?.valid_until : null;
+                return (
+                  <View style={styles.pinHero}>
+                    <Text style={styles.pinHeroLabel}>
+                      {newPin ? 'NEW PIN · SENT TO LOCK' : 'CURRENT PIN'}
+                    </Text>
+                    <Text
+                      selectable
+                      style={styles.pinHeroValue}
+                      adjustsFontSizeToFit
+                      numberOfLines={1}
+                    >
+                      {pin.split('').join(' ')}
+                    </Text>
+                    {isCurrent ? (
+                      <Text style={styles.pinHeroMeta}>
+                        {current.label} · {timeLeft(until)}
+                        {until ? `\nUntil ${formatDateTime(until)}` : ''}
+                      </Text>
+                    ) : null}
+                    <View style={styles.pinHeroActions}>
+                      <TouchableOpacity style={styles.pinHeroButton} onPress={() => sharePin(pin, until)}>
+                        <Ionicons name="share-social-outline" size={18} color="#111" />
+                        <Text style={styles.pinHeroButtonText}>Share</Text>
+                      </TouchableOpacity>
+                      {isCurrent && current?.tuya_password_id ? (
+                        <>
+                          <TouchableOpacity style={styles.pinHeroButton} disabled={pinBusy} onPress={() => extendPin(current)}>
+                            <Ionicons name="time-outline" size={18} color="#111" />
+                            <Text style={styles.pinHeroButtonText}>+24h</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity style={styles.pinHeroButton} disabled={pinBusy} onPress={() => revokePin(current)}>
+                            <Ionicons name="close-circle-outline" size={18} color="#b42318" />
+                            <Text style={[styles.pinHeroButtonText, { color: '#b42318' }]}>Revoke</Text>
+                          </TouchableOpacity>
+                        </>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })()}
+
+              {/* New PIN */}
+              <Text style={[styles.sectionHeading, { color: colors.text }]}>Generate a new PIN</Text>
+              <Text style={[styles.helpText, { color: colors.secondaryText }]}>
+                A new PIN replaces the old one on the lock, so only the newest PIN works.
+              </Text>
               <TextInput
                 style={[styles.input, { backgroundColor: colors.input, color: colors.text, borderColor: colors.border }]}
-                placeholder="Label (e.g. Guest - Room 2)"
+                placeholder="Guest name or room (e.g. Maria - Room 2)"
                 placeholderTextColor={colors.secondaryText}
                 value={pinLabel}
                 onChangeText={setPinLabel}
                 editable={!pinBusy}
                 maxLength={60}
               />
+              <Text style={[styles.label, { color: colors.text }]}>Valid for</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.propertySelector}>
                 {PIN_DURATIONS.map((option) => (
                   <TouchableOpacity
@@ -826,52 +936,62 @@ export default function LockManagementScreen() {
                   </TouchableOpacity>
                 ))}
               </ScrollView>
-              <TouchableOpacity style={[styles.registerButton, pinBusy && styles.disabledButton]} onPress={createPin} disabled={pinBusy}>
-                {pinBusy ? <ActivityIndicator color="#fff" /> : <Text style={styles.registerButtonText}>Generate PIN and send to lock</Text>}
+              <TouchableOpacity
+                style={[styles.registerButton, pinBusy && styles.disabledButton]}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  createPin();
+                }}
+                disabled={pinBusy}
+              >
+                {pinBusy ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <View style={styles.buttonInner}>
+                    <Ionicons name="key" size={19} color="#fff" />
+                    <Text style={styles.registerButtonText}>Generate PIN and send to lock</Text>
+                  </View>
+                )}
               </TouchableOpacity>
 
-              <Text style={[styles.sectionHeading, { color: colors.text }]}>Active PINs</Text>
-              {activePins.length === 0 ? (
-                <Text style={{ color: colors.secondaryText }}>No active PINs.</Text>
-              ) : (
-                activePins.map((p) => (
-                  <View key={p.id} style={[styles.pinRow, { alignItems: 'flex-start' }]}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: colors.text, fontWeight: '700' }}>{p.label}</Text>
-                      <Text style={{ color: colors.secondaryText }}>{p.passcode}</Text>
-                      <Text style={{ color: colors.secondaryText, fontSize: 11, marginTop: 2 }}>
-                        {p.tuya_password_id ? 'On lock' : 'Not on lock (old record)'} · until {p.valid_until ? new Date(p.valid_until).toLocaleString() : 'no expiry'}
-                      </Text>
-                    </View>
-                    <View style={{ alignItems: 'flex-end', gap: 8 }}>
-                      {p.tuya_password_id ? (
-                        <>
-                          <TouchableOpacity disabled={pinBusy} onPress={() => extendPin(p)}>
-                            <Text style={{ color: colors.text, fontWeight: '700' }}>+24h</Text>
-                          </TouchableOpacity>
+              {/* Other active PINs (normally none, since a new PIN replaces older ones) */}
+              {activePins.length > 1 ? (
+                <>
+                  <Text style={[styles.sectionHeading, { color: colors.text }]}>Other active PINs</Text>
+                  {activePins.slice(1).map((p) => (
+                    <View key={p.id} style={[styles.pinRow, { backgroundColor: colors.card }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.pinRowCode, { color: colors.text }]}>{p.passcode}</Text>
+                        <Text style={[styles.pinRowMeta, { color: colors.secondaryText }]}>
+                          {p.label} · {timeLeft(p.valid_until)}
+                          {p.tuya_password_id ? '' : ' · not on lock'}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end', gap: 10 }}>
+                        {p.tuya_password_id ? (
                           <TouchableOpacity disabled={pinBusy} onPress={() => regeneratePin(p)}>
-                            <Text style={{ color: colors.text, fontWeight: '700' }}>New PIN</Text>
+                            <Text style={[styles.pinRowAction, { color: colors.text }]}>New PIN</Text>
                           </TouchableOpacity>
-                        </>
-                      ) : null}
-                      <TouchableOpacity disabled={pinBusy} onPress={() => revokePin(p)}>
-                        <Text style={{ color: '#b42318', fontWeight: '700' }}>Revoke</Text>
-                      </TouchableOpacity>
+                        ) : null}
+                        <TouchableOpacity disabled={pinBusy} onPress={() => revokePin(p)}>
+                          <Text style={[styles.pinRowAction, { color: '#b42318' }]}>Revoke</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                  </View>
-                ))
-              )}
+                  ))}
+                </>
+              ) : null}
 
-              <TouchableOpacity style={[styles.secondaryAction, { borderColor: '#b42318', marginTop: 16, flex: 0 }]} onPress={resetAllPins} disabled={pinBusy}>
+              <TouchableOpacity style={[styles.secondaryAction, { borderColor: '#b42318', marginTop: 20, flex: 0 }]} onPress={resetAllPins} disabled={pinBusy}>
                 <Text style={[styles.secondaryActionText, { color: '#b42318' }]}>Reset all PINs on this lock</Text>
               </TouchableOpacity>
 
-              <Text style={{ color: colors.secondaryText, fontSize: 11, marginTop: 14 }}>
+              <Text style={[styles.helpText, { color: colors.secondaryText, marginTop: 14 }]}>
                 PINs expire on the lock automatically at their end time. Cards and fingerprints are added on the lock itself.
               </Text>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal
@@ -1040,11 +1160,11 @@ const styles = StyleSheet.create({
     paddingBottom: 110,
   },
   title: {
-    fontSize: 27,
+    fontSize: 30,
     fontWeight: '800',
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 15,
     marginTop: 4,
     marginBottom: 18,
   },
@@ -1060,6 +1180,7 @@ const styles = StyleSheet.create({
   addButtonText: {
     color: '#fff',
     fontWeight: '800',
+    fontSize: 16,
     marginLeft: 7,
   },
   emptyCard: {
@@ -1069,19 +1190,19 @@ const styles = StyleSheet.create({
     marginTop: 15,
   },
   emptyTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
     marginTop: 12,
   },
   emptyText: {
     textAlign: 'center',
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 21,
     marginTop: 6,
   },
   lockCard: {
     borderRadius: 18,
-    padding: 14,
+    padding: 16,
     marginBottom: 12,
   },
   lockTop: {
@@ -1089,10 +1210,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   lockIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: '#e7e7e7',
+    width: 54,
+    height: 54,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1101,16 +1221,29 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   lockName: {
-    fontSize: 15,
+    fontSize: 18,
     fontWeight: '800',
   },
   lockDevice: {
-    fontSize: 11,
+    fontSize: 13,
     marginTop: 4,
   },
-  lockStatus: {
-    fontSize: 11,
-    marginTop: 3,
+  pillRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  pillText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   actionRow: {
     flexDirection: 'row',
@@ -1129,19 +1262,23 @@ const styles = StyleSheet.create({
   },
   secondaryActionText: {
     fontWeight: '700',
+    fontSize: 15,
     color: '#111',
   },
   primaryAction: {
     flex: 1,
-    minHeight: 42,
-    borderRadius: 11,
+    minHeight: 46,
+    borderRadius: 12,
     backgroundColor: '#111',
+    flexDirection: 'row',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
   primaryActionText: {
     fontWeight: '700',
+    fontSize: 15,
     color: '#fff',
   },
   modalOverlay: {
@@ -1160,31 +1297,75 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   modalTitle: {
-    fontSize: 21,
+    fontSize: 23,
     fontWeight: '800',
   },
-  sectionHeading: { fontSize: 15, fontWeight: '800', marginTop: 18, marginBottom: 8 },
-  pinReveal: { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12, alignItems: 'center' },
-  pinValue: { fontSize: 30, fontWeight: '800', letterSpacing: 4, marginTop: 4 },
-  pinRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#999' },
+  closeButton: { padding: 4, marginLeft: 10 },
+  sectionHeading: { fontSize: 18, fontWeight: '800', marginTop: 22, marginBottom: 6 },
+  helpText: { fontSize: 14, lineHeight: 20, marginBottom: 10 },
+
+  tileRow: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center' },
+  tileValue: { fontSize: 17, fontWeight: '800', marginTop: 6 },
+  tileLabel: { fontSize: 12, marginTop: 2 },
+  batteryWarning: { color: '#c62828', fontSize: 14, fontWeight: '600', marginTop: 10 },
+
+  pinHero: {
+    backgroundColor: '#111',
+    borderRadius: 22,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
+    marginTop: 16,
+    alignItems: 'center',
+  },
+  pinHeroEmpty: { backgroundColor: 'transparent', borderWidth: 1.5, borderStyle: 'dashed', paddingVertical: 26 },
+  pinEmptyText: { fontSize: 15, marginTop: 8, textAlign: 'center' },
+  pinHeroLabel: { color: '#9e9e9e', fontSize: 13, fontWeight: '800', letterSpacing: 1.5 },
+  pinHeroValue: {
+    color: '#fff',
+    fontSize: 54,
+    fontWeight: '900',
+    letterSpacing: 2,
+    marginTop: 8,
+    fontVariant: ['tabular-nums'],
+  },
+  pinHeroMeta: { color: '#cfcfcf', fontSize: 14, textAlign: 'center', marginTop: 6, lineHeight: 20 },
+  pinHeroActions: { flexDirection: 'row', gap: 8, marginTop: 16, flexWrap: 'wrap', justifyContent: 'center' },
+  pinHeroButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  pinHeroButtonText: { color: '#111', fontWeight: '800', fontSize: 14 },
+
+  pinRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 14, marginBottom: 8 },
+  pinRowCode: { fontSize: 22, fontWeight: '800', letterSpacing: 3 },
+  pinRowMeta: { fontSize: 13, marginTop: 2 },
+  pinRowAction: { fontSize: 15, fontWeight: '800' },
+  buttonInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   label: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     marginBottom: 7,
   },
   input: {
-    height: 50,
+    height: 52,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
     marginBottom: 15,
+    fontSize: 16,
   },
   propertySelector: {
     marginBottom: 15,
-    maxHeight: 48,
+    maxHeight: 52,
   },
   propertyChip: {
     paddingHorizontal: 15,
@@ -1198,8 +1379,8 @@ const styles = StyleSheet.create({
   },
   propertyChipText: {
     color: '#333',
-    fontWeight: '600',
-    fontSize: 12,
+    fontWeight: '700',
+    fontSize: 14,
   },
   selectedChipText: {
     color: '#fff',
@@ -1217,5 +1398,6 @@ const styles = StyleSheet.create({
   registerButtonText: {
     color: '#fff',
     fontWeight: '800',
+    fontSize: 16,
   },
 });

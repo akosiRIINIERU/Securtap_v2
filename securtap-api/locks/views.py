@@ -6,6 +6,7 @@ import os
 from django.conf import settings
 from django.db.models import Q
 from django.http import JsonResponse
+from django.utils import timezone
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -42,6 +43,37 @@ def _authorized_lock(user_id, device_id):
             return lock, owned[lock.property_id]
 
     raise ApiError("You do not have access to this smart lock.", 403)
+
+
+def _save_lock_status(lock, status, online):
+    """Store state/battery on the lock, touching updated_at only when they change.
+
+    updated_at drives the app's change check, so writing it on every status
+    poll would make every open screen reload for nothing.
+    """
+    state = tuya.lock_state(status, online)
+    battery = tuya.battery_level(status)
+    now = timezone.now()
+
+    changes = {}
+    if state != lock.status:
+        changes["status"] = state
+    if battery is not None and battery != lock.battery_level:
+        changes["battery_level"] = battery
+
+    seen = {} if online is False else {"last_seen_at": now}
+    if changes:
+        SmartLock.objects.filter(id=lock.id).update(**changes, **seen, updated_at=now)
+    elif seen:
+        SmartLock.objects.filter(id=lock.id).update(**seen)
+
+    return {
+        "id": str(lock.id),
+        "status": state,
+        "battery_level": battery if battery is not None else lock.battery_level,
+        "online": online,
+        "last_seen_at": (seen.get("last_seen_at") or lock.last_seen_at),
+    }
 
 
 def _json_secret(name):
@@ -110,6 +142,7 @@ class TuyaLockView(APIView):
             return Response({
                 "success": True, "action": "status", "deviceId": verified_device_id,
                 "status": status, "online": online,
+                "lock": _save_lock_status(lock, status, online),
             })
 
         prefix = "TUYA_LOCK" if action == "lock" else "TUYA_UNLOCK"

@@ -16,7 +16,6 @@ from .tuya import TuyaApiError, encode_id
 
 logger = logging.getLogger(__name__)
 
-BATTERY_CODES = ("residual_electricity", "battery_percentage", "battery_state")
 
 METHOD_LABELS = {
     "unlock_fingerprint": "fingerprint", "unlock_password": "PIN", "unlock_temporary": "temporary PIN",
@@ -126,20 +125,8 @@ def _sync_lock(lock, recipients, token, debug):
     # ---- battery ----
     try:
         status = tuya.request("GET", f"/v1.0/devices/{i}/status", token).get("result")
-        items = status if isinstance(status, list) else []
-        entry = next((it for it in items if isinstance(it, dict) and it.get("code") in BATTERY_CODES), None)
-        raw = entry.get("value") if entry else None
-        report["batteryRaw"] = raw
-
-        level = None
-        if isinstance(raw, (int, float)) and not isinstance(raw, bool) and 0 <= raw <= 100:
-            level = round(raw)
-        elif raw == "low":
-            level = settings.BATTERY_LEVEL_LOW
-        elif raw == "middle":
-            level = settings.BATTERY_LEVEL_MIDDLE
-        elif raw == "high":
-            level = settings.BATTERY_LEVEL_HIGH
+        level = tuya.battery_level(status)
+        report["batteryRaw"] = level
 
         if level is not None:
             if level != lock.battery_level:
@@ -239,6 +226,8 @@ def _sync_lock(lock, recipients, token, debug):
                 admin_id=recipients[0], property_id=lock.property_id, unit_id=lock.unit_id, lock_id=lock.id,
                 activity_type="door_unlocked" if ev["type"] == "unlock" else "lock_alert",
                 title=ev["title"], description=ev["body"], authentication_method=ev["method"], status=ev["result"],
+                # When the door was actually opened, not when the sync noticed it.
+                created_at=datetime.fromtimestamp(ev["time_ms"] / 1000, tz=timezone.utc),
             )
         except Exception as error:
             errors.append({"api": "activity_logs", "message": str(error)})

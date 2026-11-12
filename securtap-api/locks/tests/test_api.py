@@ -113,6 +113,26 @@ class ApiTests(TransactionTestCase):
         self.assertEqual(data["status"][0]["code"], "residual_electricity")
         self.assertIs(data["online"], False)   # from the device record, not the cached status
 
+    def test_status_saves_state_only_when_it_changes(self):
+        data = self.call({"action": "status", "deviceId": "dev123"}).json()
+        self.assertEqual(data["lock"]["status"], "offline")      # device record says offline
+        self.assertEqual(data["lock"]["battery_level"], 64)
+        self.lock.refresh_from_db()
+        self.assertEqual((self.lock.status, self.lock.battery_level), ("offline", 64))
+        first_update = self.lock.updated_at
+
+        self.call({"action": "status", "deviceId": "dev123"})
+        self.lock.refresh_from_db()
+        self.assertEqual(self.lock.updated_at, first_update)     # nothing changed -> no reload trigger
+
+    def test_lock_state_and_battery_parsing(self):
+        self.assertEqual(tuya.lock_state([{"code": "closed_opened", "value": "closed"}], True), "locked")
+        self.assertEqual(tuya.lock_state([{"code": "lock_motor_state", "value": False}], None), "unlocked")
+        self.assertEqual(tuya.lock_state([], True), "online")
+        self.assertEqual(tuya.battery_level([{"code": "battery_state", "value": "low"}]), 15)
+        self.assertEqual(tuya.battery_level([{"code": "residual_electricity", "value": 87}]), 87)
+        self.assertIsNone(tuya.battery_level([]))
+
     def test_tuya_error_is_mapped(self):
         def boom(*args, **kwargs):
             if args[1].startswith("/v1.0/token"):

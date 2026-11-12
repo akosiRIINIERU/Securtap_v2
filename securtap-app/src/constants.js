@@ -20,8 +20,9 @@ export const REQUEST_TIMEOUT_MS = toInt(env.EXPO_PUBLIC_REQUEST_TIMEOUT_MS, 6500
 // (replaces Supabase realtime). Lower = fresher, but more requests.
 export const CHANGE_POLL_INTERVAL_MS = toInt(env.EXPO_PUBLIC_REFRESH_INTERVAL_MS, 10000);
 
-// How often the lock screen re-checks lock status.
-export const LOCK_POLL_INTERVAL_MS = toInt(env.EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS, 8000);
+// How often the Lock tab re-checks lock status while it is on screen.
+// Each check uses Tuya API calls, which have a monthly quota on the free plan.
+export const LOCK_POLL_INTERVAL_MS = toInt(env.EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS, 30000);
 
 function durationLabel(hours) {
   if (hours % 24 === 0) {
