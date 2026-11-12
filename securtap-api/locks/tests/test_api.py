@@ -267,6 +267,42 @@ class ApiTests(TransactionTestCase):
         self.lock.refresh_from_db()
         self.assertEqual(self.lock.battery_level, 8)
 
+    def test_event_sync_records_failed_attempts_and_alerts(self):
+        now_s = int(datetime.now(timezone.utc).timestamp())
+
+        def fake(method, path, token=None, body=None):
+            if path.startswith("/v1.0/token"):
+                return {"result": {"access_token": "tok", "expire_time": 7200}}
+            if path.endswith("/dev123"):
+                return {"result": {"online": True}}
+            if path.endswith("/status"):
+                return {"result": [{"code": "residual_electricity", "value": 80}, {"code": "closed_opened", "value": "closed"}]}
+            if "open-logs" in path:
+                return {"result": {"logs": []}}
+            if "alarm-logs" in path:
+                return {"result": {"records": [
+                    {"log_id": "A1", "update_time": now_s, "dp_code": "alarm_lock", "value": "wrong_finger"},
+                    {"log_id": "A2", "update_time": now_s, "dp_code": "alarm_lock", "value": "pry"},
+                ]}}
+            raise AssertionError(path)
+
+        with mock.patch.object(tuya, "request", fake), mock.patch.object(events, "send_notices", lambda n: None):
+            events.sync_all()
+
+        kinds = dict(ActivityLog.objects.values_list("activity_type", "title"))
+        self.assertEqual(kinds["failed_attempt"], "Unknown fingerprint")
+        self.assertEqual(kinds["tamper_alert"], "Tamper alert")
+        self.assertEqual(EntryLog.objects.filter(result="failed").count(), 1)
+        self.lock.refresh_from_db()
+        self.assertEqual((self.lock.status, self.lock.battery_level), ("locked", 80))   # saved by the sync
+
+    def test_alarm_classification(self):
+        self.assertEqual(events._alarm_kind("alarm_lock", "wrong_password")[0], "failed_attempt")
+        self.assertEqual(events._alarm_kind("alarm_lock", "wrong_card")[1], "Unknown card")
+        self.assertEqual(events._alarm_kind("hijack", True)[0], "duress_alarm")
+        self.assertEqual(events._alarm_kind("doorbell", True)[0], "doorbell")
+        self.assertEqual(events._alarm_kind("something_new", 1)[0], "lock_alert")
+
     def test_sync_endpoint_needs_secret(self):
         self.assertEqual(self.client.post("/api/internal/sync-events/", {}, format="json").status_code, 401)
         self.assertEqual(self.client.post("/api/internal/sync-events/", {}, format="json", HTTP_X_SYNC_SECRET="wrong").status_code, 401)

@@ -68,26 +68,42 @@ def _user_name(item):
     return None
 
 
-def _alarm_text(code, value):
-    v = str(value if value is not None else "").lower()
-    c = code.lower()
-    if "hijack" in c or "hijack" in v:
-        return "Duress code used"
-    if "doorbell" in c:
-        return "Doorbell pressed"
-    if "tamper" in c or "tamper" in v:
-        return "Tamper alert"
-    if "wrong_password" in v or "wrong_pass" in v:
-        return "Wrong PIN entered several times"
-    if "wrong_finger" in v:
-        return "Wrong fingerprint used several times"
-    if "wrong_card" in v:
-        return "Unknown card used several times"
-    if "battery" in v or "battery" in c:
-        return "Lock battery is low"
-    if "unclosed" in v or "unclosed" in c:
-        return "Door was left unlocked"
-    return f"Lock alert: {code}" + (f" ({value})" if value is not None else "")
+# Tuya alarm values -> (activity_type, title, text). Checked in order.
+ALARM_KINDS = [
+    (("wrong_password", "wrong_pass", "pwd_error"), "failed_attempt", "Failed unlock attempt", "Wrong PIN entered several times"),
+    (("wrong_finger", "finger_error"), "failed_attempt", "Unknown fingerprint", "An unregistered fingerprint was used several times"),
+    (("wrong_card", "card_error"), "failed_attempt", "Unknown card", "An unregistered card was used several times"),
+    (("wrong_face", "face_error"), "failed_attempt", "Unknown face", "An unrecognized face tried to unlock the door"),
+    (("wrong_identity", "wrong_vein", "wrong_palm", "wrong"), "failed_attempt", "Failed unlock attempt",
+     "Someone tried to unlock with an unknown credential"),
+    (("hijack", "duress"), "duress_alarm", "Duress code used", "The duress (hijack) code was entered"),
+    (("tamper", "pry", "shock", "anti_pry", "destroy"), "tamper_alert", "Tamper alert", "The lock was forced or tampered with"),
+    (("doorbell",), "doorbell", "Doorbell pressed", "Someone pressed the doorbell"),
+    (("unclosed", "not_closed", "door_open"), "door_left_open", "Door left open", "The door was left unlocked or open"),
+    (("low_battery", "battery", "power_off"), "low_battery", "Battery low", "The lock reported a low battery"),
+    (("key_in", "mechanical"), "key_used", "Mechanical key used", "A mechanical key was inserted"),
+]
+
+
+def _alarm_kind(code, value):
+    """Return (activity_type, title, text) for a Tuya alarm record."""
+    haystack = f"{code} {value if value is not None else ''}".lower()
+    for needles, kind, title, text in ALARM_KINDS:
+        if any(n in haystack for n in needles):
+            return kind, title, text
+    return "lock_alert", "Lock alert", f"Lock alert: {code}" + (f" ({value})" if value is not None else "")
+
+
+def _activity(lock, admin_id, kind, title, text, method=None, status=None, when=None):
+    """Write a Recent Activities row; never let a logging failure stop the sync."""
+    try:
+        ActivityLog.objects.create(
+            admin_id=admin_id, property_id=lock.property_id, unit_id=lock.unit_id, lock_id=lock.id,
+            activity_type=kind, title=title, description=text, authentication_method=method, status=status,
+            **({"created_at": when} if when else {}),
+        )
+    except Exception:
+        logger.exception("Saving activity failed")
 
 
 def _fetch_logs(label, paths, token, errors):
@@ -108,17 +124,21 @@ def _sync_lock(lock, recipients, token, debug):
     now = datetime.now(timezone.utc)
 
     # ---- online / offline ----
+    online = None
     try:
         online = (tuya.request("GET", f"/v1.0/devices/{i}", token).get("result") or {}).get("online")
         report["online"] = online
         if online is False and not lock.offline_notified:
             updates["offline_notified"] = True
             notices += [Notice(a, "Lock offline", f"{name} lost its connection.", "lock_offline") for a in recipients]
+            _activity(lock, recipients[0], "lock_offline", "Lock offline", f"{name} lost its connection.", status="offline")
         elif online is True:
             updates["last_seen_at"] = now
             if lock.offline_notified:
                 updates["offline_notified"] = False
                 notices += [Notice(a, "Lock back online", f"{name} is connected again.", "lock_online") for a in recipients]
+                _activity(lock, recipients[0], "lock_online", "Lock back online", f"{name} is connected again.",
+                          status="online")
     except Exception as error:
         errors.append({"api": "device-info", **_err(error)})
 
@@ -127,6 +147,10 @@ def _sync_lock(lock, recipients, token, debug):
         status = tuya.request("GET", f"/v1.0/devices/{i}/status", token).get("result")
         level = tuya.battery_level(status)
         report["batteryRaw"] = level
+
+        state = tuya.lock_state(status, online)
+        if state != lock.status:
+            updates["status"] = state
 
         if level is not None:
             if level != lock.battery_level:
@@ -138,6 +162,7 @@ def _sync_lock(lock, recipients, token, debug):
                 updates["low_battery_notified_at"] = now
                 title = "Battery critically low" if critical else "Battery low"
                 notices += [Notice(a, title, f"{name} battery is at {level}%. Replace the batteries soon.", "low_battery") for a in recipients]
+                _activity(lock, recipients[0], "low_battery", title, f"{name} battery is at {level}%.", status=f"{level}%")
             elif level > settings.BATTERY_RESET_PERCENT and last is not None:
                 updates["low_battery_notified_at"] = None
     except Exception as error:
@@ -176,7 +201,7 @@ def _sync_lock(lock, recipients, token, debug):
             "record_id": f"open:{rid}", "time_ms": t, "type": "unlock", "method": code, "result": "success",
             "guest": guest, "title": "Door unlocked",
             "body": f"{name} was unlocked with {label}" + (f" ({guest})" if guest else "") + ".",
-            "notif": "unlock", "raw": item,
+            "notif": "unlock", "kind": "door_unlocked", "raw": item,
         })
 
     for item in alarm_logs:
@@ -189,10 +214,11 @@ def _sync_lock(lock, recipients, token, debug):
         code = str(item.get("dp_code") or item.get("code") or status_obj.get("code") or "alarm")
         value = item.get("value", item.get("dp_value", status_obj.get("value")))
         rid = item.get("log_id") or item.get("id") or item.get("record_id") or f"{code}|{value}|{t}"
+        kind, kind_title, kind_text = _alarm_kind(code, value)
         events.append({
             "record_id": f"alarm:{rid}", "time_ms": t, "type": "alert", "method": None, "result": "alert",
-            "guest": None, "title": "Lock alert", "body": f"{name}: {_alarm_text(code, value)}.",
-            "notif": "alert", "raw": item,
+            "guest": None, "title": kind_title, "body": f"{name}: {kind_text}.",
+            "notif": kind, "kind": kind, "raw": item,
         })
 
     report["eventsInWindow"] = len(events)
@@ -201,7 +227,8 @@ def _sync_lock(lock, recipients, token, debug):
         rows = [
             EntryLog(
                 admin_id=a, lock_device_id=lock.id, property_id=lock.property_id, guest_name=ev["guest"],
-                event_type=ev["type"], access_method=ev["method"], result=ev["result"],
+                event_type=ev["type"], access_method=ev["method"],
+                result="failed" if ev["kind"] == "failed_attempt" else ev["result"],
                 event_time=datetime.fromtimestamp(ev["time_ms"] / 1000, tz=timezone.utc),
                 tuya_record_id=ev["record_id"], raw_event=ev["raw"],
             )
@@ -221,20 +248,18 @@ def _sync_lock(lock, recipients, token, debug):
 
         notices += [Notice(r["admin_id"], ev["title"], ev["body"], ev["notif"], r["id"]) for r in inserted]
 
-        try:
-            ActivityLog.objects.create(
-                admin_id=recipients[0], property_id=lock.property_id, unit_id=lock.unit_id, lock_id=lock.id,
-                activity_type="door_unlocked" if ev["type"] == "unlock" else "lock_alert",
-                title=ev["title"], description=ev["body"], authentication_method=ev["method"], status=ev["result"],
-                # When the door was actually opened, not when the sync noticed it.
-                created_at=datetime.fromtimestamp(ev["time_ms"] / 1000, tz=timezone.utc),
-            )
-        except Exception as error:
-            errors.append({"api": "activity_logs", "message": str(error)})
+        _activity(
+            lock, recipients[0], ev["kind"], ev["title"], ev["body"], method=ev["method"], status=ev["result"],
+            # When it actually happened at the door, not when the sync noticed it.
+            when=datetime.fromtimestamp(ev["time_ms"] / 1000, tz=timezone.utc),
+        )
 
     if updates:
-        # updated_at lets the app's change check notice the new battery/online state.
-        SmartLock.objects.filter(id=lock.id).update(**updates, updated_at=datetime.now(timezone.utc))
+        # updated_at lets the app's change check notice a new state/battery. A
+        # last_seen_at refresh alone is not a visible change, so it does not bump it.
+        visible = set(updates) - {"last_seen_at", "low_battery_notified_at", "offline_notified"}
+        stamp = {"updated_at": datetime.now(timezone.utc)} if visible else {}
+        SmartLock.objects.filter(id=lock.id).update(**updates, **stamp)
 
     send_notices(notices)
     report["notificationsSent"] = len(notices)

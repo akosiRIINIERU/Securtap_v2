@@ -22,7 +22,7 @@ export const CHANGE_POLL_INTERVAL_MS = toInt(env.EXPO_PUBLIC_REFRESH_INTERVAL_MS
 
 // How often the Lock tab re-checks lock status while it is on screen.
 // Each check uses Tuya API calls, which have a monthly quota on the free plan.
-export const LOCK_POLL_INTERVAL_MS = toInt(env.EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS, 30000);
+export const LOCK_POLL_INTERVAL_MS = toInt(env.EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS, 15000);
 
 function durationLabel(hours) {
   if (hours % 24 === 0) {

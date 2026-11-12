@@ -22,6 +22,15 @@ import { APP_NAME } from '../constants';
 // Icon and color for each kind of activity.
 const ACTIVITY_LOOKS = {
   door_unlocked: { icon: 'lock-open', color: '#b26a00' },
+  failed_attempt: { icon: 'alert-circle', color: '#c62828' },
+  tamper_alert: { icon: 'hand-left', color: '#c62828' },
+  duress_alarm: { icon: 'alert', color: '#c62828' },
+  door_left_open: { icon: 'exit', color: '#b26a00' },
+  key_used: { icon: 'key-outline', color: '#b26a00' },
+  doorbell: { icon: 'notifications', color: '#1565c0' },
+  low_battery: { icon: 'battery-dead', color: '#c62828' },
+  lock_offline: { icon: 'cloud-offline', color: '#8a8a8a' },
+  lock_online: { icon: 'cloud-done', color: '#2e7d32' },
   lock_alert: { icon: 'warning', color: '#c62828' },
   guest_registered: { icon: 'person-add', color: '#1565c0' },
   pin_created: { icon: 'key', color: '#2e7d32' },
@@ -87,7 +96,7 @@ export default function DashboardScreen() {
           .order('created_at', {
             ascending: false,
           })
-          .limit(5),
+          .limit(10),
 
         api
           .from('guests')
