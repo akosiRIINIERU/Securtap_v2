@@ -16,7 +16,8 @@
  *        TIMEZONE_OFFSET    default +08:00
  *        CHECK_IN_TIME      default 14:00:00
  *        CHECK_OUT_TIME     default 11:00:00
- *   4. At the top, choose the function "setupForms" and click Run. Approve the permissions.
+ *   4. In the dropdown next to Run, choose "setupForms" and click Run. Approve the permissions.
+ *      (It is the only function listed besides the two form handlers, which run automatically.)
  *   5. Open View > Logs (or Execution log): it prints the link of each form to share with guests.
  *
  * Running setupForms again is safe: it keeps the existing forms and only re-installs the triggers.
@@ -37,7 +38,10 @@ var DEFAULTS = {
   RETRY_DELAY_SECONDS: '15'
 };
 
-function setting(name) {
+function setting_(name) {
+  if (!name) {
+    throw new Error('Run "setupForms" (choose it in the dropdown next to Run), not this helper.');
+  }
   var value = PropertiesService.getScriptProperties().getProperty(name);
   if (value !== null && value !== '') return value;
   if (DEFAULTS.hasOwnProperty(name)) return DEFAULTS[name];
@@ -45,8 +49,8 @@ function setting(name) {
 }
 
 // Accepts the base URL or an old full endpoint URL.
-function apiUrl(path) {
-  var base = setting('API_URL').replace(/\/+$/, '').replace(/\/api\/.*$/, '');
+function apiUrl_(path) {
+  var base = setting_('API_URL').replace(/\/+$/, '').replace(/\/api\/.*$/, '');
   return base + path;
 }
 
@@ -99,9 +103,9 @@ var URGENCIES = [
 // ---------------------------------------------------------------------------
 
 function setupForms() {
-  setting('API_URL');
-  setting('FORM_SECRET');
-  setting('PROPERTY_ID'); // fail early if anything is missing
+  setting_('API_URL');
+  setting_('FORM_SECRET');
+  setting_('PROPERTY_ID'); // fail early if anything is missing
 
   var guestForm = getOrCreateForm_('GUEST_FORM_ID', buildGuestForm_);
   var complaintForm = getOrCreateForm_('COMPLAINT_FORM_ID', buildComplaintForm_);
@@ -138,7 +142,7 @@ function getOrCreateForm_(propertyKey, builder) {
 }
 
 function consentText_() {
-  return 'I agree that ' + setting('PROPERTY_NAME') + ' may collect and store the details in this form ' +
+  return 'I agree that ' + setting_('PROPERTY_NAME') + ' may collect and store the details in this form ' +
     'to manage my stay and respond to me, in line with the Data Privacy Act of 2012 (RA 10173). ' +
     'My details are deleted after the retention period.';
 }
@@ -158,7 +162,7 @@ function phoneValidation_() {
 }
 
 function buildGuestForm_() {
-  var name = setting('PROPERTY_NAME');
+  var name = setting_('PROPERTY_NAME');
   var form = FormApp.create(name + ' - Guest Registration');
   form.setDescription(
     'Welcome! Please fill in this form before your stay at ' + name + '.\n' +
@@ -181,9 +185,9 @@ function buildGuestForm_() {
 
   form.addSectionHeaderItem().setTitle('Your stay');
   form.addDateItem().setTitle(GUEST_Q.checkIn).setRequired(true)
-    .setHelpText('Check-in time is ' + setting('CHECK_IN_TIME').slice(0, 5) + '.');
+    .setHelpText('Check-in time is ' + setting_('CHECK_IN_TIME').slice(0, 5) + '.');
   form.addDateItem().setTitle(GUEST_Q.checkOut).setRequired(true)
-    .setHelpText('Check-out time is ' + setting('CHECK_OUT_TIME').slice(0, 5) + '. Must be after check-in.');
+    .setHelpText('Check-out time is ' + setting_('CHECK_OUT_TIME').slice(0, 5) + '. Must be after check-in.');
   form.addTextItem().setTitle(GUEST_Q.guests).setRequired(false)
     .setValidation(FormApp.createTextValidation().requireNumberBetween(1, 50).build());
   form.addParagraphTextItem().setTitle(GUEST_Q.notes).setRequired(false);
@@ -194,7 +198,7 @@ function buildGuestForm_() {
 }
 
 function buildComplaintForm_() {
-  var name = setting('PROPERTY_NAME');
+  var name = setting_('PROPERTY_NAME');
   var form = FormApp.create(name + ' - Complaints & Concerns');
   form.setDescription(
     'Something wrong during your stay? Tell us here and the host is notified right away.\n' +
@@ -248,14 +252,14 @@ function onGuestSubmit(e) {
   if (a[GUEST_Q.notes]) notes.push(a[GUEST_Q.notes]);
 
   var payload = {
-    propertyId: setting('PROPERTY_ID'),
+    propertyId: setting_('PROPERTY_ID'),
     firstName: a[GUEST_Q.firstName],
     lastName: a[GUEST_Q.lastName],
     email: a[GUEST_Q.email],
     phone: a[GUEST_Q.phone],
     address: a[GUEST_Q.address],
-    checkIn: toIso_(a[GUEST_Q.checkIn], setting('CHECK_IN_TIME')),
-    checkOut: toIso_(a[GUEST_Q.checkOut], setting('CHECK_OUT_TIME')),
+    checkIn: toIso_(a[GUEST_Q.checkIn], setting_('CHECK_IN_TIME')),
+    checkOut: toIso_(a[GUEST_Q.checkOut], setting_('CHECK_OUT_TIME')),
     notes: notes.join('\n')
   };
   var who = payload.firstName + ' ' + payload.lastName;
@@ -264,20 +268,20 @@ function onGuestSubmit(e) {
 
   emailGuest_(
     payload.email,
-    'Your booking at ' + setting('PROPERTY_NAME') + ' - ' + result.bookingReference,
+    'Your booking at ' + setting_('PROPERTY_NAME') + ' - ' + result.bookingReference,
     'Hi ' + payload.firstName + ',\n\n' +
     'Thank you for registering. Your booking reference is:\n\n    ' + result.bookingReference + '\n\n' +
-    'Check-in: ' + a[GUEST_Q.checkIn] + ' at ' + setting('CHECK_IN_TIME').slice(0, 5) + '\n' +
-    'Check-out: ' + a[GUEST_Q.checkOut] + ' at ' + setting('CHECK_OUT_TIME').slice(0, 5) + '\n\n' +
+    'Check-in: ' + a[GUEST_Q.checkIn] + ' at ' + setting_('CHECK_IN_TIME').slice(0, 5) + '\n' +
+    'Check-out: ' + a[GUEST_Q.checkOut] + ' at ' + setting_('CHECK_OUT_TIME').slice(0, 5) + '\n\n' +
     'The host will review your booking and send your door PIN before check-in.\n\n' +
-    setting('PROPERTY_NAME')
+    setting_('PROPERTY_NAME')
   );
 }
 
 function onComplaintSubmit(e) {
   var a = answersOf_(e);
   var payload = {
-    propertyId: setting('PROPERTY_ID'),
+    propertyId: setting_('PROPERTY_ID'),
     fullName: a[COMPLAINT_Q.fullName],
     email: a[COMPLAINT_Q.email],
     phone: a[COMPLAINT_Q.phone],
@@ -299,7 +303,7 @@ function onComplaintSubmit(e) {
     'Reference: ' + result.reference + '\n' +
     'Topic: ' + payload.category + '\n\n' +
     'We will get back to you as soon as possible. For emergencies call 911.\n\n' +
-    setting('PROPERTY_NAME')
+    setting_('PROPERTY_NAME')
   );
 }
 
@@ -311,16 +315,16 @@ function onComplaintSubmit(e) {
 // so it retries a few times. Returns the parsed reply, or null on failure
 // (the script owner gets an email explaining what went wrong).
 function post_(path, payload, what) {
-  var maxAttempts = parseInt(setting('MAX_ATTEMPTS'), 10);
-  var delayMs = parseInt(setting('RETRY_DELAY_SECONDS'), 10) * 1000;
+  var maxAttempts = parseInt(setting_('MAX_ATTEMPTS'), 10);
+  var delayMs = parseInt(setting_('RETRY_DELAY_SECONDS'), 10) * 1000;
   var lastError = '';
 
   for (var attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      var res = UrlFetchApp.fetch(apiUrl(path), {
+      var res = UrlFetchApp.fetch(apiUrl_(path), {
         method: 'post',
         contentType: 'application/json',
-        headers: { 'X-Form-Secret': setting('FORM_SECRET') },
+        headers: { 'X-Form-Secret': setting_('FORM_SECRET') },
         payload: JSON.stringify(payload),
         muteHttpExceptions: true
       });
@@ -352,9 +356,9 @@ function post_(path, payload, what) {
 }
 
 function emailGuest_(to, subject, body) {
-  if (setting('SEND_GUEST_EMAIL') === 'false') return;
+  if (setting_('SEND_GUEST_EMAIL') === 'false') return;
   try {
-    MailApp.sendEmail(to, subject, body, { name: setting('PROPERTY_NAME') });
+    MailApp.sendEmail(to, subject, body, { name: setting_('PROPERTY_NAME') });
   } catch (err) {
     console.error('Could not email ' + to + ': ' + err);
   }
@@ -363,5 +367,5 @@ function emailGuest_(to, subject, body) {
 // Form date answers look like "2026-12-01". Returns an ISO timestamp with the local offset.
 function toIso_(dateText, time) {
   if (!dateText) return null;
-  return dateText + 'T' + time + setting('TIMEZONE_OFFSET');
+  return dateText + 'T' + time + setting_('TIMEZONE_OFFSET');
 }

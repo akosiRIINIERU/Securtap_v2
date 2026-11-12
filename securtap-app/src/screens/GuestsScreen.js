@@ -9,6 +9,8 @@ import {
   Alert,
   FlatList,
   KeyboardAvoidingView,
+  LayoutAnimation,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -35,6 +37,12 @@ const RETENTION_OPTIONS = [
   6,
   12,
   24,
+];
+
+const SORT_OPTIONS = [
+  { key: 'name', label: 'Name A-Z', icon: 'text-outline' },
+  { key: 'checkin', label: 'Check-in', icon: 'calendar-outline' },
+  { key: 'recent', label: 'Newest', icon: 'time-outline' },
 ];
 
 const PAYMENT_OPTIONS = [
@@ -179,6 +187,11 @@ export default function GuestsScreen() {
     selectedSection,
     setSelectedSection,
   ] = useState('current');
+
+  // Guest list: which card is open, search text and sort order.
+  const [expandedId, setExpandedId] = useState(null);
+  const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState('name');
 
   const [
     drawerVisible,
@@ -985,10 +998,45 @@ export default function GuestsScreen() {
         'checked_out'
     );
 
-  const displayedGuests =
+  const sectionGuests =
     selectedSection === 'current'
       ? checkedInGuests
       : checkedOutGuests;
+
+  // Search by name, booking reference, phone or email, then sort.
+  const displayedGuests = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    const list = term
+      ? sectionGuests.filter((g) =>
+          [getGuestName(g), g.booking_reference, g.phone, g.email]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(term))
+        )
+      : [...sectionGuests];
+
+    const time = (v) => (v ? new Date(v).getTime() : Number.MAX_SAFE_INTEGER);
+    if (sortBy === 'checkin') {
+      list.sort((a, b) => time(a.check_in) - time(b.check_in));
+    } else if (sortBy === 'recent') {
+      const created = (g) => (g.created_at ? new Date(g.created_at).getTime() : 0);
+      list.sort((a, b) => created(b) - created(a));
+    } else {
+      list.sort((a, b) =>
+        getGuestName(a).localeCompare(getGuestName(b), undefined, { sensitivity: 'base' })
+      );
+    }
+    return list;
+  }, [sectionGuests, search, sortBy]);
+
+  function toggleGuest(id) {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedId((current) => (current === id ? null : id));
+  }
+
+  function switchSection(section) {
+    setExpandedId(null);
+    setSelectedSection(section);
+  }
 
   function getPropertyName(
     propertyId
@@ -1032,216 +1080,147 @@ export default function GuestsScreen() {
 
     const isReserved = item.status === 'reserved';
     const isCheckedOut = item.status === 'checked_out';
+    const expanded = expandedId === item.id;
+    const unitName = item.unit_id ? getUnitName(item.unit_id) : '';
+
+    const statusBadge = (
+      <View
+        style={[
+          styles.statusBadge,
+          isCheckedOut
+            ? styles.paymentBadge
+            : isReserved
+              ? styles.reservedBadge
+              : styles.checkedBadge,
+        ]}
+      >
+        <Text
+          style={[
+            styles.statusText,
+            isCheckedOut
+              ? styles.paymentText
+              : isReserved
+                ? styles.reservedText
+                : styles.checkedText,
+          ]}
+        >
+          {isCheckedOut
+            ? 'CHECKED OUT'
+            : isReserved
+              ? 'RESERVED'
+              : 'CHECKED IN'}
+        </Text>
+      </View>
+    );
 
     return (
-      <View
-        style={styles.guestCard}
-      >
-        <View
+      <View style={[styles.guestCard, expanded && styles.guestCardOpen]}>
+        <Pressable
           style={styles.guestTop}
+          onPress={() => toggleGuest(item.id)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={`${getGuestName(item)}, ${expanded ? 'hide' : 'show'} details`}
         >
-          <View
-            style={styles.avatar}
-          >
-            <Text
-              style={
-                styles.avatarText
-              }
-            >
-              {(
-                item.first_name?.[0] ||
-                '?'
-              ).toUpperCase()}
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>
+              {(item.first_name?.[0] || '?').toUpperCase()}
             </Text>
           </View>
 
-          <View
-            style={styles.guestMain}
-          >
-            <Text
-              style={styles.guestName}
-            >
+          <View style={styles.guestMain}>
+            <Text style={styles.guestName} numberOfLines={1}>
               {getGuestName(item)}
             </Text>
-
-            <Text
-              style={
-                styles.bookingReference
-              }
-            >
-              {item.booking_reference ||
-                'No booking reference'}
+            <Text style={styles.guestSummary} numberOfLines={1}>
+              {unitName ? `${unitName} · ` : ''}
+              {formatDate(item.check_in)} → {formatDate(item.check_out)}
             </Text>
-
-            <View
-              style={
-                styles.statusRow
-              }
-            >
-              <View
-                style={[
-                  styles.statusBadge,
-                  isCheckedOut
-                    ? styles.paymentBadge
-                    : isReserved
-                      ? styles.reservedBadge
-                      : styles.checkedBadge,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusText,
-                    isCheckedOut
-                      ? styles.paymentText
-                      : isReserved
-                        ? styles.reservedText
-                        : styles.checkedText,
-                  ]}
-                >
-                  {isCheckedOut
-                    ? 'CHECKED OUT'
-                    : isReserved
-                      ? 'RESERVED'
-                      : 'CHECKED IN'}
-                </Text>
-              </View>
-
-              <View
-                style={
-                  styles.paymentBadge
-                }
-              >
-                <Text
-                  style={
-                    styles.paymentText
-                  }
-                >
-                  {(
-                    item.payment_status ||
-                    'pending'
-                  ).toUpperCase()}
-                </Text>
-              </View>
-            </View>
+            <View style={styles.statusRow}>{statusBadge}</View>
           </View>
-        </View>
 
-        <View
-          style={styles.infoBlock}
-        >
-          <InfoRow
-            icon="business-outline"
-            text={getPropertyName(
-              item.property_id
-            )}
+          <Ionicons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={22}
+            color={colors.secondaryText}
+            style={{ marginTop: 12 }}
           />
+        </Pressable>
 
-          {item.unit_id ? (
-            <InfoRow
-              icon="bed-outline"
-              text={getUnitName(
-                item.unit_id
-              )}
-            />
-          ) : null}
-
-          {item.phone ? (
-            <InfoRow
-              icon="call-outline"
-              text={item.phone}
-            />
-          ) : null}
-
-          {item.email ? (
-            <InfoRow
-              icon="mail-outline"
-              text={item.email}
-            />
-          ) : null}
-
-          <InfoRow
-            icon="calendar-outline"
-            text={`${formatDate(
-              item.check_in
-            )} → ${formatDate(
-              item.check_out
-            )}`}
-          />
-        </View>
-
-        {item.status === 'reserved' ? (
-          <Pressable
-            style={styles.checkoutButton}
-            onPress={() => performCheckIn(item)}
-          >
-            <Ionicons
-              name="log-in-outline"
-              size={18}
-              color={colors.primary}
-            />
-            <Text style={styles.checkoutText}>Check In</Text>
-          </Pressable>
-        ) : null}
-
-        {item.status === 'checked_in' ? (
-          <Pressable
-            style={styles.checkoutButton}
-            onPress={() => checkoutGuest(item)}
-          >
-            <Ionicons
-              name="log-out-outline"
-              size={18}
-              color={colors.primary}
-            />
-            <Text style={styles.checkoutText}>Check Out</Text>
-          </Pressable>
-        ) : null}
-
-        {item.status ===
-        'checked_out' ? (
-          <View
-            style={
-              styles.retentionInfo
-            }
-          >
-            <Ionicons
-              name="time-outline"
-              size={17}
-              color={
-                colors.primary
-              }
-            />
-
-            <View
-              style={{
-                flex: 1,
-              }}
-            >
-              <Text
-                style={
-                  styles.retentionTitle
-                }
-              >
-                Data retention
-              </Text>
-
-              <Text
-                style={
-                  styles.retentionText
-                }
-              >
-                {daysRemaining !==
-                  null &&
-                daysRemaining > 0
-                  ? `${daysRemaining} day${
-                      daysRemaining ===
-                      1
-                        ? ''
-                        : 's'
-                    } remaining`
-                  : 'Eligible for deletion'}
-              </Text>
+        {expanded ? (
+          <View style={styles.details}>
+            <View style={styles.detailGrid}>
+              <Detail styles={styles} label="Booking ref." value={item.booking_reference || 'None'} />
+              <Detail styles={styles} label="Payment" value={(item.payment_status || 'pending').toUpperCase()} />
+              <Detail styles={styles} label="Check-in" value={formatDateTime(item.check_in_date || item.check_in)} />
+              <Detail styles={styles} label="Check-out" value={formatDateTime(item.check_out_date || item.check_out)} />
             </View>
+
+            <View style={styles.infoBlock}>
+              <InfoRow icon="business-outline" text={getPropertyName(item.property_id)} />
+              {unitName ? <InfoRow icon="bed-outline" text={unitName} /> : null}
+              {item.phone ? <InfoRow icon="call-outline" text={item.phone} /> : null}
+              {item.email ? <InfoRow icon="mail-outline" text={item.email} /> : null}
+              {item.address ? <InfoRow icon="home-outline" text={item.address} /> : null}
+            </View>
+
+            {item.notes ? (
+              <View style={styles.notesBox}>
+                <Text style={styles.notesLabel}>Notes</Text>
+                <Text style={styles.notesText}>{item.notes}</Text>
+              </View>
+            ) : null}
+
+            {item.phone || item.email ? (
+              <View style={styles.contactRow}>
+                {item.phone ? (
+                  <Pressable style={styles.contactButton} onPress={() => Linking.openURL(`tel:${item.phone}`)}>
+                    <Ionicons name="call" size={16} color={colors.primary} />
+                    <Text style={styles.contactText}>Call</Text>
+                  </Pressable>
+                ) : null}
+                {item.phone ? (
+                  <Pressable style={styles.contactButton} onPress={() => Linking.openURL(`sms:${item.phone}`)}>
+                    <Ionicons name="chatbubble" size={16} color={colors.primary} />
+                    <Text style={styles.contactText}>Text</Text>
+                  </Pressable>
+                ) : null}
+                {item.email ? (
+                  <Pressable style={styles.contactButton} onPress={() => Linking.openURL(`mailto:${item.email}`)}>
+                    <Ionicons name="mail" size={16} color={colors.primary} />
+                    <Text style={styles.contactText}>Email</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+
+            {item.status === 'reserved' ? (
+              <Pressable style={styles.checkoutButton} onPress={() => performCheckIn(item)}>
+                <Ionicons name="log-in-outline" size={18} color={colors.primary} />
+                <Text style={styles.checkoutText}>Check In</Text>
+              </Pressable>
+            ) : null}
+
+            {item.status === 'checked_in' ? (
+              <Pressable style={styles.checkoutButton} onPress={() => checkoutGuest(item)}>
+                <Ionicons name="log-out-outline" size={18} color={colors.primary} />
+                <Text style={styles.checkoutText}>Check Out</Text>
+              </Pressable>
+            ) : null}
+
+            {isCheckedOut ? (
+              <View style={styles.retentionInfo}>
+                <Ionicons name="time-outline" size={17} color={colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.retentionTitle}>Data retention</Text>
+                  <Text style={styles.retentionText}>
+                    {daysRemaining !== null && daysRemaining > 0
+                      ? `${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining`
+                      : 'Eligible for deletion'}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -2125,7 +2104,12 @@ export default function GuestsScreen() {
 
       <View style={styles.quickStats}>
 
-        <View style={styles.statCard}>
+        <Pressable
+          style={[styles.statCard, selectedSection === 'current' && styles.statCardActive]}
+          onPress={() => switchSection('current')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: selectedSection === 'current' }}
+        >
           <Ionicons
             name="people-outline"
             size={22}
@@ -2141,9 +2125,14 @@ export default function GuestsScreen() {
               Current Guests
             </Text>
           </View>
-        </View>
+        </Pressable>
 
-        <View style={styles.statCard}>
+        <Pressable
+          style={[styles.statCard, selectedSection !== 'current' && styles.statCardActive]}
+          onPress={() => switchSection('history')}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: selectedSection !== 'current' }}
+        >
           <Ionicons
             name="archive-outline"
             size={22}
@@ -2159,8 +2148,45 @@ export default function GuestsScreen() {
               Checked Out
             </Text>
           </View>
-        </View>
+        </Pressable>
 
+      </View>
+
+      <View style={styles.searchBox}>
+        <Ionicons name="search" size={18} color={colors.secondaryText} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search name, booking ref., phone or email"
+          placeholderTextColor={colors.secondaryText}
+          value={search}
+          onChangeText={setSearch}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {search ? (
+          <Pressable onPress={() => setSearch('')} hitSlop={10}>
+            <Ionicons name="close-circle" size={18} color={colors.secondaryText} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      <View style={styles.sortRow}>
+        {SORT_OPTIONS.map((option) => (
+          <Pressable
+            key={option.key}
+            style={[styles.sortChip, sortBy === option.key && styles.sortChipActive]}
+            onPress={() => setSortBy(option.key)}
+          >
+            <Ionicons
+              name={option.icon}
+              size={14}
+              color={sortBy === option.key ? '#fff' : colors.text}
+            />
+            <Text style={[styles.sortChipText, sortBy === option.key && styles.sortChipTextActive]}>
+              {option.label}
+            </Text>
+          </Pressable>
+        ))}
       </View>
 
       {errorMessage ? (
@@ -2211,6 +2237,7 @@ export default function GuestsScreen() {
           }
           refreshing={loading}
           onRefresh={loadGuests}
+          keyboardShouldPersistTaps="handled"
         />
       )}
 
@@ -2405,6 +2432,15 @@ function SelectField({
   );
 }
 
+function Detail({ styles, label, value }) {
+  return (
+    <View style={styles.detailItem}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text style={styles.detailValue}>{value}</Text>
+    </View>
+  );
+}
+
 function InfoRow({
   icon,
   text,
@@ -2589,6 +2625,154 @@ function createStyles(
       marginBottom: 13,
       borderWidth: 1,
       borderColor: colors.border,
+    },
+
+    guestCardOpen: {
+      borderColor: colors.primary,
+    },
+
+    guestSummary: {
+      fontSize: 14,
+      color: colors.secondaryText,
+      marginTop: 3,
+    },
+
+    details: {
+      marginTop: 14,
+      paddingTop: 14,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+
+    detailGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      rowGap: 12,
+      marginBottom: 10,
+    },
+
+    detailItem: {
+      width: '50%',
+      paddingRight: 8,
+    },
+
+    detailLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: 0.5,
+      color: colors.secondaryText,
+      textTransform: 'uppercase',
+    },
+
+    detailValue: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: colors.text,
+      marginTop: 3,
+    },
+
+    notesBox: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      padding: 12,
+      marginTop: 10,
+    },
+
+    notesLabel: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: colors.secondaryText,
+      marginBottom: 4,
+    },
+
+    notesText: {
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.text,
+    },
+
+    contactRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 12,
+    },
+
+    contactButton: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingVertical: 10,
+    },
+
+    contactText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.text,
+    },
+
+    statCardActive: {
+      borderColor: colors.primary,
+      borderWidth: 2,
+    },
+
+    searchBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginHorizontal: 20,
+      marginTop: 4,
+      paddingHorizontal: 12,
+      height: 46,
+      borderRadius: 13,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+    },
+
+    searchInput: {
+      flex: 1,
+      fontSize: 15,
+      color: colors.text,
+    },
+
+    sortRow: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingHorizontal: 20,
+      paddingTop: 10,
+      paddingBottom: 4,
+    },
+
+    sortChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+    },
+
+    sortChipActive: {
+      backgroundColor: '#111',
+      borderColor: '#111',
+    },
+
+    sortChipText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+    },
+
+    sortChipTextActive: {
+      color: '#fff',
     },
 
     guestTop: {
