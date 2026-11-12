@@ -1,5 +1,5 @@
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -8,6 +8,7 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Platform,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,6 +42,7 @@ export default function PropertiesScreen({ navigation }) {
   const [adding, setAdding] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingProperty, setEditingProperty] = useState(null);
+  const scrollRef = useRef(null);
   const [unitNumber, setUnitNumber] = useState('');
 
   const [name, setName] = useState('');
@@ -210,6 +212,8 @@ export default function PropertiesScreen({ navigation }) {
     setAddress(property.address || '');
     setUnitNumber('');
     setShowAddForm(false);
+    // The details open at the top of the list; bring them into view.
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
 
   const handleSaveProperty = async () => {
@@ -268,6 +272,7 @@ export default function PropertiesScreen({ navigation }) {
       ]}
     >
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -298,6 +303,21 @@ export default function PropertiesScreen({ navigation }) {
                 <Ionicons name="close" size={24} color={colors.text} />
               </TouchableOpacity>
             </View>
+
+            <View style={[styles.idBox, { borderColor: colors.border, backgroundColor: colors.background }]}>
+              <Text style={[styles.idBoxLabel, { color: colors.secondaryText }]}>PROPERTY ID</Text>
+              <Text selectable style={[styles.idBoxValue, { color: colors.text }]}>
+                {editingProperty.id}
+              </Text>
+              <Text style={[styles.idBoxHelp, { color: colors.secondaryText }]}>
+                Used as PROPERTY_ID in the Google Forms setup, so guest registrations and complaints go to this property.
+              </Text>
+              <TouchableOpacity style={styles.idCopyButton} onPress={() => copyPropertyId(editingProperty)}>
+                <Ionicons name="copy-outline" size={18} color="#fff" />
+                <Text style={styles.idCopyText}>Copy Property ID</Text>
+              </TouchableOpacity>
+            </View>
+
             <Text style={[styles.label, { color: colors.text }]}>Property Name *</Text>
             <TextInput style={[styles.input, { backgroundColor: colors.input, color: colors.text, borderColor: colors.border }]} value={name} onChangeText={setName} placeholder="Property name" placeholderTextColor={colors.secondaryText} editable={!adding} />
             <Text style={[styles.label, { color: colors.text }]}>Address</Text>
@@ -564,6 +584,49 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#555',
+  },
+
+  idBox: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+  },
+
+  idBoxLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+  },
+
+  idBoxValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 6,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+
+  idBoxHelp: {
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 8,
+  },
+
+  idCopyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#111',
+    borderRadius: 12,
+    paddingVertical: 12,
+    marginTop: 12,
+  },
+
+  idCopyText: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: 15,
   },
 
   content: {
