@@ -1,81 +1,323 @@
 /**
- * Sends each Google Form submission to the SecurTap API.
- * Setup: Form > three dots > Script editor > paste this >
- * Project Settings (gear) > Script properties > add the properties below >
- * Triggers (clock icon) > Add trigger: onFormSubmit, From form, On form submit.
+ * SecurTap Google Forms: builds and runs two forms.
+ *   1. Guest registration  -> creates a "reserved" guest in the SecurTap app
+ *   2. Complaints          -> creates a complaint in the app and notifies admins
  *
- * Nothing needs editing in this file. Script properties:
- *   API_URL        required  https://YOUR-SERVICE.onrender.com/api/guest-registration/
- *   FORM_SECRET    required  same value as FORM_SECRET on Render
- *   PROPERTY_ID    required  property id (Render > securtap-db > PSQL: select id, name from properties;)
- *   TIMEZONE_OFFSET optional default +08:00
- *   CHECK_IN_TIME   optional default 14:00:00
- *   CHECK_OUT_TIME  optional default 11:00:00
- *   MAX_ATTEMPTS    optional default 4
- *   RETRY_DELAY_SECONDS optional default 15
- *   QUESTIONS_JSON  optional JSON that renames form questions, e.g.
- *                   {"firstName":"Given name","checkIn":"Arrival date"}
+ * SETUP (once, about 5 minutes)
+ *   1. Go to https://script.google.com > New project. Name it "SecurTap Forms".
+ *   2. Delete the sample code and paste this whole file. Save.
+ *   3. Project Settings (gear) > Script properties > add:
+ *        API_URL       https://securtap-api.onrender.com
+ *        FORM_SECRET   same value as FORM_SECRET on Render (securtap-api > Environment)
+ *        PROPERTY_ID   the property's id (Render > securtap-db > PSQL: select id, name from properties;)
+ *      Optional:
+ *        PROPERTY_NAME      shown on the forms, e.g. "Casa Verde Villas" (default "SecurTap")
+ *        SEND_GUEST_EMAIL   "false" to stop emailing guests their reference number
+ *        TIMEZONE_OFFSET    default +08:00
+ *        CHECK_IN_TIME      default 14:00:00
+ *        CHECK_OUT_TIME     default 11:00:00
+ *   4. At the top, choose the function "setupForms" and click Run. Approve the permissions.
+ *   5. Open View > Logs (or Execution log): it prints the link of each form to share with guests.
+ *
+ * Running setupForms again is safe: it keeps the existing forms and only re-installs the triggers.
+ * To rebuild a form from scratch, delete GUEST_FORM_ID or COMPLAINT_FORM_ID in Script properties first.
  */
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
 var DEFAULTS = {
+  PROPERTY_NAME: 'SecurTap',
+  SEND_GUEST_EMAIL: 'true',
   TIMEZONE_OFFSET: '+08:00', // Philippines / Singapore
-  CHECK_IN_TIME: setting('CHECK_IN_TIME'),
-  CHECK_OUT_TIME: setting('CHECK_OUT_TIME'),
+  CHECK_IN_TIME: '14:00:00',
+  CHECK_OUT_TIME: '11:00:00',
   MAX_ATTEMPTS: '4',
   RETRY_DELAY_SECONDS: '15'
-};
-
-var DEFAULT_QUESTIONS = {
-  firstName: 'First name',
-  lastName: 'Last name',
-  email: 'Email',
-  phone: 'Phone number',
-  checkIn: 'Check-in date',
-  checkOut: 'Check-out date',
-  notes: 'Notes'
 };
 
 function setting(name) {
   var value = PropertiesService.getScriptProperties().getProperty(name);
   if (value !== null && value !== '') return value;
   if (DEFAULTS.hasOwnProperty(name)) return DEFAULTS[name];
-  throw new Error('Missing script property: ' + name);
+  throw new Error('Missing script property: ' + name + ' (Project Settings > Script properties)');
 }
 
-function getQuestions() {
-  var questions = {};
-  for (var key in DEFAULT_QUESTIONS) questions[key] = DEFAULT_QUESTIONS[key];
-  var custom = PropertiesService.getScriptProperties().getProperty('QUESTIONS_JSON');
-  if (custom) {
-    var parsed = JSON.parse(custom);
-    for (var k in parsed) questions[k] = parsed[k];
+// Accepts the base URL or an old full endpoint URL.
+function apiUrl(path) {
+  var base = setting('API_URL').replace(/\/+$/, '').replace(/\/api\/.*$/, '');
+  return base + path;
+}
+
+// Question titles. Responses are read by title, so keep these in sync with the forms.
+var GUEST_Q = {
+  firstName: 'First name',
+  lastName: 'Last name',
+  email: 'Email',
+  phone: 'Phone number',
+  address: 'Home address',
+  checkIn: 'Check-in date',
+  checkOut: 'Check-out date',
+  guests: 'Number of guests',
+  notes: 'Special requests or notes',
+  consent: 'Data privacy consent'
+};
+
+var COMPLAINT_Q = {
+  fullName: 'Full name',
+  email: 'Email',
+  phone: 'Phone number',
+  bookingReference: 'Booking reference',
+  room: 'Room or unit',
+  category: 'What is the problem about?',
+  urgency: 'How urgent is it?',
+  incidentDate: 'When did it happen?',
+  description: 'Describe the problem',
+  consent: 'Data privacy consent'
+};
+
+var CATEGORIES = [
+  'Noise',
+  'Cleanliness',
+  'Maintenance or repair',
+  'Door lock or access',
+  'Wi-Fi or utilities',
+  'Safety or security',
+  'Staff or service',
+  'Other'
+];
+
+var URGENCIES = [
+  'Low - it can wait',
+  'Medium - please fix it today',
+  'High - needs attention now'
+];
+
+// ---------------------------------------------------------------------------
+// Setup: builds both forms and installs their submit triggers
+// ---------------------------------------------------------------------------
+
+function setupForms() {
+  setting('API_URL');
+  setting('FORM_SECRET');
+  setting('PROPERTY_ID'); // fail early if anything is missing
+
+  var guestForm = getOrCreateForm_('GUEST_FORM_ID', buildGuestForm_);
+  var complaintForm = getOrCreateForm_('COMPLAINT_FORM_ID', buildComplaintForm_);
+
+  // Remove old triggers for these handlers, then add fresh ones.
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    var fn = t.getHandlerFunction();
+    if (fn === 'onGuestSubmit' || fn === 'onComplaintSubmit' || fn === 'onFormSubmit') {
+      ScriptApp.deleteTrigger(t);
+    }
+  });
+  ScriptApp.newTrigger('onGuestSubmit').forForm(guestForm).onFormSubmit().create();
+  ScriptApp.newTrigger('onComplaintSubmit').forForm(complaintForm).onFormSubmit().create();
+
+  Logger.log('Guest registration form (share this): ' + guestForm.getPublishedUrl());
+  Logger.log('Guest registration form (edit):       ' + guestForm.getEditUrl());
+  Logger.log('Complaints form (share this):         ' + complaintForm.getPublishedUrl());
+  Logger.log('Complaints form (edit):               ' + complaintForm.getEditUrl());
+}
+
+function getOrCreateForm_(propertyKey, builder) {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty(propertyKey);
+  if (id) {
+    try {
+      return FormApp.openById(id);
+    } catch (err) {
+      Logger.log(propertyKey + ' points to a form that no longer exists; creating a new one.');
+    }
   }
-  return questions;
+  var form = builder();
+  props.setProperty(propertyKey, form.getId());
+  return form;
 }
 
-function onFormSubmit(e) {
-  var QUESTIONS = getQuestions();
-  var maxAttempts = parseInt(setting('MAX_ATTEMPTS'), 10);
-  var retryDelayMs = parseInt(setting('RETRY_DELAY_SECONDS'), 10) * 1000;
+function consentText_() {
+  return 'I agree that ' + setting('PROPERTY_NAME') + ' may collect and store the details in this form ' +
+    'to manage my stay and respond to me, in line with the Data Privacy Act of 2012 (RA 10173). ' +
+    'My details are deleted after the retention period.';
+}
+
+function emailValidation_() {
+  return FormApp.createTextValidation()
+    .setHelpText('Enter a valid email address, e.g. name@gmail.com')
+    .requireTextIsEmail()
+    .build();
+}
+
+function phoneValidation_() {
+  return FormApp.createTextValidation()
+    .setHelpText('Enter a phone number, e.g. 0917 123 4567 or +63 917 123 4567')
+    .requireTextMatchesPattern('^[0-9+()\\-\\s]{7,20}$')
+    .build();
+}
+
+function buildGuestForm_() {
+  var name = setting('PROPERTY_NAME');
+  var form = FormApp.create(name + ' - Guest Registration');
+  form.setDescription(
+    'Welcome! Please fill in this form before your stay at ' + name + '.\n' +
+    'The host reviews your booking and sends your personal door PIN before check-in.'
+  );
+  form.setConfirmationMessage(
+    'Thank you! Your registration was received. The host will review it and send your door PIN ' +
+    'before check-in. If you gave your email, a confirmation with your booking reference is on its way.'
+  );
+  form.setProgressBar(false);
+  form.setAllowResponseEdits(false);
+
+  form.addSectionHeaderItem().setTitle('Your details');
+  form.addTextItem().setTitle(GUEST_Q.firstName).setRequired(true);
+  form.addTextItem().setTitle(GUEST_Q.lastName).setRequired(true);
+  form.addTextItem().setTitle(GUEST_Q.email).setRequired(true).setValidation(emailValidation_())
+    .setHelpText('Your booking reference is sent here.');
+  form.addTextItem().setTitle(GUEST_Q.phone).setRequired(true).setValidation(phoneValidation_());
+  form.addTextItem().setTitle(GUEST_Q.address).setRequired(false);
+
+  form.addSectionHeaderItem().setTitle('Your stay');
+  form.addDateItem().setTitle(GUEST_Q.checkIn).setRequired(true)
+    .setHelpText('Check-in time is ' + setting('CHECK_IN_TIME').slice(0, 5) + '.');
+  form.addDateItem().setTitle(GUEST_Q.checkOut).setRequired(true)
+    .setHelpText('Check-out time is ' + setting('CHECK_OUT_TIME').slice(0, 5) + '. Must be after check-in.');
+  form.addTextItem().setTitle(GUEST_Q.guests).setRequired(false)
+    .setValidation(FormApp.createTextValidation().requireNumberBetween(1, 50).build());
+  form.addParagraphTextItem().setTitle(GUEST_Q.notes).setRequired(false);
+
+  var consent = form.addCheckboxItem().setTitle(GUEST_Q.consent).setRequired(true);
+  consent.setChoices([consent.createChoice(consentText_())]);
+  return form;
+}
+
+function buildComplaintForm_() {
+  var name = setting('PROPERTY_NAME');
+  var form = FormApp.create(name + ' - Complaints & Concerns');
+  form.setDescription(
+    'Something wrong during your stay? Tell us here and the host is notified right away.\n' +
+    'For emergencies (fire, medical, crime) call 911 first.'
+  );
+  form.setConfirmationMessage(
+    'Thank you. Your concern was sent to the host. If you gave your email, you will receive a ' +
+    'reference number you can mention when you follow up.'
+  );
+  form.setAllowResponseEdits(false);
+
+  form.addSectionHeaderItem().setTitle('About you');
+  form.addTextItem().setTitle(COMPLAINT_Q.fullName).setRequired(true);
+  form.addTextItem().setTitle(COMPLAINT_Q.email).setRequired(true).setValidation(emailValidation_());
+  form.addTextItem().setTitle(COMPLAINT_Q.phone).setRequired(false).setValidation(phoneValidation_());
+  form.addTextItem().setTitle(COMPLAINT_Q.bookingReference).setRequired(false)
+    .setHelpText('Optional. From your registration email, e.g. SEC-20261201-AB12.');
+  form.addTextItem().setTitle(COMPLAINT_Q.room).setRequired(false);
+
+  form.addSectionHeaderItem().setTitle('The problem');
+  var category = form.addMultipleChoiceItem().setTitle(COMPLAINT_Q.category).setRequired(true);
+  category.setChoiceValues(CATEGORIES);
+  var urgency = form.addMultipleChoiceItem().setTitle(COMPLAINT_Q.urgency).setRequired(true);
+  urgency.setChoiceValues(URGENCIES);
+  form.addDateItem().setTitle(COMPLAINT_Q.incidentDate).setRequired(false);
+  form.addParagraphTextItem().setTitle(COMPLAINT_Q.description).setRequired(true)
+    .setHelpText('What happened, where, and anything that would help us fix it quickly.')
+    .setValidation(FormApp.createParagraphTextValidation().requireTextLengthGreaterThanOrEqualTo(10).build());
+
+  var consent = form.addCheckboxItem().setTitle(COMPLAINT_Q.consent).setRequired(true);
+  consent.setChoices([consent.createChoice(consentText_())]);
+  return form;
+}
+
+// ---------------------------------------------------------------------------
+// Submit handlers (run by the triggers that setupForms installs)
+// ---------------------------------------------------------------------------
+
+function answersOf_(e) {
   var answers = {};
   e.response.getItemResponses().forEach(function (r) {
     answers[r.getItem().getTitle().trim()] = r.getResponse();
   });
+  return answers;
+}
+
+function onGuestSubmit(e) {
+  var a = answersOf_(e);
+  var notes = [];
+  if (a[GUEST_Q.guests]) notes.push('Guests: ' + a[GUEST_Q.guests]);
+  if (a[GUEST_Q.notes]) notes.push(a[GUEST_Q.notes]);
 
   var payload = {
     propertyId: setting('PROPERTY_ID'),
-    firstName: answers[QUESTIONS.firstName],
-    lastName: answers[QUESTIONS.lastName],
-    email: answers[QUESTIONS.email],
-    phone: answers[QUESTIONS.phone],
-    checkIn: toIso(answers[QUESTIONS.checkIn], setting('CHECK_IN_TIME')),
-    checkOut: toIso(answers[QUESTIONS.checkOut], setting('CHECK_OUT_TIME')),
-    notes: answers[QUESTIONS.notes]
+    firstName: a[GUEST_Q.firstName],
+    lastName: a[GUEST_Q.lastName],
+    email: a[GUEST_Q.email],
+    phone: a[GUEST_Q.phone],
+    address: a[GUEST_Q.address],
+    checkIn: toIso_(a[GUEST_Q.checkIn], setting('CHECK_IN_TIME')),
+    checkOut: toIso_(a[GUEST_Q.checkOut], setting('CHECK_OUT_TIME')),
+    notes: notes.join('\n')
   };
+  var who = payload.firstName + ' ' + payload.lastName;
+  var result = post_('/api/guest-registration/', payload, 'guest registration for ' + who);
+  if (!result || !result.bookingReference || !payload.email) return;
 
-  // The free Render server may be asleep; retry a few times.
+  emailGuest_(
+    payload.email,
+    'Your booking at ' + setting('PROPERTY_NAME') + ' - ' + result.bookingReference,
+    'Hi ' + payload.firstName + ',\n\n' +
+    'Thank you for registering. Your booking reference is:\n\n    ' + result.bookingReference + '\n\n' +
+    'Check-in: ' + a[GUEST_Q.checkIn] + ' at ' + setting('CHECK_IN_TIME').slice(0, 5) + '\n' +
+    'Check-out: ' + a[GUEST_Q.checkOut] + ' at ' + setting('CHECK_OUT_TIME').slice(0, 5) + '\n\n' +
+    'The host will review your booking and send your door PIN before check-in.\n\n' +
+    setting('PROPERTY_NAME')
+  );
+}
+
+function onComplaintSubmit(e) {
+  var a = answersOf_(e);
+  var payload = {
+    propertyId: setting('PROPERTY_ID'),
+    fullName: a[COMPLAINT_Q.fullName],
+    email: a[COMPLAINT_Q.email],
+    phone: a[COMPLAINT_Q.phone],
+    bookingReference: a[COMPLAINT_Q.bookingReference],
+    room: a[COMPLAINT_Q.room],
+    category: a[COMPLAINT_Q.category],
+    urgency: a[COMPLAINT_Q.urgency],
+    incidentDate: a[COMPLAINT_Q.incidentDate] || null,
+    description: a[COMPLAINT_Q.description]
+  };
+  var result = post_('/api/complaint/', payload, 'complaint from ' + payload.fullName);
+  if (!result || !result.reference || !payload.email) return;
+
+  emailGuest_(
+    payload.email,
+    'We received your concern - ' + result.reference,
+    'Hi ' + payload.fullName + ',\n\n' +
+    'Thank you for telling us. Your concern was sent to the host.\n\n' +
+    'Reference: ' + result.reference + '\n' +
+    'Topic: ' + payload.category + '\n\n' +
+    'We will get back to you as soon as possible. For emergencies call 911.\n\n' +
+    setting('PROPERTY_NAME')
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+// Sends the data to the SecurTap server. The free Render server may be asleep,
+// so it retries a few times. Returns the parsed reply, or null on failure
+// (the script owner gets an email explaining what went wrong).
+function post_(path, payload, what) {
+  var maxAttempts = parseInt(setting('MAX_ATTEMPTS'), 10);
+  var delayMs = parseInt(setting('RETRY_DELAY_SECONDS'), 10) * 1000;
+  var lastError = '';
+
   for (var attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      var res = UrlFetchApp.fetch(setting('API_URL'), {
+      var res = UrlFetchApp.fetch(apiUrl(path), {
         method: 'post',
         contentType: 'application/json',
         headers: { 'X-Form-Secret': setting('FORM_SECRET') },
@@ -83,21 +325,43 @@ function onFormSubmit(e) {
         muteHttpExceptions: true
       });
       var code = res.getResponseCode();
-      if (code === 200 || code === 201) return;
-      if (code >= 400 && code < 500) { // our data was rejected; retrying will not help
-        console.error('Rejected (' + code + '): ' + res.getContentText());
-        return;
-      }
+      var text = res.getContentText();
+      if (code === 200 || code === 201) return JSON.parse(text);
+      lastError = 'HTTP ' + code + ': ' + text;
+      if (code >= 400 && code < 500) break; // the data was rejected; retrying will not help
     } catch (err) {
-      console.error('Attempt ' + attempt + ' failed: ' + err);
+      lastError = String(err);
     }
-    Utilities.sleep(retryDelayMs * attempt);
+    console.error('Attempt ' + attempt + ' failed for ' + what + ': ' + lastError);
+    Utilities.sleep(delayMs * attempt);
   }
-  console.error('Giving up after ' + maxAttempts + ' attempts for ' + payload.firstName + ' ' + payload.lastName);
+
+  console.error('Giving up on ' + what + ': ' + lastError);
+  try {
+    MailApp.sendEmail(
+      Session.getEffectiveUser().getEmail(),
+      'SecurTap form: could not save ' + what,
+      'The SecurTap server did not accept this form response.\n\nReason: ' + lastError + '\n\n' +
+      'Data:\n' + JSON.stringify(payload, null, 2) + '\n\n' +
+      'The response is still saved in the Google Form (Responses tab).'
+    );
+  } catch (mailErr) {
+    console.error('Could not email the owner: ' + mailErr);
+  }
+  return null;
 }
 
-// Form date answers look like "2026-12-01". Returns an ISO timestamp.
-function toIso(dateText, time) {
+function emailGuest_(to, subject, body) {
+  if (setting('SEND_GUEST_EMAIL') === 'false') return;
+  try {
+    MailApp.sendEmail(to, subject, body, { name: setting('PROPERTY_NAME') });
+  } catch (err) {
+    console.error('Could not email ' + to + ': ' + err);
+  }
+}
+
+// Form date answers look like "2026-12-01". Returns an ISO timestamp with the local offset.
+function toIso_(dateText, time) {
   if (!dateText) return null;
   return dateText + 'T' + time + setting('TIMEZONE_OFFSET');
 }

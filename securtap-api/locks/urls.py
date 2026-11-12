@@ -1,11 +1,12 @@
 from django.urls import path
 
-from . import data, guests, views
+from . import complaints, data, guests, views
 
 urlpatterns = [
     path("health/", views.health),
     path("tuya-lock/", views.TuyaLockView.as_view()),
     path("guest-registration/", guests.GuestRegistrationView.as_view()),
+    path("complaint/", complaints.ComplaintView.as_view()),
     path("internal/sync-events/", views.SyncEventsView.as_view()),
     path("data/changes/", data.ChangesView.as_view()),
     path("data/<str:table>/", data.DataView.as_view()),

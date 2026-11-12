@@ -19,7 +19,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .errors import ApiError
-from .models import (ActivityLog, AdminPushToken, AdminSettings, AppNotification, EntryLog, Guest,
+from .models import (ActivityLog, AdminPushToken, AdminSettings, AppNotification, Complaint, EntryLog, Guest,
                      LockPasscode, Property, PropertyUnit, SmartLock)
 
 MAX_ROWS = 1000
@@ -70,6 +70,11 @@ def _check_guest(user, row):
     _require_owned_property(user, row.property_id, required=False)
 
 
+def _check_complaint(user, row):
+    if row.status not in Complaint.STATUSES:
+        raise ApiError("Status must be open, in_progress or resolved.", 400)
+
+
 def _delete_lock_children(queryset):
     LockPasscode.objects.filter(lock_id__in=list(queryset.values_list("id", flat=True))).delete()
 
@@ -104,6 +109,13 @@ TABLES = {
         forced=lambda u: {"created_by": u.id},
         protected={"created_by"},
         check=_check_guest,
+    ),
+    "complaints": Table(
+        # Created only by the complaints form; admins update the status and notes.
+        Complaint, {"select", "update", "delete"},
+        scope=lambda u: Q(property_id__in=owned_property_ids(u)),
+        writable={"status", "admin_notes", "resolved_at"},
+        check=_check_complaint,
     ),
     "activity_logs": Table(
         ActivityLog, {"select"},

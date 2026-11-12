@@ -16,6 +16,7 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import NetworkStatus from './src/components/NetworkStatus';
 import SignUpScreen from './src/screens/SignUpScreen';
 import EntryLogsScreen from './src/screens/EntryLogsScreen';
+import ComplaintsScreen from './src/screens/ComplaintsScreen';
 import { ThemeProvider } from './src/context/ThemeContext';
 import { api } from './src/lib/api';
 import { registerForPush, unregisterPush } from './src/lib/notifications';
@@ -33,7 +34,7 @@ function MainAppTabs({ onLogout }) {
           More
         </Text>
         <Text style={{ color: '#788394', marginTop: 6, marginBottom: 22 }}>
-          Logs and account settings
+          Logs, complaints and account settings
         </Text>
 
         <TouchableOpacity
@@ -47,6 +48,22 @@ function MainAppTabs({ onLogout }) {
             </Text>
             <Text style={{ fontSize: 12, color: '#788394', marginTop: 4 }}>
               View door access records
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#788394" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Complaints')}
+          style={menuCardStyle}
+        >
+          <Ionicons name="chatbox-ellipses-outline" size={24} color="#111111" />
+          <View style={{ marginLeft: 14, flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: '#17263C' }}>
+              Complaints
+            </Text>
+            <Text style={{ fontSize: 12, color: '#788394', marginTop: 4 }}>
+              Guest concerns from the complaints form
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color="#788394" />
@@ -107,6 +124,7 @@ function MainAppTabs({ onLogout }) {
           <MoreStack.Navigator screenOptions={{ headerShown: false }}>
             <MoreStack.Screen name="MoreMenu" component={MoreMenuScreen} />
             <MoreStack.Screen name="EntryLogs" component={EntryLogsScreen} />
+            <MoreStack.Screen name="Complaints" component={ComplaintsScreen} />
             <MoreStack.Screen name="Settings">
               {() => <SettingsScreen onLogout={onLogout} />}
             </MoreStack.Screen>

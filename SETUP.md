@@ -51,17 +51,32 @@ It checks door events and battery, deletes guest records past their retention da
 5. Create your admin account in the app: Sign Up -> enter the 6-digit code from your email.
    Accounts from Supabase are not carried over.
 
-## 5. Google Form -> app
-1. Create the form with questions titled exactly: First name, Last name, Email, Phone number,
-   Check-in date, Check-out date, Notes (date questions as "Date"). Add a consent line about
-   how you use the data (Philippines Data Privacy Act).
-2. Form > three dots > Script editor > paste `google-form/Code.gs`. Set the script properties it lists:
-   `API_URL`, `FORM_SECRET` (same as Render), `PROPERTY_ID`.
-   To find the property id: Render > securtap-db > Connect > copy the PSQL command, run it, then
-   `select id, name from properties;`
-3. Triggers (clock icon) > Add trigger > onFormSubmit > From form > On form submit. Approve permissions.
-4. Submit a test response. The guest appears in the app's Guests tab as "reserved" and admins get a push.
-   No PIN is created automatically: an admin approves the guest and generates the PIN in the app.
+## 5. Google Forms (guest registration + complaints)
+One Apps Script builds **both** forms in your Google account and sends their answers to the API.
+1. Go to https://script.google.com > **New project**, name it "SecurTap Forms".
+2. Delete the sample code, paste `google-form/Code.gs`, and save.
+3. **Project Settings** (gear) > **Script properties** > add:
+   - `API_URL` = `https://securtap-api.onrender.com`
+   - `FORM_SECRET` = same value as `FORM_SECRET` in Render > securtap-api > Environment
+   - `PROPERTY_ID` = the property's id (Render > securtap-db > Connect > run the PSQL command, then
+     `select id, name from properties;`)
+   - optional `PROPERTY_NAME` (shown on the forms and in guest emails), `SEND_GUEST_EMAIL=false` to turn off guest emails
+4. In the toolbar choose **setupForms** > **Run**. Approve the permissions (Google warns because it is your own
+   unverified script: Advanced > Go to SecurTap Forms).
+5. Open **Execution log**: it prints each form's link. Share the "share this" links with guests
+   (booking messages, QR code at the door, etc.).
+
+What happens:
+- **Guest registration** -> the guest appears in the app's Guests tab as "reserved", admins get a push, and the guest
+  gets an email with their booking reference. No PIN is created automatically: an admin approves the guest and
+  generates the PIN in the app.
+- **Complaints** -> the complaint appears in the app under More > Complaints, admins get a push ("Urgent complaint" for
+  high urgency), it shows in Recent Activities, and the guest gets an email with a reference number.
+- If the server rejects a response (for example check-out before check-in), you get an email with the reason. Every
+  response also stays in each form's Responses tab.
+
+To rebuild a form from scratch, delete `GUEST_FORM_ID` or `COMPLAINT_FORM_ID` in Script properties and run
+**setupForms** again. If you used the old form script, you can delete that old form's trigger.
 
 ---
 
@@ -71,6 +86,6 @@ It checks door events and battery, deletes guest records past their retention da
 |---|---|---|
 | Render (backend) | Dashboard > Environment | Email sender, sign-in timings, PIN length/limits, battery alert levels, sync look-back, timeouts, Tuya region URL. See `securtap-api/.env.example` for every name and default. |
 | Expo app | `.env` file or `eas.json` "env" (names start with `EXPO_PUBLIC_`) | API URL, app name, refresh interval, request timeout, lock polling interval, PIN duration choices. See `securtap-app/.env.example`. |
-| Google Form | Apps Script > Project Settings > Script properties | API URL, secrets, property ID, time zone, check-in/out times, retries, question titles. |
+| Google Forms | Apps Script > Project Settings > Script properties | API URL, secret, property ID and name, guest emails on/off, time zone, check-in/out times, retries. |
 
 Restart the Render service after changing env vars, and restart Expo (`npx expo start -c`) after changing `.env`.
