@@ -55,6 +55,8 @@ class FakeTuya:
             return {"result": True}
         if path.endswith("/status"):
             return {"result": [{"code": "residual_electricity", "value": 64}, {"code": "closed_opened", "value": "closed"}]}
+        if method == "GET" and path == "/v1.0/devices/dev123":
+            return {"result": {"id": "dev123", "online": False}}
         raise AssertionError(f"Unexpected Tuya call: {method} {path}")
 
     def deleted_ids(self):
@@ -109,6 +111,7 @@ class ApiTests(TransactionTestCase):
         self.assertTrue(data["success"])
         self.assertEqual(data["deviceId"], "dev123")
         self.assertEqual(data["status"][0]["code"], "residual_electricity")
+        self.assertIs(data["online"], False)   # from the device record, not the cached status
 
     def test_tuya_error_is_mapped(self):
         def boom(*args, **kwargs):

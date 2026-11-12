@@ -99,7 +99,11 @@ class TuyaLockView(APIView):
 
         if action == "status":
             status = tuya.get_device_status(verified_device_id, token)
-            return Response({"success": True, "action": "status", "deviceId": verified_device_id, "status": status})
+            online = tuya.get_device_online(verified_device_id, token)
+            return Response({
+                "success": True, "action": "status", "deviceId": verified_device_id,
+                "status": status, "online": online,
+            })
 
         prefix = "TUYA_LOCK" if action == "lock" else "TUYA_UNLOCK"
         code = os.environ.get(f"{prefix}_COMMAND_CODE")

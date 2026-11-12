@@ -181,6 +181,32 @@ def get_device_status(device_id, access_token):
     return normalize_status(data)
 
 
+def get_device_online(device_id, access_token):
+    """True/False from Tuya's device record, or None if Tuya won't say.
+
+    The status endpoints return the last known values even while the lock is
+    unreachable, so online state has to come from the device record.
+    """
+    i = encode_id(device_id)
+    try:
+        data = try_attempts(
+            [
+                ("smart-home-device", "GET", f"/v1.0/devices/{i}", None),
+                ("iot-core-v2-device", "GET", f"/v2.0/cloud/thing/{i}", None),
+            ],
+            access_token,
+        )
+    except Exception as error:
+        logger.warning("Could not read online state for device: %s", error)
+        return None
+    result = data.get("result")
+    if isinstance(result, dict) and isinstance(result.get("online"), bool):
+        return result["online"]
+    if isinstance(result, dict) and isinstance(result.get("is_online"), bool):
+        return result["is_online"]
+    return None
+
+
 def send_device_command(device_id, access_token, code, value):
     i = encode_id(device_id)
     commands = {"commands": [{"code": code, "value": value}]}

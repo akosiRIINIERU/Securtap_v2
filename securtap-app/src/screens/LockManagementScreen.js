@@ -3,7 +3,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -130,6 +133,7 @@ export default function LockManagementScreen() {
       if (error) throw error;
 
       setProperties(data || []);
+      return data || [];
     } catch (error) {
       console.error('Load lock properties error:', error);
 
@@ -631,7 +635,11 @@ export default function LockManagementScreen() {
         <TouchableOpacity
           style={styles.addButton}
           onPress={async () => {
-            await loadProperties();
+            const list = await loadProperties();
+            // With a single property there is nothing to choose: pick it.
+            if (!propertyId && list?.length === 1) {
+              setPropertyId(list[0].id);
+            }
             setShowAddLock(true);
           }}
         >
@@ -872,13 +880,22 @@ export default function LockManagementScreen() {
         animationType="slide"
         onRequestClose={() => setShowAddLock(false)}
       >
-        <View style={styles.modalOverlay}>
+        {/* Keeps the form above the keyboard (Android draws the keyboard over
+            bottom sheets in edge-to-edge mode). */}
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View
             style={[
               styles.modal,
               { backgroundColor: colors.card },
             ]}
           >
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
             <View style={styles.modalHeader}>
               <Text
                 style={[
@@ -953,8 +970,8 @@ export default function LockManagementScreen() {
                   marginBottom: 15,
                 }}
               >
-                No properties found. Create a property first or check
-                that you are signed in with the right account.
+                No properties yet. Add one in the Properties tab first,
+                then come back to connect the lock.
               </Text>
             ) : (
               <ScrollView
@@ -990,9 +1007,12 @@ export default function LockManagementScreen() {
             <TouchableOpacity
               style={[
                 styles.registerButton,
-                saving && styles.disabledButton,
+                (saving || properties.length === 0) && styles.disabledButton,
               ]}
-              onPress={registerLock}
+              onPress={() => {
+                Keyboard.dismiss();
+                registerLock();
+              }}
               disabled={saving || properties.length === 0}
             >
               {saving ? (
@@ -1003,8 +1023,9 @@ export default function LockManagementScreen() {
                 </Text>
               )}
             </TouchableOpacity>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
