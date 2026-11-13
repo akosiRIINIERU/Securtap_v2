@@ -423,6 +423,11 @@ def sync_all(debug=False):
         logger.exception("Auto check-out failed")
         checked_out = 0
     purged = purge_expired_guests()
+    try:
+        from .log_views import purge_deleted_entry_logs
+        purge_deleted_entry_logs()
+    except Exception:
+        logger.exception("Purging deleted entry logs failed")
 
     locks = list(SmartLock.objects.exclude(device_id__isnull=True).exclude(device_id=""))
 

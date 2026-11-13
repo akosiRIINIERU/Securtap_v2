@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   LayoutAnimation,
   Platform,
   Pressable,
@@ -223,6 +224,43 @@ export default function EntryLogsScreen() {
           ? { fg: colors.info, bg: colors.infoSoft }
           : { fg: colors.warning, bg: colors.warningSoft };
 
+  // Delete: hidden at once, removed from the server for good a day later.
+  const removeEntries = async (ids, all = false) => {
+    const { data, error } = await api.post('/api/entry-logs/delete/', all ? { all: true } : { ids });
+    if (error) {
+      Alert.alert('Could not delete', getErrorMessage(error));
+      return;
+    }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    const gone = new Set(ids);
+    setLogs((current) => (all ? [] : current.filter((l) => !gone.has(l.id))));
+    setOpenId(null);
+    return data?.deleted;
+  };
+
+  const deleteOne = (item) =>
+    Alert.alert('Delete this entry?', `${item.info.title} · ${timeText(item.date)}`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => removeEntries([item.id]) },
+    ]);
+
+  const shownIds = sections.flatMap((sec) => sec.data.map((r) => r.id));
+  const filtered = search.trim() || type !== 'all' || lockFilter !== 'all' || period !== 'all';
+
+  const clearShown = () => {
+    if (!shownIds.length) return;
+    Alert.alert(
+      filtered ? `Delete ${shownIds.length} shown entr${shownIds.length === 1 ? 'y' : 'ies'}?` : 'Delete all entry logs?',
+      filtered
+        ? 'Only the entries matching the current filters are deleted.'
+        : 'Every entry log is deleted. New door events will still be recorded.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => removeEntries(shownIds, !filtered) },
+      ]
+    );
+  };
+
   const toggle = (id) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setOpenId((cur) => (cur === id ? null : id));
@@ -267,6 +305,10 @@ export default function EntryLogsScreen() {
             {item.access_method ? (
               <Detail s={s} label="Lock code" value={String(item.access_method).replace(/_/g, ' ')} />
             ) : null}
+            <TouchableOpacity style={s.deleteRow} onPress={() => deleteOne(item)} accessibilityRole="button">
+              <Ionicons name="trash-outline" size={16} color={colors.danger} />
+              <Text style={s.deleteRowText}>Delete entry</Text>
+            </TouchableOpacity>
           </View>
         ) : null}
       </Pressable>
@@ -293,7 +335,15 @@ export default function EntryLogsScreen() {
         )}
         ListHeaderComponent={
           <View>
-            <Text style={s.title}>Entry Logs</Text>
+            <View style={s.titleRow}>
+              <Text style={[s.title, { flex: 1 }]}>Entry Logs</Text>
+              {shownIds.length ? (
+                <TouchableOpacity style={s.clearBtn} onPress={clearShown} accessibilityLabel="Delete shown entries">
+                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                  <Text style={s.clearText}>{filtered ? 'Delete shown' : 'Clear all'}</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
             <Text style={s.subtitle}>Every door event from your locks · updates live</Text>
 
             <View style={s.stats}>
@@ -421,6 +471,14 @@ const styles = (c) =>
     screen: { flex: 1, backgroundColor: c.background },
     list: { padding: 16, paddingBottom: 110 },
     title: { fontSize: 30, fontWeight: '800', color: c.text, marginTop: 4 },
+    titleRow: { flexDirection: 'row', alignItems: 'center' },
+    clearBtn: {
+      flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 36,
+      borderRadius: 18, borderWidth: 1, borderColor: c.danger, backgroundColor: c.dangerSoft, marginTop: 4,
+    },
+    clearText: { fontSize: 14, fontWeight: '700', color: c.danger },
+    deleteRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, alignSelf: 'flex-start', paddingVertical: 6 },
+    deleteRowText: { fontSize: 14, fontWeight: '700', color: c.danger },
     subtitle: { fontSize: 15, color: c.secondaryText, marginTop: 4, marginBottom: 16 },
 
     stats: { flexDirection: 'row', gap: 10, marginBottom: 14 },

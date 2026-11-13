@@ -96,6 +96,7 @@ class EntryLog(models.Model):
     tuya_record_id = models.TextField(null=True, blank=True)
     raw_event = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
+    deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)  # hidden; purged a day later
 
     class Meta:
         db_table = "entry_logs"

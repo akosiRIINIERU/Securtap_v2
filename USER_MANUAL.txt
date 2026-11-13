@@ -404,7 +404,9 @@ G. CANCEL A BOOKING
 H. DATA RETENTION
 -----------------
   Checked-out and cancelled guest records are kept for 3 years (default), then
-  deleted automatically. Past Guests shows the days remaining. The retention
+  deleted automatically. Past Guests shows the days remaining.
+  To remove one booking sooner, open the past guest > "Delete record" > Delete.
+  This cannot be undone. The retention
   period can be changed in the Guests screen menu > "Data Retention" (6, 12, 24
   or 36 months).
 
@@ -499,6 +501,10 @@ MORE > Entry Logs lists every door event, grouped by day (Today, Yesterday, ...)
   - Type: All, Unlocks, Denied, Alerts.
   - Door: shown when you have more than one lock.
   - Search by door, person or event. Pull down to refresh.
+  - Delete one entry: tap it > "Delete entry".
+  - "Clear all" (no filters) deletes every entry; with filters on, the button
+    reads "Delete shown" and deletes only the entries on screen. New door
+    events are still recorded afterwards.
 
 
 ===============================================================================

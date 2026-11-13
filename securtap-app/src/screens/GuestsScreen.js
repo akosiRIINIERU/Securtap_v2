@@ -935,6 +935,34 @@ export default function GuestsScreen() {
     );
   }
 
+  // Past guests only: removes the booking record now instead of waiting for the
+  // retention period. Door PINs were already deleted at check-out / cancellation.
+  function deleteGuestRecord(guest) {
+    Alert.alert(
+      'Delete this booking record?',
+      `${getGuestName(guest)}, ${formatDate(guest.check_in)} → ${formatDate(guest.check_out)}` +
+        `${guest.booking_reference ? ` (${guest.booking_reference})` : ''}.\n\n` +
+        'The record is removed permanently. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            const { error } = await api.from('guests').delete().eq('id', guest.id);
+            if (error) {
+              Alert.alert('Could not delete', getErrorMessage(error));
+              return;
+            }
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            setExpandedId(null);
+            setGuests((current) => current.filter((g) => g.id !== guest.id));
+          },
+        },
+      ]
+    );
+  }
+
   function isEarlyCheckout(guest) {
     return guest.check_out && new Date(guest.check_out).getTime() > Date.now();
   }
@@ -1394,11 +1422,22 @@ export default function GuestsScreen() {
                   <Text style={styles.retentionTitle}>Data retention</Text>
                   <Text style={styles.retentionText}>
                     {daysRemaining !== null && daysRemaining > 0
-                      ? `${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining`
+                      ? `${daysRemaining} day${daysRemaining === 1 ? '' : 's'} remaining, then deleted automatically`
                       : 'Eligible for deletion'}
                   </Text>
                 </View>
               </View>
+            ) : null}
+
+            {isCheckedOut ? (
+              <Pressable
+                style={[styles.checkoutButton, styles.earlyCheckoutButton]}
+                onPress={() => deleteGuestRecord(item)}
+                accessibilityLabel={`Delete booking record of ${getGuestName(item)}`}
+              >
+                <Ionicons name="trash-outline" size={18} color="#b42318" />
+                <Text style={[styles.checkoutText, { color: '#b42318' }]}>Delete record</Text>
+              </Pressable>
             ) : null}
           </View>
         ) : null}
@@ -1441,7 +1480,7 @@ export default function GuestsScreen() {
             <Ionicons
               name="add"
               size={20}
-              color="#fff"
+              color={colors.onPrimary}
             />
 
             <Text
@@ -1729,13 +1768,13 @@ export default function GuestsScreen() {
                 disabled={saving}
               >
                 {saving ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                   <>
                     <Ionicons
                       name="checkmark-circle-outline"
                       size={21}
-                      color="#fff"
+                      color={colors.onPrimary}
                     />
 
                     <Text
@@ -2278,7 +2317,7 @@ export default function GuestsScreen() {
           <Ionicons
             name="add"
             size={25}
-            color="#fff"
+            color={colors.onPrimary}
           />
         </Pressable>
 
@@ -3208,8 +3247,8 @@ function createStyles(
     },
 
     sortChipActive: {
-      backgroundColor: '#111',
-      borderColor: '#111',
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
     },
 
     sortChipText: {
@@ -3219,7 +3258,7 @@ function createStyles(
     },
 
     sortChipTextActive: {
-      color: '#fff',
+      color: colors.onPrimary,
     },
 
     guestTop: {
@@ -3405,7 +3444,7 @@ function createStyles(
     },
 
     emptyButtonText: {
-      color: '#fff',
+      color: colors.onPrimary,
       fontWeight: '700',
     },
 
@@ -3552,7 +3591,7 @@ function createStyles(
     },
 
     registerButtonText: {
-      color: '#fff',
+      color: colors.onPrimary,
       fontSize: 15,
       fontWeight: '800',
     },

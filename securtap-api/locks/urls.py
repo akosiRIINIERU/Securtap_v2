@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import complaints, data, guest_views, guests, payments, views
+from . import complaints, data, guest_views, guests, log_views, payments, views
 
 urlpatterns = [
     path("health/", views.health),
@@ -10,6 +10,7 @@ urlpatterns = [
     path("guests/checkout/", guest_views.GuestCheckoutView.as_view()),
     path("guests/cancel/", guest_views.GuestCancelView.as_view()),
     path("payment-proof/", payments.PaymentProofView.as_view()),
+    path("entry-logs/delete/", log_views.EntryLogDeleteView.as_view()),
     path("internal/guest-pins/", guest_views.GuestPinsDueView.as_view()),
     path("internal/sync-events/", views.SyncEventsView.as_view()),
     path("data/changes/", data.ChangesView.as_view()),

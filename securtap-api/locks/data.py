@@ -121,7 +121,8 @@ TABLES = {
         ActivityLog, {"select"},
         scope=lambda u: Q(admin_id=u.id) | Q(property_id__in=owned_property_ids(u)),
     ),
-    "entry_logs": Table(EntryLog, {"select"}, scope=lambda u: Q(admin_id=u.id)),
+    # Deleted from the app through /api/entry-logs/delete/ (hidden, then purged).
+    "entry_logs": Table(EntryLog, {"select"}, scope=lambda u: Q(admin_id=u.id, deleted_at__isnull=True)),
     "app_notifications": Table(
         AppNotification, {"select", "update", "delete"},
         scope=lambda u: Q(admin_id=u.id),

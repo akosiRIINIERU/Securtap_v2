@@ -14,6 +14,11 @@ from locks.tests.test_api import SECRET, FakeTuya
 PH = timezone(timedelta(hours=8))
 
 
+def uuid_other():
+    import uuid
+    return uuid.uuid4()
+
+
 @override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET=SECRET, FORM_SECRET="form-secret", SYNC_SECRET="s")
 class GuestAutomationTests(TransactionTestCase):
     def setUp(self):
@@ -215,6 +220,35 @@ class GuestAutomationTests(TransactionTestCase):
         self.assertEqual(LockPasscode.objects.get(tuya_password_id="STAY").status, "active")
         self.assertEqual(LockPasscode.objects.get(tuya_password_id="LEAVE").status, "revoked")
         self.assertTrue(ActivityLog.objects.filter(description__contains="were reset").exists())
+
+    def test_entry_logs_are_hidden_then_purged_and_never_re_added(self):
+        from locks.models import EntryLog
+        from locks import log_views
+        now = datetime.now(timezone.utc)
+        mine = [EntryLog.objects.create(admin_id=self.admin.id, lock_device_id=self.lock.id, event_type="unlock",
+                                        result="success", event_time=now, tuya_record_id=f"open:{n}")
+                for n in range(3)]
+        other = EntryLog.objects.create(admin_id=uuid_other(), lock_device_id=self.lock.id, event_type="unlock",
+                                        result="success", event_time=now, tuya_record_id="open:x")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.admin)}")
+
+        r = self.client.post("/api/entry-logs/delete/", {"ids": [str(mine[0].id), str(other.id)]}, format="json")
+        self.assertEqual(r.json()["deleted"], 1)                       # never another owner's rows
+        listed = self.client.get("/api/data/entry_logs/?select=id").json()
+        self.assertEqual(len(listed), 2)                               # hidden from the app at once
+
+        self.assertEqual(self.client.post("/api/entry-logs/delete/", {"all": True}, format="json").json()["deleted"], 2)
+        self.assertEqual(self.client.get("/api/data/entry_logs/?select=id").json(), [])
+
+        # The same Tuya event cannot be stored again while the hidden row exists.
+        EntryLog.objects.bulk_create([EntryLog(admin_id=self.admin.id, lock_device_id=self.lock.id, event_type="unlock",
+                                               result="success", event_time=now, tuya_record_id="open:0")],
+                                     ignore_conflicts=True)
+        self.assertEqual(EntryLog.objects.filter(admin_id=self.admin.id).count(), 3)
+
+        EntryLog.objects.filter(admin_id=self.admin.id).update(deleted_at=now - timedelta(days=2))
+        self.assertEqual(log_views.purge_deleted_entry_logs(), 3)
+        self.assertTrue(EntryLog.objects.filter(id=other.id).exists())
 
     def test_retention_follows_admin_setting(self):
         AdminSettings.objects.create(admin_id=self.admin.id, guest_data_retention_months=12)
