@@ -143,5 +143,8 @@ DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 - 📦 [BUILD.md](BUILD.md): building and installing the Android APK
 - 🧩 [securtap-api/README.md](securtap-api/README.md): API reference
 
+## Credits
+SecurTap was designed and built by **LockTech**.
+
 ## License
 [MIT](LICENSE) © 2026 akosiRIINIERU
