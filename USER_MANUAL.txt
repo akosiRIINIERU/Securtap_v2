@@ -1,0 +1,602 @@
+===============================================================================
+                           SECURTAP - USER MANUAL
+              Smart lock and guest management for property owners
+===============================================================================
+
+Version 1.0                                              For Android and iPhone
+
+
+CONTENTS
+--------
+   1.  What SecurTap does
+   2.  What you need
+   3.  Installing the app (step by step)
+   4.  Creating your account and signing in
+   5.  The main screens
+   6.  Properties and units
+   7.  Adding a smart lock
+   8.  Managing door PINs
+   9.  Guests
+  10.  Payments (cash and GCash)
+  11.  Complaints
+  12.  Dashboard, activities and notifications
+  13.  Entry logs
+  14.  Settings
+  15.  What your guests see
+  16.  Owner setup (one time, for the person who runs the system)
+  17.  Troubleshooting
+  18.  Privacy and data
+  19.  Quick reference
+
+
+===============================================================================
+1. WHAT SECURTAP DOES
+===============================================================================
+
+SecurTap lets you run short-stay rentals with Tuya-compatible smart locks:
+
+  - See each lock's status (locked / unlocked, online / offline) and battery.
+  - Create, share, extend and delete door PINs from your phone.
+  - Register guests (in the app or through a Google Form you share).
+  - Automatically:
+      * email each guest a new door PIN a few minutes before check-in,
+      * check guests in at their check-in time,
+      * check guests out 30 minutes after their check-out time,
+      * reset all PINs on the door when a guest checks out,
+      * delete old guest records after 3 years.
+  - Accept payment face to face (cash) or by GCash, with proof of payment.
+  - Receive guest complaints through a Google Form.
+  - Get alerts for unlocks, failed PIN attempts, tampering, low battery and more.
+
+
+===============================================================================
+2. WHAT YOU NEED
+===============================================================================
+
+  - An Android phone (Android 8 or newer) or an iPhone.
+  - Internet connection (Wi-Fi or mobile data).
+  - An email address you can open (sign-up and password reset codes are sent there).
+  - A Tuya-compatible smart lock already added in the Smart Life or Tuya Smart app,
+    and its Device ID (see section 7).
+  - The installation link or QR code from your SecurTap administrator, or the
+    Google Play listing once the app is published.
+
+
+===============================================================================
+3. INSTALLING THE APP (STEP BY STEP)
+===============================================================================
+
+A. ANDROID - FROM A DOWNLOAD LINK (TEST / PRIVATE VERSION)
+-----------------------------------------------------------
+  1. Open the SecurTap download link (or scan the QR code) on your Android phone.
+  2. Tap "Install" or "Download". The file is named like "SecurTap.apk".
+  3. When the download finishes, tap the file (or open it from Notifications).
+  4. If Android says "For your security, your phone is not allowed to install
+     unknown apps from this source":
+        a. Tap "Settings".
+        b. Turn on "Allow from this source".
+        c. Press Back.
+  5. Tap "Install". Wait a few seconds.
+  6. Tap "Open". The SecurTap sign-in screen appears.
+  7. When asked "Allow SecurTap to send you notifications?", tap "Allow".
+     (Needed for door alerts and new-guest alerts.)
+
+  If Google Play Protect warns about an unknown developer, tap "More details" >
+  "Install anyway". This only happens with private (non-Play Store) versions.
+
+B. ANDROID - FROM GOOGLE PLAY (WHEN PUBLISHED)
+----------------------------------------------
+  1. Open the Google Play Store.
+  2. Search for "SecurTap".
+  3. Tap "Install", then "Open".
+  4. Tap "Allow" when asked about notifications.
+
+C. IPHONE (WHEN AVAILABLE)
+--------------------------
+  1. Test version: install "TestFlight" from the App Store, then open the
+     invitation link from your administrator and tap "Install".
+     Published version: open the App Store, search "SecurTap", tap "Get".
+  2. Open SecurTap and tap "Allow" for notifications.
+
+D. UPDATING THE APP
+-------------------
+  - Google Play / App Store: updates install automatically, or open the store
+    and tap "Update".
+  - Download-link version: open the new link from your administrator and install
+    it over the old one. Your account and data are kept (they live on the server).
+
+E. UNINSTALLING
+---------------
+  Long-press the SecurTap icon > "Uninstall" (Android) or "Remove App" (iPhone).
+  Your properties, locks and guests stay on the server and come back when you
+  sign in again.
+
+
+===============================================================================
+4. CREATING YOUR ACCOUNT AND SIGNING IN
+===============================================================================
+
+A. CREATE AN ACCOUNT
+--------------------
+  1. Open SecurTap and tap "Sign Up".
+  2. Enter your full name, email address and a password (at least 8 characters).
+     Enter the password again to confirm.
+  3. Tap "Create Account".
+  4. Open your email. You receive a 6-digit verification code within a minute.
+     Check the Spam / Promotions folder if you do not see it.
+  5. Type the code in the app and tap "Verify Account".
+  6. You are signed in.
+
+  Did not get the code? Wait about a minute and tap "Resend".
+
+B. SIGN IN
+----------
+  1. Enter your email address and password.
+  2. Tap "Sign In".
+  You stay signed in until you tap "Log Out" in Settings.
+
+C. FORGOT YOUR PASSWORD
+-----------------------
+  1. On the sign-in screen, type your email address.
+  2. Tap "Forgot Password?".
+  3. Open your email and copy the 6-digit reset code.
+  4. Enter the code in the app, then your new password twice.
+  5. Tap "Continue". You can now sign in with the new password.
+
+D. FINGERPRINT / FACE LOGIN (OPTIONAL)
+--------------------------------------
+  More > Settings > Security > turn on "Biometric Login".
+  Your phone must already have a fingerprint or face registered.
+
+
+===============================================================================
+5. THE MAIN SCREENS
+===============================================================================
+
+The bar at the bottom has five tabs:
+
+  HOME        Dashboard: lock status, battery, current guests, recent activities.
+  PROPERTIES  Your properties and their units / rooms, and each Property ID.
+  GUESTS      Current guests, past guests and complaints.
+  LOCK        Your smart locks and their PINs.
+  MORE        Entry Logs, Complaints and Settings.
+
+Screens refresh by themselves every few seconds while open. You can also pull
+down on a list to refresh it.
+
+
+===============================================================================
+6. PROPERTIES AND UNITS
+===============================================================================
+
+A. ADD A PROPERTY
+-----------------
+  1. Tap the PROPERTIES tab.
+  2. Tap "Add Property".
+  3. Enter the property name (required) and address.
+  4. Optional: add units or room numbers (for example "Room 1", "Unit 2B").
+  5. Tap "Save".
+
+B. EDIT A PROPERTY
+------------------
+  Tap the property > "Edit Property" > change the details > "Save Changes".
+
+C. PROPERTY ID
+--------------
+  Every property has a Property ID (a long code). Tap the property to see it,
+  and tap "Copy Property ID" to copy it. The Google Forms need this ID
+  (see section 16).
+
+
+===============================================================================
+7. ADDING A SMART LOCK
+===============================================================================
+
+A. BEFORE YOU START
+-------------------
+  1. Install the lock and pair it in the Smart Life or Tuya Smart app first.
+  2. Make sure that app account is linked to the SecurTap Tuya Cloud project
+     (your administrator does this once; see section 16).
+  3. Find the lock's Device ID:
+       Smart Life app > tap the lock > pencil / "..." icon (top right) >
+       "Device Information" > "Virtual ID" or "Device ID". Copy it.
+
+  IMPORTANT: if you remove the lock from Smart Life and add it again, or reset
+  it, the Device ID changes. Update it in SecurTap (remove and add the lock again).
+
+B. ADD THE LOCK IN SECURTAP
+---------------------------
+  1. Tap the LOCK tab.
+  2. Tap "Add Lock".
+  3. Enter a Lock Name (for example "Front door" or "Room 2 door").
+  4. Choose the property and, if the lock belongs to one room, the unit.
+     Leave the unit empty for shared doors (main gate, front door).
+  5. Paste the Tuya Device ID.
+  6. Tap "Save and Connect".
+  7. The lock appears with its status and battery level. Touch the lock's keypad
+     if it shows "offline": battery locks sleep to save power.
+
+C. LOCK CARD
+------------
+  - Lock: Locked / Unlocked. "Unlocked" shows for about 30 seconds after the
+    door is opened.
+  - Battery: percentage, red when low.
+  - Online / Offline: offline means the lock is asleep or has no Wi-Fi.
+  - Last opened: date and time of the last unlock.
+  - Refresh: checks the lock right now.
+  - Remove: removes the lock from SecurTap only. It does not unpair it from Tuya.
+
+
+===============================================================================
+8. MANAGING DOOR PINS
+===============================================================================
+
+Tap a lock > "Manage PINs".
+
+A. CREATE A PIN BY HAND
+-----------------------
+  1. Under "Generate a new PIN", type a label (for example "Cleaner" or
+     "Maria - Room 2").
+  2. Tap "Generate PIN and send to lock".
+  3. The PIN appears in large numbers. It works for 24 hours.
+  4. Tap "Share" to send it by SMS, Messenger, email, etc.
+
+  Guest PINs do not need this: they are created and emailed automatically
+  (see section 9-E).
+
+B. PIN BUTTONS
+--------------
+  Share    Send the PIN to someone.
+  +24h     Make the PIN work 24 hours longer.
+  Revoke   Delete the PIN from the lock. It stops working.
+
+C. OTHER ACTIVE PINS
+--------------------
+  Lists every PIN on this lock with its label and time left. Each one has
+  "New PIN" (replace it with a new number) and "Revoke".
+
+D. RESET ALL PINS ON THIS LOCK
+------------------------------
+  Deletes every temporary PIN on the lock. Use it if a PIN was shared with the
+  wrong person or you are not sure who has access.
+  The lock's own master / admin code is not affected.
+
+  Messages you may see:
+    "All PINs deleted"                 Done. Tuya confirms no PINs remain.
+    "Deletion queued"                  Touch the keypad so the lock wakes up
+                                       and applies it.
+    "Some PINs are still on the lock"  The message shows which PIN and why.
+                                       Touch the keypad, wait 10 seconds, try
+                                       again. If it stays, delete it in the
+                                       Smart Life app.
+
+E. TIPS
+-------
+  - Battery locks must be awake to receive changes: touch the keypad first.
+  - On most locks, type the PIN and then press # or the lock button.
+  - PINs made in the Smart Life app or typed on the keypad as permanent codes
+    are not managed by SecurTap.
+
+
+===============================================================================
+9. GUESTS
+===============================================================================
+
+A. THE GUESTS SCREEN
+--------------------
+  The cards at the top switch between:
+    - Current: reserved and checked-in guests.
+    - Past Guests: checked out and cancelled.
+    - Complaints: guest complaints (see section 11).
+
+  Use the search box (name, booking reference, phone or email) and the sort
+  buttons (Name A-Z, Check-in, Newest). Tap a guest to open their details.
+  Guests registered through the Google Form show a "GOOGLE FORM" badge.
+
+B. REGISTER A GUEST IN THE APP
+------------------------------
+  1. GUESTS tab > "Register Guest".
+  2. Enter first name, last name, phone and email.
+  3. Choose the property and unit.
+  4. Check-in: tap the field, pick the date on the calendar, then the time on
+     the clock (12-hour, AM/PM). Do the same for Check-out.
+     Choosing a check-in suggests a check-out for the next day at 11:00 AM.
+  5. Choose the payment status and booking status, add notes if needed.
+  6. Tap "Register".
+
+  Guests can also register themselves with the Google Form (section 15).
+
+C. GUEST DETAILS
+----------------
+  Tap a guest to see: booking reference, check-in and check-out date and time,
+  property and unit, phone, email, address, notes, payment, and PIN email status
+  ("Door PIN emailed ..." once sent). Call, Text and Email buttons contact the
+  guest directly.
+
+D. CHECK-IN
+-----------
+  Automatic: at the guest's check-in time the status changes to CHECKED IN by
+  itself.
+  Manual: tap "Check In" if the guest arrives early. They receive a PIN that
+  works right away (within about 5 minutes).
+
+E. DOOR PIN EMAIL (AUTOMATIC)
+-----------------------------
+  5 to 10 minutes before check-in, SecurTap creates a new PIN on the guest's
+  door(s) and emails it to the guest from the owner's Gmail. The PIN works from
+  that moment until the check-out time. Each guest receives it once.
+  If it cannot be created (no lock, lock offline), the owner gets an email.
+  Guests without an email address: create a PIN by hand (section 8-A).
+
+F. CHECK-OUT
+------------
+  Automatic: 30 minutes after the booked check-out time.
+  Manual: open the guest > "Check Out".
+  Early: before the booked time the button reads "Check Out Early" (red).
+
+  At every check-out, ALL PINs on the guest's door(s) are reset, so no old PIN
+  keeps working. PINs of other guests who are still staying (for example on a
+  shared front door) are kept. The next guest gets a new PIN before check-in.
+
+G. CANCEL A BOOKING
+-------------------
+  For guests who have not checked in yet:
+  1. Open the guest > "Cancel Booking".
+  2. Choose "Guest cancelled" or "Host cancelled" (or "Keep booking").
+  3. Any PIN already sent is deleted. The guest moves to Past Guests with a red
+     CANCELLED badge.
+  4. Optional: tap "Email guest" to send a ready-made cancellation email.
+
+H. DATA RETENTION
+-----------------
+  Checked-out and cancelled guest records are kept for 3 years (default), then
+  deleted automatically. Past Guests shows the days remaining. The retention
+  period can be changed in the Guests screen menu > "Data Retention" (6, 12, 24
+  or 36 months).
+
+
+===============================================================================
+10. PAYMENTS (CASH AND GCASH)
+===============================================================================
+
+The guest form asks for the mode of payment:
+
+  Face to face (cash)
+    The guest pays when they arrive. Mark it paid in the app (below).
+
+  GCash
+    1. Right after registering, the guest receives an email with your GCash QR
+       code (and account name / number if set).
+    2. The guest pays in the GCash app (scan the QR, or save it and use
+       Pay QR > Upload QR).
+    3. The guest taps "I have paid: send my receipt" in the email and enters the
+       GCash reference number (and a screenshot, if your form has the upload
+       question).
+    4. SecurTap marks the booking PAID, notifies you, and emails the guest a
+       confirmation.
+
+In the guest's details, the payment box shows:
+  - PAID (green) or PAYMENT PENDING (orange), and the payment method.
+  - GCash reference number and when the proof was sent.
+  - "View receipt": opens the screenshot (sign in to the owner's Google account).
+  - "Mark paid" / "Mark unpaid": change it yourself, for example after receiving
+    cash, or if a GCash receipt turns out to be wrong.
+
+Always check the reference number in your own GCash transaction history.
+
+
+===============================================================================
+11. COMPLAINTS
+===============================================================================
+
+Guests send complaints with the Complaints Google Form. You get a notification
+("Urgent complaint" for high urgency).
+
+  Open: GUESTS > Complaints card, or MORE > Complaints.
+  Filters: Open, Resolved, All.
+  Tap a complaint to see the details, then:
+    - Call / Text / Email the guest,
+    - write admin notes,
+    - change the status (Open, In progress, Resolved),
+    - "Delete complaint".
+  "Clear" deletes all complaints in the current filter. Guests are never deleted
+  by this.
+
+
+===============================================================================
+12. DASHBOARD, ACTIVITIES AND NOTIFICATIONS
+===============================================================================
+
+HOME shows each lock's status and battery, current guests and Recent Activities
+with date and time, for example:
+
+  Door unlocked, Failed attempt, Unknown authentication / tamper alert,
+  Door left open, Low battery, Lock offline / online, PIN created / revoked /
+  reset, New guest registration, Guest checked in / out, Booking cancelled,
+  GCash payment received, Complaint received.
+
+  - "View all": full list (last 200).
+  - "Clear": hides the current list (new activities still appear).
+
+Push notifications arrive even when the app is closed. Turn categories on or off
+in More > Settings > Notifications (Activity, Guest and Lock alerts).
+Alerts usually arrive within a few seconds of the event while the lock is online.
+
+
+===============================================================================
+13. ENTRY LOGS
+===============================================================================
+
+MORE > Entry Logs lists every door event (date, time, method, granted or
+denied) with totals for Granted and Denied. Pull down to refresh.
+
+
+===============================================================================
+14. SETTINGS
+===============================================================================
+
+MORE > Settings:
+  Admin Profile     Change your name.
+  Change Password   Enter the new password twice.
+  Notifications     Activity, Guest and Lock alerts on/off.
+  Biometric Login   Fingerprint / face sign-in.
+  Dark Mode         Dark theme.
+  Reduce Motion     Fewer animations.
+  Privacy/Security  Account information.
+  Log Out           Signs you out of this phone.
+
+
+===============================================================================
+15. WHAT YOUR GUESTS SEE
+===============================================================================
+
+Share these links with guests (your administrator gets them from the setup log):
+
+  1. GUEST REGISTRATION FORM
+     Name, email, phone, address, check-in date + time, check-out date + time
+     (times are chosen from a 12-hour list, e.g. 2:00 PM), mode of payment,
+     number of guests, notes, privacy consent.
+     -> Guest receives a confirmation email with their booking reference.
+     -> GCash guests also receive the QR code email.
+
+  2. DOOR PIN EMAIL
+     5 to 10 minutes before check-in: the PIN in large numbers, the door(s),
+     and from / until times.
+
+  3. GCASH PAYMENT PROOF FORM
+     Opened from the GCash email (booking reference and email already filled
+     in). Guest enters the GCash reference number and optional screenshot.
+
+  4. COMPLAINTS FORM
+     Name, email, booking reference, room, category, urgency, date, description.
+     -> Guest receives a reference number by email.
+
+Guests do not need to install anything.
+
+
+===============================================================================
+16. OWNER SETUP (ONE TIME, FOR THE PERSON WHO RUNS THE SYSTEM)
+===============================================================================
+
+Detailed technical steps are in SETUP.md (server, forms) and BUILD.md (building
+and publishing the app). Summary:
+
+  1. SERVER: Render web service + Postgres database (render.yaml). Set the Tuya,
+     Brevo (email) and secret settings in Render > securtap-api > Environment.
+     Upgrade the free Postgres database before real use: the free one expires
+     after 30 days.
+  2. TUYA CLOUD: Tuya IoT project (Singapore data center for the Philippines),
+     link the Smart Life account, enable the Smart Lock services. Extend the IoT
+     Core trial when Tuya asks.
+  3. SERVER CHECK: a cron-job.org job every minute:
+        POST https://securtap-api.onrender.com/api/internal/sync-events/
+        Headers: X-Sync-Secret = SYNC_SECRET from Render
+                 Content-Type  = application/json
+        Body: {}
+     It keeps the server awake and runs automatic check-in/out, alerts and
+     cleanup.
+  4. GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs.
+     Script properties: API_URL, FORM_SECRET (from Render), PROPERTY_ID (from the
+     app). Optional: PROPERTY_NAME, GCASH_QR (Drive link of the QR image),
+     GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE.
+     Run "setupForms" (copy the form links from the log), then "checkSetup"
+     (all lines should say OK).
+     Optional: add a "File upload" question titled "Screenshot of receipt" to
+     the payment form.
+  5. APP: build with EAS (BUILD.md) and give users the install link (section 3).
+
+
+===============================================================================
+17. TROUBLESHOOTING
+===============================================================================
+
+SIGN-UP / LOGIN
+  No verification or reset code    Check Spam. Wait 1 minute, tap Resend.
+                                   (Owner: check Brevo is set up.)
+  "Request failed" on first open   The free server was asleep. Wait 30-60
+                                   seconds and try again.
+
+LOCKS
+  Lock shows offline               Touch the keypad; check the lock's Wi-Fi /
+                                   gateway and batteries.
+  Error "1106" / permission        The Device ID changed (lock re-paired) or is
+                                   wrong. Copy it again from Smart Life, remove
+                                   and re-add the lock.
+  Status always "Locked"           Normal for door-sensor locks: "Unlocked"
+                                   shows for 30 seconds after an unlock event.
+  Battery blank                    Tap Refresh with the lock awake.
+
+PINS
+  New PIN does not work            Touch the keypad so the lock receives it;
+                                   check the PIN's start time; press # after it.
+  Guest did not receive the PIN    - Guest card says "Door PIN emailed"? Ask
+                                     them to check Spam.
+                                   - Guest has no email? Create a PIN by hand.
+                                   - Each guest gets the PIN only once.
+                                   - Owner: Apps Script > Executions, sendDuePins
+                                     should run every 5 minutes.
+  "Some PINs are still on the lock" See section 8-D.
+
+GUESTS / FORMS
+  Form answers not in the app      Owner: run checkSetup in Apps Script.
+                                   "WRONG FORM_SECRET": copy it again from
+                                   Render. "WRONG PROPERTY_ID": copy it again
+                                   from the app.
+  Guest not checked in/out on time Owner: check the cron-job.org job history
+                                   shows 200 OK.
+
+NOTIFICATIONS
+  No push notifications            Allow notifications for SecurTap in the
+                                   phone settings; sign in once after
+                                   installing; check More > Settings >
+                                   Notifications. Test (Expo Go) versions do
+                                   not get push notifications.
+
+
+===============================================================================
+18. PRIVACY AND DATA
+===============================================================================
+
+  - SecurTap stores guest names, contact details, stay dates, payment status and
+    GCash reference numbers to manage stays, in line with the Data Privacy Act
+    of 2012 (RA 10173). Guests agree to this in the forms.
+  - Guest records are deleted automatically after the retention period
+    (default 3 years after check-out or cancellation).
+  - PINs are never shown in notifications or activity history.
+  - Receipt screenshots are stored in the owner's Google Drive and open only for
+    the owner.
+  - Do not share your SecurTap password. Use "Log Out" on shared phones.
+
+
+===============================================================================
+19. QUICK REFERENCE
+===============================================================================
+
+  Add a property ............ PROPERTIES > Add Property > name, address, units > Save
+  Copy Property ID .......... PROPERTIES > tap property > Copy Property ID
+  Add a lock ................ LOCK > Add Lock > name, property, Device ID >
+                              Save and Connect
+  Make a PIN ................ LOCK > lock > Manage PINs > label >
+                              Generate PIN and send to lock
+  Extend / delete a PIN ..... +24h / Revoke
+  Reset every PIN ........... Manage PINs > Reset all PINs on this lock
+  Register a guest .......... GUESTS > Register Guest
+  Check in early ............ GUESTS > guest > Check In
+  Check out / early ......... GUESTS > guest > Check Out / Check Out Early
+  Cancel a booking .......... GUESTS > guest > Cancel Booking
+  Mark payment .............. GUESTS > guest > Mark paid / Mark unpaid
+  View complaints ........... GUESTS > Complaints, or MORE > Complaints
+  Clear activities .......... HOME > Recent Activities > Clear
+  Change password ........... MORE > Settings > Change Password
+  Log out ................... MORE > Settings > Log Out
+
+  Automatic timeline for one guest:
+    Registers (form) -> confirmation email (+ GCash QR email)
+    5-10 min before check-in -> new PIN emailed, works immediately
+    Check-in time -> status CHECKED IN
+    Check-out time + 30 min -> CHECKED OUT, all PINs on the door reset
+    3 years later -> guest record deleted
+
+===============================================================================
+                               End of manual
+===============================================================================
