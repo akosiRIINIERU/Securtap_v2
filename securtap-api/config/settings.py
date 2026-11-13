@@ -111,6 +111,7 @@ TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 60)
 LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 10)
 # After an unlock event the lock shows "Unlocked" for this long (most locks relock on their own).
 UNLOCKED_DISPLAY_SECONDS = env_int("UNLOCKED_DISPLAY_SECONDS", 30)
+TUYA_MOTOR_TRUE_IS_LOCKED = os.environ.get("TUYA_MOTOR_TRUE_IS_LOCKED", "true").lower() != "false"
 
 # ---- Guests ----
 GUEST_RETENTION_MONTHS = env_int("GUEST_RETENTION_MONTHS", 36)        # keep checked-out guests 3 years

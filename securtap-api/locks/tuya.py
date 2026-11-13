@@ -235,7 +235,9 @@ def lock_state(status, online):
         return "unlocked"
     motor = values.get("lock_motor_state")
     if isinstance(motor, bool):
-        return "locked" if motor else "unlocked"
+        # Most locks report true = locked; some models are the other way round
+        # (set TUYA_MOTOR_TRUE_IS_LOCKED=false on Render for those).
+        return "locked" if motor == settings.TUYA_MOTOR_TRUE_IS_LOCKED else "unlocked"
     return "online"
 
 

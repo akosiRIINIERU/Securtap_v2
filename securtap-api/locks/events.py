@@ -308,6 +308,9 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
         report["alarmLogsSample"] = alarm_logs[:2]
         report["openLogsProbe"] = open_probe
         report["alarmLogsProbe"] = alarm_probe
+        # What the lock itself reports (door sensor, motor, battery...), to see why it shows locked/unlocked.
+        report["statusRaw"] = status
+        report["stateFromLock"] = tuya.lock_state(status, online) if status is not None else None
 
     events = []
     for item in open_logs:
