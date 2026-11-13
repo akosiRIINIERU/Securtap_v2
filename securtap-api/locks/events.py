@@ -136,6 +136,45 @@ def _fetch_logs(label, paths, token, errors):
     return []
 
 
+def _fetch_alarm_logs(i, since, now_ms, size, token, errors):
+    """Recent alarm records (wrong PIN / fingerprint / card, tamper...).
+
+    Ask for the time window first, like the open logs. Some locks ignore or reject
+    the window and return their alarm history oldest first, so new alarms would sit
+    beyond page 1; in that case also read the last page(s) using the reported total."""
+    for path in (
+        f"/v1.1/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}&start_time={since}&end_time={now_ms}",
+        f"/v1.0/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}&start_time={since // 1000}&end_time={now_ms // 1000}",
+        f"/v1.1/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}",
+        f"/v1.0/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}",
+    ):
+        try:
+            result = tuya.request("GET", path, token).get("result")
+        except Exception as error:
+            errors.append({"api": "alarm-logs", **_err(error)})
+            continue
+        items = _pick_list(result)
+        total = result.get("total") if isinstance(result, dict) else None
+        try:
+            total = int(total)
+        except (TypeError, ValueError):
+            total = None
+        if total and total > size:
+            last_page = (total + size - 1) // size
+            base = path.split("page_no=1")[0]
+            rest = path.split("page_no=1")[1]
+            for page in sorted({last_page - 1, last_page} - {1}):
+                if page < 1:
+                    continue
+                try:
+                    more = tuya.request("GET", f"{base}page_no={page}{rest}", token).get("result")
+                    items = items + _pick_list(more)
+                except Exception as error:
+                    errors.append({"api": "alarm-logs-page", **_err(error)})
+        return items
+    return []
+
+
 def last_unlock(lock):
     """The most recent unlock event saved for this lock: {at, method, guest} or None."""
     row = (EntryLog.objects.filter(lock_device_id=lock.id, event_type="unlock")
@@ -238,10 +277,7 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
         f"/v1.1/devices/{i}/door-lock/open-logs?page_no=1&page_size={size}&start_time={since}&end_time={now_ms}",
         f"/v1.0/devices/{i}/door-lock/open-logs?page_no=1&page_size={size}&start_time={since // 1000}&end_time={now_ms // 1000}",
     ], token, errors)
-    alarm_logs = _fetch_logs("alarm-logs", [
-        f"/v1.1/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}",
-        f"/v1.0/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}",
-    ], token, errors)
+    alarm_logs = _fetch_alarm_logs(i, since, now_ms, size, token, errors)
 
     if debug:
         report["openLogsSample"] = open_logs[:2]

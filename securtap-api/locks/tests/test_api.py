@@ -330,6 +330,36 @@ class ApiTests(TransactionTestCase):
         self.lock.refresh_from_db()
         self.assertEqual(self.lock.battery_level, 8)
 
+    def test_new_alarm_on_last_page_is_found(self):
+        """Lock returns its alarm history oldest first, 45 records: the new one is on page 3."""
+        now_s = int(datetime.now(timezone.utc).timestamp())
+        old = [{"log_id": f"OLD{n}", "update_time": now_s - 86400, "dp_code": "alarm_lock", "value": "wrong_password"}
+               for n in range(44)]
+        history = old + [{"log_id": "NEW", "update_time": now_s, "dp_code": "alarm_lock", "value": "wrong_card"}]
+        asked = []
+
+        def fake(method, path, token=None, body=None):
+            if path.startswith("/v1.0/token"):
+                return {"result": {"access_token": "tok", "expire_time": 7200}}
+            if path.endswith("/dev123"):
+                return {"result": {"online": True}}
+            if path.endswith("/status"):
+                return {"result": [{"code": "residual_electricity", "value": 80}]}
+            if "open-logs" in path:
+                return {"result": {"logs": []}}
+            if "alarm-logs" in path:
+                asked.append(path)
+                page = int(path.split("page_no=")[1].split("&")[0])
+                return {"result": {"total": len(history), "records": history[(page - 1) * 20:page * 20]}}
+            raise AssertionError(path)
+
+        with mock.patch.object(tuya, "request", fake), mock.patch.object(events, "send_notices", lambda n: None):
+            events.sync_all()
+
+        self.assertTrue(any("page_no=3" in p for p in asked))
+        titles = list(ActivityLog.objects.values_list("title", flat=True))
+        self.assertEqual(titles, ["Wrong NFC / card alarm"])   # only the new one (old ones are outside the window)
+
     def test_event_sync_records_failed_attempts_and_alerts(self):
         now_s = int(datetime.now(timezone.utc).timestamp())
 
