@@ -17,6 +17,44 @@ from .models import Guest, Property
 logger = logging.getLogger(__name__)
 
 
+def _owned_guest(request, body):
+    try:
+        guest_id = uuid.UUID(str(body.get("guestId")))
+    except ValueError:
+        return None, Response({"error": "Invalid guest."}, status=400)
+    guest = Guest.objects.filter(
+        Q(property_id__in=owned_property_ids(request.user)) | Q(created_by=request.user.id), id=guest_id
+    ).first()
+    if guest is None:
+        return None, Response({"error": "Guest not found."}, status=404)
+    return guest, None
+
+
+def _guest_json(guest):
+    guest.refresh_from_db()
+    return {f.name: getattr(guest, f.name) for f in Guest._meta.concrete_fields}
+
+
+class GuestCancelView(APIView):
+    """POST /api/guests/cancel/  {"guestId": "...", "reason": "optional"}
+
+    Cancels a reservation (guest not checked in yet): deletes any PIN already
+    sent from the locks and schedules the record for deletion."""
+
+    def post(self, request):
+        body = request.data if isinstance(request.data, dict) else {}
+        guest, error = _owned_guest(request, body)
+        if error:
+            return error
+        if guest.status == "cancelled":
+            return Response({"error": "This booking is already cancelled."}, status=400)
+        if guest.status != "reserved":
+            return Response({"error": "Only bookings that have not checked in can be cancelled. Use Check Out instead."},
+                            status=400)
+        result = guest_ops.cancel_booking(guest, reason=str(body.get("reason") or ""))
+        return Response({"success": True, **result, "guest": _guest_json(guest)})
+
+
 class GuestCheckoutView(APIView):
     """POST /api/guests/checkout/  {"guestId": "...", "early": true|false}
 
@@ -25,26 +63,16 @@ class GuestCheckoutView(APIView):
 
     def post(self, request):
         body = request.data if isinstance(request.data, dict) else {}
-        try:
-            guest_id = uuid.UUID(str(body.get("guestId")))
-        except ValueError:
-            return Response({"error": "Invalid guest."}, status=400)
-
-        guest = Guest.objects.filter(
-            Q(property_id__in=owned_property_ids(request.user)) | Q(created_by=request.user.id), id=guest_id
-        ).first()
-        if guest is None:
-            return Response({"error": "Guest not found."}, status=404)
+        guest, error = _owned_guest(request, body)
+        if error:
+            return error
         if guest.status == "checked_out":
             return Response({"error": "This guest is already checked out."}, status=400)
+        if guest.status == "cancelled":
+            return Response({"error": "This booking was cancelled."}, status=400)
 
         result = guest_ops.checkout_guest(guest, mode="early" if body.get("early") else "manual")
-        guest.refresh_from_db()
-        return Response({
-            "success": True,
-            **result,
-            "guest": {f.name: getattr(guest, f.name) for f in Guest._meta.concrete_fields},
-        })
+        return Response({"success": True, **result, "guest": _guest_json(guest)})
 
 
 class GuestPinsDueView(APIView):

@@ -178,6 +178,44 @@ def checkout_guest(guest, mode="manual", token=None):
             "deletionScheduledAt": guest.deletion_scheduled_at.isoformat()}
 
 
+def cancel_booking(guest, reason="", token=None):
+    """Cancel a booking that has not checked in yet. Deletes any PIN already sent
+    and schedules the record for deletion like a checked-out guest."""
+    now = _now()
+    prop = Property.objects.filter(id=guest.property_id).first()
+    months = retention_months(prop)
+
+    guest.status = "cancelled"
+    guest.archived_at = now
+    guest.deletion_scheduled_at = now + timedelta(days=round(months * 30.44))
+    guest.updated_at = now
+    fields = ["status", "archived_at", "deletion_scheduled_at", "updated_at"]
+    reason = (reason or "").strip()[:500]
+    if reason:
+        stamp = now.strftime("%Y-%m-%d")
+        guest.notes = f"{guest.notes}\n\n" if guest.notes else ""
+        guest.notes += f"Booking cancelled {stamp}: {reason}"
+        fields.append("notes")
+    guest.save(update_fields=fields)
+
+    try:
+        revoked, failed = revoke_guest_pins(guest, token)
+    except Exception:
+        logger.exception("Revoking PINs at cancellation failed")
+        revoked, failed = 0, 1
+
+    pin_text = f" {revoked} PIN(s) revoked." if revoked else ""
+    if failed:
+        pin_text += f" {failed} PIN(s) could not be removed from the lock; they expire at the booked check-out time."
+    reason_text = f" Reason: {reason}" if reason else ""
+    _activity(prop, guest, "booking_cancelled", "Booking cancelled",
+              f"{guest_name(guest)} ({guest.booking_reference or 'no ref.'}) cancelled.{reason_text}{pin_text}",
+              status="cancelled")
+
+    return {"revoked": revoked, "failed": failed, "retentionMonths": months,
+            "deletionScheduledAt": guest.deletion_scheduled_at.isoformat()}
+
+
 def auto_checkout_overdue():
     """Check out guests whose check-out time passed (plus a grace period). Run every minute by the sync."""
     cutoff = _now() - timedelta(minutes=settings.AUTO_CHECKOUT_GRACE_MINUTES)

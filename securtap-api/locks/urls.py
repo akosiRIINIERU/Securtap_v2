@@ -8,6 +8,7 @@ urlpatterns = [
     path("guest-registration/", guests.GuestRegistrationView.as_view()),
     path("complaint/", complaints.ComplaintView.as_view()),
     path("guests/checkout/", guest_views.GuestCheckoutView.as_view()),
+    path("guests/cancel/", guest_views.GuestCancelView.as_view()),
     path("internal/guest-pins/", guest_views.GuestPinsDueView.as_view()),
     path("internal/sync-events/", views.SyncEventsView.as_view()),
     path("data/changes/", data.ChangesView.as_view()),

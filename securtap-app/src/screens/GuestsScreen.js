@@ -955,6 +955,66 @@ export default function GuestsScreen() {
     );
   }
 
+  // Cancel a reservation before check-in. The server deletes any PIN already
+  // emailed and schedules the record for deletion like a checked-out guest.
+  function cancelBooking(guest) {
+    const pinNote = guest.pin_sent_at
+      ? '\n\nTheir door PIN was already emailed; it will be deleted from the lock.'
+      : '';
+    Alert.alert(
+      'Cancel this booking?',
+      `${getGuestName(guest)} (${guest.booking_reference || 'no reference'}), ${formatDate(guest.check_in)} → ${formatDate(guest.check_out)}.${pinNote}\n\nWho cancelled?`,
+      [
+        { text: 'Keep booking', style: 'cancel' },
+        { text: 'Guest cancelled', style: 'destructive', onPress: () => performCancel(guest, 'Cancelled by the guest') },
+        { text: 'Host cancelled', style: 'destructive', onPress: () => performCancel(guest, 'Cancelled by the host') },
+      ]
+    );
+  }
+
+  async function performCancel(guest, reason) {
+    const { data, error } = await api.post('/api/guests/cancel/', { guestId: guest.id, reason });
+
+    if (error) {
+      Alert.alert('Could not cancel', getErrorMessage(error));
+      return;
+    }
+
+    if (data?.guest) {
+      setGuests((current) => current.map((item) => (item.id === guest.id ? data.guest : item)));
+    }
+    setExpandedId(null);
+
+    const pinText = data?.revoked
+      ? `\n\n${data.revoked} door PIN${data.revoked === 1 ? '' : 's'} deleted from the lock.`
+      : '';
+    const failText = data?.failed
+      ? `\n\n${data.failed} PIN(s) could not be removed now (lock offline?). They stop working at the booked check-out time.`
+      : '';
+    const buttons = [{ text: 'Done', style: 'cancel' }];
+    if (guest.email) {
+      buttons.push({ text: 'Email guest', onPress: () => emailCancellation(guest) });
+    }
+    Alert.alert(
+      'Booking Cancelled',
+      `${getGuestName(guest)}'s booking was cancelled. It is now under Past Guests.${pinText}${failText}`,
+      buttons
+    );
+  }
+
+  function emailCancellation(guest) {
+    const subject = `Booking cancelled${guest.booking_reference ? ` (${guest.booking_reference})` : ''}`;
+    const body =
+      `Hi ${guest.first_name || getGuestName(guest)},\n\n` +
+      `Your booking for ${formatDate(guest.check_in)} to ${formatDate(guest.check_out)}` +
+      `${guest.booking_reference ? ` (reference ${guest.booking_reference})` : ''} has been cancelled.\n\n` +
+      `${guest.pin_sent_at ? 'The door PIN we sent you no longer works.\n\n' : ''}` +
+      `If you have any questions, just reply to this email.\n\n${getPropertyName(guest.property_id)}`;
+    Linking.openURL(
+      `mailto:${guest.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    );
+  }
+
   const checkedInGuests =
     guests.filter(
       (guest) =>
@@ -967,8 +1027,8 @@ export default function GuestsScreen() {
   const checkedOutGuests =
     guests.filter(
       (guest) =>
-        guest.status ===
-        'checked_out'
+        guest.status === 'checked_out' ||
+        guest.status === 'cancelled'
     );
 
   const sectionGuests =
@@ -1052,7 +1112,8 @@ export default function GuestsScreen() {
       );
 
     const isReserved = item.status === 'reserved';
-    const isCheckedOut = item.status === 'checked_out';
+    const isCancelled = item.status === 'cancelled';
+    const isCheckedOut = item.status === 'checked_out' || isCancelled;
     const expanded = expandedId === item.id;
     const unitName = item.unit_id ? getUnitName(item.unit_id) : '';
 
@@ -1060,7 +1121,9 @@ export default function GuestsScreen() {
       <View
         style={[
           styles.statusBadge,
-          isCheckedOut
+          isCancelled
+            ? styles.cancelledBadge
+            : isCheckedOut
             ? styles.paymentBadge
             : isReserved
               ? styles.reservedBadge
@@ -1070,14 +1133,18 @@ export default function GuestsScreen() {
         <Text
           style={[
             styles.statusText,
-            isCheckedOut
+            isCancelled
+              ? styles.cancelledText
+              : isCheckedOut
               ? styles.paymentText
               : isReserved
                 ? styles.reservedText
                 : styles.checkedText,
           ]}
         >
-          {isCheckedOut
+          {isCancelled
+            ? 'CANCELLED'
+            : isCheckedOut
             ? 'CHECKED OUT'
             : isReserved
               ? 'RESERVED'
@@ -1196,6 +1263,17 @@ export default function GuestsScreen() {
               <Pressable style={styles.checkoutButton} onPress={() => performCheckIn(item)}>
                 <Ionicons name="log-in-outline" size={18} color={colors.primary} />
                 <Text style={styles.checkoutText}>Check In</Text>
+              </Pressable>
+            ) : null}
+
+            {item.status === 'reserved' ? (
+              <Pressable
+                style={[styles.checkoutButton, styles.earlyCheckoutButton]}
+                onPress={() => cancelBooking(item)}
+                accessibilityLabel={`Cancel booking for ${getGuestName(item)}`}
+              >
+                <Ionicons name="close-circle-outline" size={18} color="#b42318" />
+                <Text style={[styles.checkoutText, { color: '#b42318' }]}>Cancel Booking</Text>
               </Pressable>
             ) : null}
 
@@ -2152,7 +2230,7 @@ export default function GuestsScreen() {
             </Text>
 
             <Text style={styles.statLabel}>
-              Checked Out
+              Past Guests
             </Text>
           </View>
         </Pressable>
@@ -2676,6 +2754,19 @@ function createStyles(
 
     guestCardOpen: {
       borderColor: colors.primary,
+    },
+
+    cancelledBadge: {
+      backgroundColor: '#fdecea',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+    },
+
+    cancelledText: {
+      color: '#b42318',
+      fontSize: 9,
+      fontWeight: '800',
     },
 
     earlyCheckoutButton: {

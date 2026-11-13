@@ -41,6 +41,7 @@ const ACTIVITY_LOOKS = {
   lock_alert: { icon: 'warning', color: '#c62828' },
   guest_registered: { icon: 'person-add', color: '#1565c0' },
   complaint_received: { icon: 'chatbox-ellipses', color: '#c62828' },
+  booking_cancelled: { icon: 'close-circle', color: '#b42318' },
   pin_created: { icon: 'key', color: '#2e7d32' },
   pin_regenerated: { icon: 'key', color: '#2e7d32' },
   pin_updated: { icon: 'time', color: '#1565c0' },

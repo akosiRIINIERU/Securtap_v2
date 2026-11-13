@@ -83,6 +83,8 @@ What happens:
 - **Check-out:** checking a guest out in the app (including **Check Out Early**) deletes their PIN from the lock right
   away. Guests still checked in 30 minutes after their booked check-out are checked out automatically (needs the
   server check from step 3: Apps Script or cron-job.org). Checked-out guest records are deleted after 3 years.
+- **Cancel Booking:** a reserved guest (not checked in yet) can be cancelled in the app. Any PIN already emailed is
+  deleted from the lock, the guest moves to Past Guests, and the record is deleted after the retention period.
 - Guests choose a check-in/check-out **date and time**. Running **setupForms** again upgrades an older form in place
   (same link).
 - Gmail can send about 100 emails a day from a free account, which covers registrations, PINs and complaint replies for

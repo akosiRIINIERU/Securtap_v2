@@ -102,6 +102,36 @@ class GuestAutomationTests(TransactionTestCase):
         again = self.client.post("/api/guests/checkout/", {"guestId": str(g.id)}, format="json")
         self.assertEqual(again.status_code, 400)
 
+    def test_cancel_booking_revokes_sent_pin(self):
+        now = datetime.now(PH)
+        g = self.guest(now + timedelta(hours=1), now + timedelta(days=2))
+        self.assertEqual(len(self.due_pins(hour=0).json()["pins"]), 1)       # PIN already emailed
+        row = LockPasscode.objects.get(guest_id=g.id)
+        self.tuya.on_lock.append({"id": row.tuya_password_id, "phase": 2})
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.admin)}")
+        r = self.client.post("/api/guests/cancel/", {"guestId": str(g.id), "reason": "Flight cancelled"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["revoked"], 1)
+        g.refresh_from_db()
+        row.refresh_from_db()
+        self.assertEqual((g.status, row.status), ("cancelled", "revoked"))
+        self.assertIn("Flight cancelled", g.notes)
+        self.assertIsNotNone(g.deletion_scheduled_at)
+        self.assertTrue(ActivityLog.objects.filter(activity_type="booking_cancelled").exists())
+
+        self.assertEqual(self.client.post("/api/guests/cancel/", {"guestId": str(g.id)}, format="json").status_code, 400)
+        self.assertEqual(self.due_pins(hour=0).json()["pins"], [])            # never gets a PIN again
+
+    def test_checked_in_guest_cannot_be_cancelled(self):
+        now = datetime.now(PH)
+        g = self.guest(now - timedelta(hours=1), now + timedelta(days=1), status="checked_in")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.admin)}")
+        r = self.client.post("/api/guests/cancel/", {"guestId": str(g.id)}, format="json")
+        self.assertEqual(r.status_code, 400)
+        g.refresh_from_db()
+        self.assertEqual(g.status, "checked_in")
+
     def test_retention_follows_admin_setting(self):
         AdminSettings.objects.create(admin_id=self.admin.id, guest_data_retention_months=12)
         now = datetime.now(PH)
