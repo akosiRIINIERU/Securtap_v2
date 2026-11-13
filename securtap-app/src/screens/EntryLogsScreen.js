@@ -18,6 +18,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -119,6 +120,7 @@ export default function EntryLogsScreen() {
 
   const [logs, setLogs] = useState([]);
   const [locks, setLocks] = useState({});
+  const [lockRows, setLockRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -136,11 +138,12 @@ export default function EntryLogsScreen() {
           .select('id, guest_name, event_type, access_method, result, event_time, lock_device_id, raw_event')
           .order('event_time', { ascending: false })
           .limit(400),
-        api.from('smart_locks').select('id, lock_name'),
+        api.from('smart_locks').select('id, lock_name, device_id, tuya_device_id'),
       ]);
       if (logRes.error) throw logRes.error;
       setLogs(logRes.data || []);
       setLocks(Object.fromEntries((lockRes.data || []).map((l) => [l.id, l.lock_name || 'Lock'])));
+      setLockRows(lockRes.data || []);
       setError('');
     } catch (err) {
       setError(getErrorMessage(err) || 'Unable to load entry logs.');
@@ -158,6 +161,11 @@ export default function EntryLogsScreen() {
       .subscribe();
     return () => api.removeChannel(channel);
   }, [load]);
+
+  // While this screen is open, ask the server to check the locks every few seconds
+  // (like Home does), so a door you just opened shows up here within seconds. New
+  // rows then arrive through the entry_logs change check above.
+  useLiveLockStatus(lockRows, () => {});
 
   // Rows with their display info, inside the chosen period.
   const rows = useMemo(() => {
@@ -286,7 +294,7 @@ export default function EntryLogsScreen() {
         ListHeaderComponent={
           <View>
             <Text style={s.title}>Entry Logs</Text>
-            <Text style={s.subtitle}>Every door event from your locks</Text>
+            <Text style={s.subtitle}>Every door event from your locks · updates live</Text>
 
             <View style={s.stats}>
               {[
