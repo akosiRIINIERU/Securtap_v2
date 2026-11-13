@@ -3,7 +3,7 @@
               Smart lock and guest management for property owners
 ===============================================================================
 
-Version 1.0                                              For Android and iPhone
+Version 1.0                                                    For Android only
 
 
 CONTENTS
@@ -14,7 +14,7 @@ CONTENTS
    4.  Creating your account and signing in
    5.  The main screens
    6.  Properties and units
-   7.  Adding a smart lock
+   7.  Connecting a Tuya smart lock (step by step)
    8.  Managing door PINs
    9.  Guests
   10.  Payments (cash and GCash)
@@ -24,9 +24,11 @@ CONTENTS
   14.  Settings
   15.  What your guests see
   16.  Owner setup (one time, for the person who runs the system)
-  17.  Troubleshooting
-  18.  Privacy and data
-  19.  Quick reference
+  17.  Internet connection (important)
+  18.  App updates and configuration
+  19.  Troubleshooting
+  20.  Privacy and data
+  21.  Quick reference
 
 
 ===============================================================================
@@ -53,21 +55,20 @@ SecurTap lets you run short-stay rentals with Tuya-compatible smart locks:
 2. WHAT YOU NEED
 ===============================================================================
 
-  - An Android phone (Android 8 or newer) or an iPhone.
+  - An Android phone (Android 8 or newer). SecurTap is for Android only.
   - Internet connection (Wi-Fi or mobile data).
   - An email address you can open (sign-up and password reset codes are sent there).
   - A Tuya-compatible smart lock already added in the Smart Life or Tuya Smart app,
     and its Device ID (see section 7).
-  - The installation link or QR code from your SecurTap administrator, or the
-    Google Play listing once the app is published.
+  - The installation link or QR code (APK file) from your SecurTap administrator.
 
 
 ===============================================================================
 3. INSTALLING THE APP (STEP BY STEP)
 ===============================================================================
 
-A. ANDROID - FROM A DOWNLOAD LINK (TEST / PRIVATE VERSION)
------------------------------------------------------------
+A. INSTALL FROM THE DOWNLOAD LINK
+---------------------------------
   1. Open the SecurTap download link (or scan the QR code) on your Android phone.
   2. Tap "Install" or "Download". The file is named like "SecurTap.apk".
   3. When the download finishes, tap the file (or open it from Notifications).
@@ -81,35 +82,20 @@ A. ANDROID - FROM A DOWNLOAD LINK (TEST / PRIVATE VERSION)
   7. When asked "Allow SecurTap to send you notifications?", tap "Allow".
      (Needed for door alerts and new-guest alerts.)
 
-  If Google Play Protect warns about an unknown developer, tap "More details" >
-  "Install anyway". This only happens with private (non-Play Store) versions.
+  If Google Play Protect warns about an unknown app or developer, tap
+  "More details" > "Install anyway". This is normal for apps installed from a
+  link instead of the Play Store.
 
-B. ANDROID - FROM GOOGLE PLAY (WHEN PUBLISHED)
-----------------------------------------------
-  1. Open the Google Play Store.
-  2. Search for "SecurTap".
-  3. Tap "Install", then "Open".
-  4. Tap "Allow" when asked about notifications.
-
-C. IPHONE (WHEN AVAILABLE)
---------------------------
-  1. Test version: install "TestFlight" from the App Store, then open the
-     invitation link from your administrator and tap "Install".
-     Published version: open the App Store, search "SecurTap", tap "Get".
-  2. Open SecurTap and tap "Allow" for notifications.
-
-D. UPDATING THE APP
+B. UPDATING THE APP
 -------------------
-  - Google Play / App Store: updates install automatically, or open the store
-    and tap "Update".
-  - Download-link version: open the new link from your administrator and install
-    it over the old one. Your account and data are kept (they live on the server).
+  When your administrator sends a new link, open it and install the new APK over
+  the old one (tap "Update"). Do not uninstall first. Your account and data are
+  kept, because they live on the server, not on the phone.
 
-E. UNINSTALLING
+C. UNINSTALLING
 ---------------
-  Long-press the SecurTap icon > "Uninstall" (Android) or "Remove App" (iPhone).
-  Your properties, locks and guests stay on the server and come back when you
-  sign in again.
+  Long-press the SecurTap icon > "Uninstall". Your properties, locks and guests
+  stay on the server and come back when you sign in again.
 
 
 ===============================================================================
@@ -189,42 +175,110 @@ C. PROPERTY ID
 
 
 ===============================================================================
-7. ADDING A SMART LOCK
+7. CONNECTING A TUYA SMART LOCK (STEP BY STEP)
 ===============================================================================
 
-A. BEFORE YOU START
--------------------
-  1. Install the lock and pair it in the Smart Life or Tuya Smart app first.
-  2. Make sure that app account is linked to the SecurTap Tuya Cloud project
-     (your administrator does this once; see section 16).
-  3. Find the lock's Device ID:
-       Smart Life app > tap the lock > pencil / "..." icon (top right) >
-       "Device Information" > "Virtual ID" or "Device ID". Copy it.
+SecurTap controls the lock through Tuya Cloud. There are four parts:
 
-  IMPORTANT: if you remove the lock from Smart Life and add it again, or reset
-  it, the Device ID changes. Update it in SecurTap (remove and add the lock again).
+   Smart lock  ->  Smart Life app  ->  Tuya Cloud project  ->  SecurTap
+   (hardware)      (pairs the lock)    (gives SecurTap access)  (manages PINs)
 
-B. ADD THE LOCK IN SECURTAP
+Part B is done once per Tuya Cloud project (usually by the owner/administrator).
+Parts A, C and D are done for every new lock.
+
+A. PAIR THE LOCK IN THE SMART LIFE APP
+--------------------------------------
+  1. Install the batteries in the lock. Set the lock's admin / master code as
+     explained in the lock's own manual (keep it private).
+  2. On your Android phone, install "Smart Life - Smart Living" from the Play
+     Store (or "Tuya Smart"; use the same one for all locks).
+  3. Open it and create an account (email or phone). Choose your real country
+     (Philippines). Remember this account: SecurTap is linked to it in part B.
+  4. Turn on the phone's Bluetooth, Wi-Fi and Location.
+     Connect the phone to a 2.4 GHz Wi-Fi network (most smart locks do not
+     support 5 GHz).
+  5. In Smart Life, tap "+" (top right) > "Add Device".
+     The app usually finds the lock automatically. If not, choose
+     "Security & Video Surveillance" (or "Security Sensors") > "Lock (Wi-Fi)" /
+     "Lock (BLE)" depending on your model.
+  6. Wake the lock (touch the keypad) and put it in pairing mode as described in
+     its manual (often: enter the admin code, then the pairing menu, or hold the
+     setup button until it beeps).
+  7. Enter the Wi-Fi name and password when asked. Wait until the app shows
+     "Added successfully". Give the lock a clear name (e.g. "Front door").
+  8. Test it: the lock should appear in Smart Life and show its battery.
+
+  Bluetooth-only locks need a Tuya gateway (hub) to be reachable from the
+  internet. Add the gateway in Smart Life first, then add the lock through it.
+  Without a gateway (or Wi-Fi), SecurTap cannot reach the lock.
+
+B. LINK SMART LIFE TO THE TUYA CLOUD PROJECT (ONCE)
+---------------------------------------------------
+  Done by the administrator on a computer. This lets SecurTap's server talk to
+  the locks in that Smart Life account.
+  1. Go to https://platform.tuya.com and sign in (or create a free developer
+     account).
+  2. Cloud > Development > open the SecurTap project (or "Create Cloud Project":
+     Industry "Smart Home", Development Method "Smart Home",
+     Data Center "Singapore Data Center" for the Philippines).
+  3. In the project: Service API > make sure these are added (Go to Authorize):
+       - IoT Core
+       - Authorization Token Management
+       - Smart Lock Open Service
+       - Device Status Notification (optional)
+  4. Devices tab > "Link App Account" (or "Link Tuya App Account") >
+     "Add App Account". A QR code appears.
+  5. On the phone: Smart Life > "Me" > scan icon (top right) > scan the QR code >
+     "Confirm login".
+  6. Back on the website, the account appears under "Linked App Accounts", and
+     the lock appears under "All Devices".
+  7. Overview tab: copy the Access ID / Client ID and Access Secret / Client
+     Secret into Render > securtap-api > Environment (TUYA_ACCESS_ID,
+     TUYA_ACCESS_SECRET). Already done if other locks work.
+
+  New locks added later to the same Smart Life account appear automatically:
+  you do not repeat part B.
+  The IoT Core service is a free trial that must be extended (free) when Tuya
+  asks, usually every 1 to 6 months. If it expires, SecurTap stops reaching
+  the locks.
+
+C. FIND THE LOCK'S DEVICE ID
+----------------------------
+  Either:
+    - Smart Life > tap the lock > pencil or "..." (top right) >
+      "Device Information" > copy "Virtual ID" (this is the Device ID), or
+    - platform.tuya.com > your project > Devices > All Devices > copy the
+      "Device ID" of the lock.
+
+  IMPORTANT: removing the lock from Smart Life and adding it again, or a factory
+  reset, gives it a NEW Device ID. Then remove the lock in SecurTap and add it
+  again with the new ID (error "1106" or "permission deny" means this happened).
+
+D. ADD THE LOCK IN SECURTAP
 ---------------------------
   1. Tap the LOCK tab.
   2. Tap "Add Lock".
   3. Enter a Lock Name (for example "Front door" or "Room 2 door").
   4. Choose the property and, if the lock belongs to one room, the unit.
-     Leave the unit empty for shared doors (main gate, front door).
+     Leave the unit empty for shared doors (main gate, front door): every guest
+     of that property gets access to shared doors.
   5. Paste the Tuya Device ID.
   6. Tap "Save and Connect".
-  7. The lock appears with its status and battery level. Touch the lock's keypad
-     if it shows "offline": battery locks sleep to save power.
+  7. The lock appears with its status and battery level. If it shows "offline",
+     touch the keypad: battery locks sleep to save power.
+  8. Test: Manage PINs > generate a PIN > type it on the keypad (then # or the
+     lock button). The door should open and "Door unlocked" appears on HOME.
 
-C. LOCK CARD
+E. LOCK CARD
 ------------
   - Lock: Locked / Unlocked. "Unlocked" shows for about 30 seconds after the
     door is opened.
   - Battery: percentage, red when low.
-  - Online / Offline: offline means the lock is asleep or has no Wi-Fi.
+  - Online / Offline: offline means the lock is asleep or has no internet.
   - Last opened: date and time of the last unlock.
   - Refresh: checks the lock right now.
-  - Remove: removes the lock from SecurTap only. It does not unpair it from Tuya.
+  - Remove: removes the lock from SecurTap only. It does not unpair it from
+    Smart Life / Tuya.
 
 
 ===============================================================================
@@ -503,11 +557,82 @@ and publishing the app). Summary:
      (all lines should say OK).
      Optional: add a "File upload" question titled "Screenshot of receipt" to
      the payment form.
-  5. APP: build with EAS (BUILD.md) and give users the install link (section 3).
+  5. APP: build the Android APK with EAS (BUILD.md, "preview" profile) and give
+     users the install link (section 3).
 
 
 ===============================================================================
-17. TROUBLESHOOTING
+17. INTERNET CONNECTION (IMPORTANT)
+===============================================================================
+
+SecurTap works online only. The app has no offline mode: all properties, locks,
+guests and PINs live on the SecurTap server, and the locks are reached through
+Tuya Cloud.
+
+WITHOUT INTERNET ON YOUR PHONE
+  - The app cannot sign in, load or refresh data. Screens show an error such as
+    "Request failed", "Network request failed" or stay loading.
+  - You cannot create, share, extend or revoke PINs, register or check out
+    guests, or see the lock's status.
+  - Push notifications do not arrive until the phone is back online (Android
+    then delivers the waiting ones).
+  - Nothing is lost: when the connection returns, pull down to refresh or reopen
+    the app.
+
+WITHOUT INTERNET AT THE LOCK (Wi-Fi down, gateway off)
+  - The lock shows "Offline" in SecurTap.
+  - PINs already on the lock KEEP WORKING on the keypad, until their end time.
+  - New PINs, PIN changes, resets and unlock alerts cannot reach the lock or
+    the app until it is back online. Some changes are queued and applied when
+    the lock reconnects.
+  - Guests can still enter with a PIN they already received, a key, or the
+    lock's other methods (fingerprint, card) if set up.
+
+WHAT KEEPS RUNNING WITHOUT YOUR PHONE
+  The server, the Google Forms script and the cron-job.org job run in the cloud.
+  Automatic check-in/out, PIN emails and alerts continue even when your phone is
+  off or offline, as long as the lock itself is online.
+
+Tip: use mobile data as a backup, and keep the lock's Wi-Fi router / gateway on
+a stable power supply.
+
+
+===============================================================================
+18. APP UPDATES AND CONFIGURATION
+===============================================================================
+
+WHAT IS INSIDE THE APP
+  The app contains only the screens and the address of the SecurTap server
+  (https://securtap-api.onrender.com). It contains NO API keys or passwords:
+  the Tuya keys, email (Brevo) key and secrets are stored on the server
+  (Render > securtap-api > Environment). Users never type any API settings.
+
+CHANGES THAT DO NOT NEED A NEW APP BUILD
+  - Tuya Access ID / Secret, Brevo key, secrets, other server settings:
+    change them in Render > Environment (Render restarts the server by itself).
+  - Server features and fixes: push to GitHub; Render redeploys.
+  - Google Forms, email texts, GCash QR, PIN timing: change the Apps Script
+    or its Script properties, then run setupForms.
+  - Properties, locks, guests, PINs: managed inside the app.
+  Everyone's installed app uses the new settings immediately.
+
+CHANGES THAT NEED A NEW APP BUILD (then send users the new APK link)
+  - Changes to the app's screens, buttons or behavior.
+  - A new server address (if the Render URL ever changes): update it in
+    securtap-app/eas.json (and .env), then build again.
+  - Adding a new phone feature that needs native code (e.g. a new device
+    permission or package).
+
+WILL IT WORK AFTER BUILDING THE SAME AS BEFORE?
+  Yes, if it worked in testing against the same Render server, the built APK
+  behaves the same, because both use the same server and settings. The only
+  extra step for a built app is push notifications: they need the one-time
+  Firebase setup in BUILD.md (step 3). Test the APK on one phone before sending
+  it to others.
+
+
+===============================================================================
+19. TROUBLESHOOTING
 ===============================================================================
 
 SIGN-UP / LOGIN
@@ -515,10 +640,13 @@ SIGN-UP / LOGIN
                                    (Owner: check Brevo is set up.)
   "Request failed" on first open   The free server was asleep. Wait 30-60
                                    seconds and try again.
+  "Network request failed"         No internet on the phone (section 17).
 
 LOCKS
   Lock shows offline               Touch the keypad; check the lock's Wi-Fi /
-                                   gateway and batteries.
+                                   gateway and batteries (section 17).
+  Lock not in Tuya "All Devices"   Link the Smart Life account (section 7-B)
+                                   and use the same Smart Life account.
   Error "1106" / permission        The Device ID changed (lock re-paired) or is
                                    wrong. Copy it again from Smart Life, remove
                                    and re-add the lock.
@@ -549,12 +677,12 @@ NOTIFICATIONS
   No push notifications            Allow notifications for SecurTap in the
                                    phone settings; sign in once after
                                    installing; check More > Settings >
-                                   Notifications. Test (Expo Go) versions do
-                                   not get push notifications.
+                                   Notifications. Built APKs need the
+                                   Firebase setup (BUILD.md step 3).
 
 
 ===============================================================================
-18. PRIVACY AND DATA
+20. PRIVACY AND DATA
 ===============================================================================
 
   - SecurTap stores guest names, contact details, stay dates, payment status and
@@ -569,11 +697,12 @@ NOTIFICATIONS
 
 
 ===============================================================================
-19. QUICK REFERENCE
+21. QUICK REFERENCE
 ===============================================================================
 
   Add a property ............ PROPERTIES > Add Property > name, address, units > Save
   Copy Property ID .......... PROPERTIES > tap property > Copy Property ID
+  Pair a lock ............... Smart Life > + > Add Device (section 7-A)
   Add a lock ................ LOCK > Add Lock > name, property, Device ID >
                               Save and Connect
   Make a PIN ................ LOCK > lock > Manage PINs > label >
