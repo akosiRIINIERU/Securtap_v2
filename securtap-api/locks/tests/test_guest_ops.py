@@ -132,6 +132,45 @@ class GuestAutomationTests(TransactionTestCase):
         g.refresh_from_db()
         self.assertEqual(g.status, "checked_in")
 
+    def test_reserved_guests_check_in_automatically(self):
+        now = datetime.now(PH)
+        due = self.guest(now - timedelta(minutes=5), now + timedelta(days=1))
+        later = self.guest(now + timedelta(days=1), now + timedelta(days=2), first_name="Ana")
+        with mock.patch.object(events, "_sync_lock", return_value={}):
+            events.sync_all()
+        due.refresh_from_db()
+        later.refresh_from_db()
+        self.assertEqual((due.status, later.status), ("checked_in", "reserved"))
+        self.assertTrue(ActivityLog.objects.filter(activity_type="guest_checked_in", guest_id=due.id).exists())
+
+    def payment(self, **body):
+        data = {"propertyId": str(self.prop.id), "bookingReference": "sec-1", "email": "Maria@example.com",
+                "referenceNumber": "1234 567 890123", "proofUrl": "https://drive.google.com/file/d/x/view",
+                "amount": "1500"}
+        data.update(body)
+        return self.client.post("/api/payment-proof/", data, format="json", HTTP_X_FORM_SECRET="form-secret")
+
+    def test_gcash_payment_proof_marks_booking_paid(self):
+        now = datetime.now(PH)
+        g = self.guest(now + timedelta(days=1), now + timedelta(days=2), payment_status="pending",
+                       payment_method="gcash")
+        self.assertEqual(self.payment(email="someone@else.com").status_code, 404)   # email must match
+        self.assertEqual(self.payment(referenceNumber="").status_code, 400)
+        r = self.payment()
+        self.assertEqual(r.status_code, 200, r.content)
+        g.refresh_from_db()
+        self.assertEqual((g.payment_status, g.payment_reference), ("paid", "1234 567 890123"))
+        self.assertIn("drive.google.com", g.payment_proof_url)
+        self.assertTrue(ActivityLog.objects.filter(activity_type="payment_received").exists())
+
+    def test_registration_records_payment_method(self):
+        body = {"propertyId": str(self.prop.id), "firstName": "Leo", "lastName": "Reyes", "email": "leo@example.com",
+                "checkIn": "2030-01-01T14:00:00+08:00", "checkOut": "2030-01-02T11:00:00+08:00",
+                "paymentMethod": "GCash"}
+        r = self.client.post("/api/guest-registration/", body, format="json", HTTP_X_FORM_SECRET="form-secret")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(Guest.objects.get(first_name="Leo").payment_method, "gcash")
+
     def test_retention_follows_admin_setting(self):
         AdminSettings.objects.create(admin_id=self.admin.id, guest_data_retention_months=12)
         now = datetime.now(PH)

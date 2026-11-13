@@ -83,6 +83,14 @@ What happens:
 - **Check-out:** checking a guest out in the app (including **Check Out Early**) deletes their PIN from the lock right
   away. Guests still checked in 30 minutes after their booked check-out are checked out automatically (needs the
   server check from step 3: Apps Script or cron-job.org). Checked-out guest records are deleted after 3 years.
+- **Automatic check-in:** reserved guests move to Checked In at their check-in time (needs the server check from
+  step 3). The Check In button still works for early arrivals.
+- **Payment:** the guest form asks for the mode of payment (face to face cash, or GCash). GCash guests get an email
+  with your QR code (Script property `GCASH_QR` = Drive share link of the image, plus optional `GCASH_NAME`,
+  `GCASH_NUMBER`, `PAYMENT_INSTRUCTIONS`) and a pre-filled link to the **GCash Payment Proof** form. When they send
+  their GCash reference number, the booking is marked **paid** in the app (you can still mark it unpaid). For
+  screenshots, add a "File upload" question titled `Screenshot of receipt` to the payment form yourself (Apps Script
+  cannot create upload questions; guests must sign in to Google to upload).
 - **Cancel Booking:** a reserved guest (not checked in yet) can be cancelled in the app. Any PIN already emailed is
   deleted from the lock, the guest moves to Past Guests, and the record is deleted after the retention period.
 - Guests pick a check-in/check-out **date** (calendar) and a **time** from a 12-hour dropdown (12:00 AM to 11:30 PM,

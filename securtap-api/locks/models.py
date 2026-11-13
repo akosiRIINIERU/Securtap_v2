@@ -185,6 +185,10 @@ class Guest(models.Model):
     deletion_scheduled_at = models.DateTimeField(null=True, blank=True)
     # When the check-in PIN was created and handed to the email script.
     pin_sent_at = models.DateTimeField(null=True, blank=True)
+    payment_method = models.TextField(null=True, blank=True)  # cash | gcash
+    payment_reference = models.TextField(null=True, blank=True)  # GCash reference / receipt number
+    payment_proof_url = models.TextField(null=True, blank=True)  # receipt screenshot link
+    payment_submitted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 

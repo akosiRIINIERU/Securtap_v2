@@ -319,6 +319,11 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
 def sync_all(debug=False):
     # Guest housekeeping first, so it still runs if Tuya is unreachable.
     try:
+        from .guest_ops import auto_checkin_due
+        auto_checkin_due()
+    except Exception:
+        logger.exception("Auto check-in failed")
+    try:
         from .guest_ops import auto_checkout_overdue
         checked_out = auto_checkout_overdue()
     except Exception:

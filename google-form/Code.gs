@@ -1,7 +1,9 @@
 /**
- * SecurTap Google Forms: builds and runs two forms.
+ * SecurTap Google Forms: builds and runs three forms.
  *   1. Guest registration  -> creates a "reserved" guest in the SecurTap app
+ *                             (guests choose face-to-face cash or GCash; GCash guests get your QR by email)
  *   2. Complaints          -> creates a complaint in the app and notifies admins
+ *   3. GCash payment proof -> guest sends the GCash reference number (+ screenshot); the app marks it paid
  *
  * SETUP (once, about 5 minutes)
  *   1. Go to https://script.google.com > New project. Name it "SecurTap Forms".
@@ -19,6 +21,11 @@
  *                           server's regular check (door events, alerts, automatic check-out) and keeps
  *                           the free Render server awake, so no cron-job.org account is needed.
  *        SYNC_EVERY_MINUTES how often that check runs: 1, 5, 10, 15 or 30 (default 5)
+ *        GCASH_QR           your GCash QR code image in Google Drive: upload it to Drive, then paste its
+ *                           share link (or file ID) here. Emailed to guests who choose GCash.
+ *        GCASH_NAME         account name shown in the GCash email, e.g. "Juan D."
+ *        GCASH_NUMBER       GCash number shown in the email, e.g. 0917 123 4567
+ *        PAYMENT_INSTRUCTIONS  extra text in the GCash email, e.g. "PHP 1,500 per night. Pay before check-in."
  *        TIMEZONE_OFFSET    default +08:00
  *        CHECK_IN_TIME      default 14:00:00
  *        CHECK_OUT_TIME     default 11:00:00
@@ -77,6 +84,7 @@ var GUEST_Q = {
   checkInTime: 'Check-in time',
   checkOut: 'Check-out date',
   checkOutTime: 'Check-out time',
+  payment: 'Mode of payment',
   guests: 'Number of guests',
   notes: 'Special requests or notes',
   consent: 'Data privacy consent'
@@ -93,6 +101,17 @@ var COMPLAINT_Q = {
   incidentDate: 'When did it happen?',
   description: 'Describe the problem',
   consent: 'Data privacy consent'
+};
+
+var PAYMENT_CHOICES = ['Face to face (cash at the property)', 'GCash'];
+
+var PAYMENT_Q = {
+  bookingReference: 'Booking reference',
+  email: 'Email',
+  reference: 'GCash reference number',
+  amount: 'Amount paid (PHP)',
+  screenshot: 'Screenshot of receipt', // add this as a "File upload" question yourself (optional)
+  note: 'Notes'
 };
 
 var CATEGORIES = [
@@ -123,18 +142,21 @@ function setupForms() {
 
   var guestForm = getOrCreateForm_('GUEST_FORM_ID', buildGuestForm_);
   var complaintForm = getOrCreateForm_('COMPLAINT_FORM_ID', buildComplaintForm_);
+  var paymentForm = getOrCreateForm_('PAYMENT_FORM_ID', buildPaymentForm_);
   upgradeStayQuestions_(guestForm); // older forms asked for a date only; now date + time
+  addPaymentQuestion_(guestForm);   // older forms had no "Mode of payment"
 
   // Remove old triggers for these handlers, then add fresh ones.
   ScriptApp.getProjectTriggers().forEach(function (t) {
     var fn = t.getHandlerFunction();
     if (fn === 'onGuestSubmit' || fn === 'onComplaintSubmit' || fn === 'onFormSubmit' ||
-        fn === 'sendDuePins' || fn === 'runSync') {
+        fn === 'sendDuePins' || fn === 'runSync' || fn === 'onPaymentSubmit') {
       ScriptApp.deleteTrigger(t);
     }
   });
   ScriptApp.newTrigger('onGuestSubmit').forForm(guestForm).onFormSubmit().create();
   ScriptApp.newTrigger('onComplaintSubmit').forForm(complaintForm).onFormSubmit().create();
+  ScriptApp.newTrigger('onPaymentSubmit').forForm(paymentForm).onFormSubmit().create();
   if (setting_('AUTO_SEND_PINS') !== 'false') {
     // Every hour: email the door PIN to guests whose check-in day has come.
     ScriptApp.newTrigger('sendDuePins').timeBased().everyHours(1).create();
@@ -153,6 +175,15 @@ function setupForms() {
   Logger.log('Guest registration form (edit):       ' + guestForm.getEditUrl());
   Logger.log('Complaints form (share this):         ' + complaintForm.getPublishedUrl());
   Logger.log('Complaints form (edit):               ' + complaintForm.getEditUrl());
+  Logger.log('GCash payment proof form (share):     ' + paymentForm.getPublishedUrl());
+  Logger.log('GCash payment proof form (edit):      ' + paymentForm.getEditUrl());
+  if (!optional_('GCASH_QR')) {
+    Logger.log('GCash: add GCASH_QR (Drive link of your QR image) to Script properties, or GCash guests get no QR.');
+  }
+  if (!findItemOfType_(paymentForm, FormApp.ItemType.FILE_UPLOAD)) {
+    Logger.log('Optional: to also collect a receipt screenshot, open the payment form (edit link) > Add question >');
+    Logger.log('  "File upload", title "' + PAYMENT_Q.screenshot + '", not required. (Google requires guests to sign in for uploads.)');
+  }
 }
 
 // Run this if responses do not show up in the app. It checks every setting
@@ -166,10 +197,21 @@ function checkSetup() {
 
   // Triggers: without them, form submissions never reach this script.
   var handlers = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-  ['onGuestSubmit', 'onComplaintSubmit', 'sendDuePins', 'runSync'].forEach(function (fn) {
+  ['onGuestSubmit', 'onComplaintSubmit', 'onPaymentSubmit', 'sendDuePins', 'runSync'].forEach(function (fn) {
     Logger.log((handlers.indexOf(fn) >= 0 ? 'OK      ' : 'MISSING ') + 'trigger ' + fn +
       (handlers.indexOf(fn) >= 0 ? '' : '  -> run setupForms'));
   });
+
+  if (optional_('GCASH_QR')) {
+    try {
+      var qr = DriveApp.getFileById(driveId_(optional_('GCASH_QR')));
+      Logger.log('OK      GCASH_QR = ' + qr.getName() + ' (' + qr.getMimeType() + ')');
+    } catch (err) {
+      Logger.log('FAIL    GCASH_QR: cannot open that Drive file (' + err + '). Paste the share link of the image again.');
+    }
+  } else {
+    Logger.log('INFO    GCASH_QR not set: guests who choose GCash will not get a QR code');
+  }
 
   if (optional_('SYNC_SECRET')) {
     try {
@@ -274,6 +316,7 @@ function buildGuestForm_() {
 
   form.addSectionHeaderItem().setTitle('Your stay');
   addStayQuestions_(form);
+  addPaymentChoice_(form);
   form.addTextItem().setTitle(GUEST_Q.guests).setRequired(false)
     .setValidation(FormApp.createTextValidation().requireNumberBetween(1, 50).build());
   form.addParagraphTextItem().setTitle(GUEST_Q.notes).setRequired(false);
@@ -370,6 +413,141 @@ function upgradeStayQuestions_(form) {
   });
 }
 
+function paymentHelp_() {
+  return 'GCash: we email you our GCash QR code right away. After paying, send your reference number ' +
+    'with the link in that email. Face to face: pay in cash when you arrive.';
+}
+
+function addPaymentChoice_(form) {
+  return form.addMultipleChoiceItem().setTitle(GUEST_Q.payment).setRequired(true)
+    .setChoiceValues(PAYMENT_CHOICES).setHelpText(paymentHelp_());
+}
+
+// Adds "Mode of payment" to an existing guest form, right after the check-out time (same link).
+function addPaymentQuestion_(form) {
+  if (findItem_(form, GUEST_Q.payment)) return;
+  var item = addPaymentChoice_(form);
+  var after = findItem_(form, GUEST_Q.checkOutTime) || findItem_(form, GUEST_Q.checkOut);
+  if (after) form.moveItem(item.getIndex(), after.getIndex() + 1);
+  Logger.log('Added "' + GUEST_Q.payment + '" (face to face or GCash).');
+}
+
+function findItemOfType_(form, type) {
+  var items = form.getItems(type);
+  return items.length ? items[0] : null;
+}
+
+function buildPaymentForm_() {
+  var name = setting_('PROPERTY_NAME');
+  var form = FormApp.create(name + ' - GCash Payment Proof');
+  form.setDescription(
+    'Paid with GCash? Send your proof of payment here.\n' +
+    'Use the booking reference and email from your registration.'
+  );
+  form.setConfirmationMessage('Thank you! Your payment proof was sent to the host. You will get an email confirmation.');
+  form.setAllowResponseEdits(false);
+
+  form.addTextItem().setTitle(PAYMENT_Q.bookingReference).setRequired(true)
+    .setHelpText('From your registration email, e.g. SEC-20261201-AB12.');
+  form.addTextItem().setTitle(PAYMENT_Q.email).setRequired(true).setValidation(emailValidation_())
+    .setHelpText('The same email you registered with.');
+  form.addTextItem().setTitle(PAYMENT_Q.reference).setRequired(true)
+    .setHelpText('The "Ref No." on your GCash receipt (usually 13 digits).')
+    .setValidation(FormApp.createTextValidation()
+      .setHelpText('Enter the reference number from your GCash receipt, e.g. 1234 567 890123')
+      .requireTextMatchesPattern('^[0-9A-Za-z \\-]{6,40}$').build());
+  form.addTextItem().setTitle(PAYMENT_Q.amount).setRequired(false)
+    .setValidation(FormApp.createTextValidation().requireNumberGreaterThan(0).build());
+  form.addParagraphTextItem().setTitle(PAYMENT_Q.note).setRequired(false);
+  return form;
+}
+
+// A link to the payment form with the booking reference and email already filled in.
+function paymentLink_(bookingReference, email) {
+  var id = optional_('PAYMENT_FORM_ID');
+  if (!id) return null;
+  try {
+    var form = FormApp.openById(id);
+    var response = form.createResponse();
+    var ref = findItem_(form, PAYMENT_Q.bookingReference);
+    var mail = findItem_(form, PAYMENT_Q.email);
+    if (ref) response.withItemResponse(ref.asTextItem().createResponse(bookingReference));
+    if (mail && email) response.withItemResponse(mail.asTextItem().createResponse(email));
+    return response.toPrefilledUrl();
+  } catch (err) {
+    console.error('Payment link failed: ' + err);
+    return null;
+  }
+}
+
+// Accepts a Drive share link (".../d/FILE_ID/view", "...?id=FILE_ID") or the bare file ID.
+function driveId_(value) {
+  var text = String(value || '').trim();
+  var m = text.match(/\/d\/([\w-]{20,})/) || text.match(/[?&]id=([\w-]{20,})/);
+  return m ? m[1] : text;
+}
+
+function isGcash_(choice) {
+  return /gcash/i.test(String(choice || ''));
+}
+
+// Emails the guest your GCash QR code (inline and as an attachment they can save and
+// upload in the GCash app), plus a pre-filled link to send their proof of payment.
+function sendGcashEmail_(guest, bookingReference) {
+  var place = setting_('PROPERTY_NAME');
+  var qrSetting = optional_('GCASH_QR');
+  var qr = null;
+  if (qrSetting) {
+    try {
+      qr = DriveApp.getFileById(driveId_(qrSetting)).getBlob().setName('GCash-QR-' + place + '.png');
+    } catch (err) {
+      console.error('GCash QR not readable: ' + err);
+    }
+  }
+  if (!qr) {
+    notifyOwner_('GCash QR missing for ' + guest.firstName + ' ' + guest.lastName,
+      guest.firstName + ' ' + guest.lastName + ' (' + guest.email + ', ' + bookingReference + ') chose GCash, ' +
+      'but the QR code could not be attached. Add GCASH_QR in Script properties and send them the QR yourself.');
+  }
+  var link = paymentLink_(bookingReference, guest.email);
+  var gname = optional_('GCASH_NAME');
+  var gnumber = optional_('GCASH_NUMBER');
+  var extra = optional_('PAYMENT_INSTRUCTIONS');
+
+  var text =
+    'Hi ' + guest.firstName + ',\n\n' +
+    'You chose to pay with GCash for your stay at ' + place + ' (booking ' + bookingReference + ').\n\n' +
+    (qr ? 'Scan the attached QR code in the GCash app (Pay QR > Upload QR).\n' : '') +
+    (gname ? 'Account name: ' + gname + '\n' : '') +
+    (gnumber ? 'GCash number: ' + gnumber + '\n' : '') +
+    (extra ? '\n' + extra + '\n' : '') +
+    '\nAfter paying, send your GCash reference number' + (link ? ' here:\n' + link : ' with the payment form.') + '\n\n' +
+    place;
+  var html =
+    '<p>Hi ' + escape_(guest.firstName) + ',</p>' +
+    '<p>You chose to pay with <b>GCash</b> for your stay at <b>' + escape_(place) + '</b> ' +
+    '(booking <b>' + escape_(bookingReference) + '</b>).</p>' +
+    (qr ? '<p><img src="cid:gcashqr" alt="GCash QR code" style="width:260px;max-width:100%;border:1px solid #ddd;border-radius:8px"></p>' +
+      '<p>Scan it in the GCash app, or save the attached image and use <b>Pay QR &gt; Upload QR</b>.</p>' : '') +
+    ((gname || gnumber) ? '<p>' + (gname ? '<b>Account name:</b> ' + escape_(gname) + '<br>' : '') +
+      (gnumber ? '<b>GCash number:</b> ' + escape_(gnumber) : '') + '</p>' : '') +
+    (extra ? '<p>' + escape_(extra) + '</p>' : '') +
+    (link ? '<p><a href="' + link + '" style="display:inline-block;padding:12px 18px;background:#0b63f6;color:#fff;' +
+      'border-radius:8px;text-decoration:none;font-weight:bold">I have paid: send my receipt</a></p>' : '') +
+    '<p style="color:#666">Keep your GCash receipt. You will need the reference number.</p>';
+
+  var options = { htmlBody: html, name: place };
+  if (qr) {
+    options.inlineImages = { gcashqr: qr };
+    options.attachments = [qr];
+  }
+  try {
+    MailApp.sendEmail(guest.email, 'Pay with GCash - ' + place + ' (' + bookingReference + ')', text, options);
+  } catch (err) {
+    notifyOwner_('Could not send the GCash email to ' + guest.email, String(err));
+  }
+}
+
 function buildComplaintForm_() {
   var name = setting_('PROPERTY_NAME');
   var form = FormApp.create(name + ' - Complaints & Concerns');
@@ -433,6 +611,7 @@ function onGuestSubmit(e) {
     address: a[GUEST_Q.address],
     checkIn: toIso_(a[GUEST_Q.checkIn], a[GUEST_Q.checkInTime], setting_('CHECK_IN_TIME')),
     checkOut: toIso_(a[GUEST_Q.checkOut], a[GUEST_Q.checkOutTime], setting_('CHECK_OUT_TIME')),
+    paymentMethod: a[GUEST_Q.payment] ? (isGcash_(a[GUEST_Q.payment]) ? 'gcash' : 'cash') : null,
     notes: notes.join('\n')
   };
   var who = payload.firstName + ' ' + payload.lastName;
@@ -448,8 +627,46 @@ function onGuestSubmit(e) {
     'Check-out: ' + formatLocal_(payload.checkOut) + '\n\n' +
     'Your door PIN will be emailed to you on the day of check-in. It works from your check-in ' +
     'time until your check-out time.\n\n' +
+    (payload.paymentMethod === 'gcash'
+      ? 'Payment: GCash. Our GCash QR code is in a separate email.\n\n'
+      : payload.paymentMethod === 'cash' ? 'Payment: face to face (cash) when you arrive.\n\n' : '') +
     setting_('PROPERTY_NAME')
   );
+  if (payload.paymentMethod === 'gcash') sendGcashEmail_(payload, result.bookingReference);
+}
+
+// The guest sent their GCash reference number (and maybe a screenshot) with the payment form.
+function onPaymentSubmit(e) {
+  var a = answersOf_(e);
+  var proofUrl = null;
+  var upload = a[PAYMENT_Q.screenshot];
+  if (upload && upload.length) {
+    // Uploaded files land in your Drive; the link opens for you (the owner) only.
+    proofUrl = 'https://drive.google.com/file/d/' + (Array.isArray(upload) ? upload[0] : upload) + '/view';
+  }
+  var payload = {
+    propertyId: setting_('PROPERTY_ID'),
+    bookingReference: String(a[PAYMENT_Q.bookingReference] || '').trim(),
+    email: String(a[PAYMENT_Q.email] || '').trim(),
+    referenceNumber: String(a[PAYMENT_Q.reference] || '').trim(),
+    amount: a[PAYMENT_Q.amount] || null,
+    note: a[PAYMENT_Q.note] || null,
+    proofUrl: proofUrl
+  };
+  var result = post_('/api/payment-proof/', payload, 'GCash payment proof for ' + payload.bookingReference);
+  if (!result) {
+    emailGuest_(payload.email, 'We could not match your payment - ' + setting_('PROPERTY_NAME'),
+      'Hi,\n\nWe received your GCash reference number ' + payload.referenceNumber + ', but could not find booking ' +
+      payload.bookingReference + ' with this email. The host has been notified and will check it.\n\n' +
+      setting_('PROPERTY_NAME'));
+    return;
+  }
+  emailGuest_(payload.email, 'Payment received - ' + result.bookingReference,
+    'Hi ' + (result.firstName || '') + ',\n\n' +
+    'Thank you! We received your GCash payment proof for booking ' + result.bookingReference + '.\n' +
+    'Reference number: ' + payload.referenceNumber + '\n\n' +
+    'Your booking is marked as paid. Your door PIN will be emailed on the day of check-in.\n\n' +
+    setting_('PROPERTY_NAME'));
 }
 
 function onComplaintSubmit(e) {

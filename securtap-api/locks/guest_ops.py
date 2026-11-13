@@ -216,6 +216,26 @@ def cancel_booking(guest, reason="", token=None):
             "deletionScheduledAt": guest.deletion_scheduled_at.isoformat()}
 
 
+def auto_checkin_due():
+    """Move reserved guests to checked in once their check-in time arrives (run by the sync).
+    The Check In button in the app still works for early arrivals."""
+    now = _now()
+    due = list(Guest.objects.filter(status="reserved", check_in__isnull=False, check_in__lte=now,
+                                    check_out__gt=now)[:50])
+    for guest in due:
+        try:
+            guest.status = "checked_in"
+            guest.check_in_date = now
+            guest.updated_at = now
+            guest.save(update_fields=["status", "check_in_date", "updated_at"])
+            prop = Property.objects.filter(id=guest.property_id).first()
+            _activity(prop, guest, "guest_checked_in", "Guest checked in",
+                      f"{guest_name(guest)} was checked in automatically at their check-in time.", status="auto")
+        except Exception:
+            logger.exception("Auto check-in failed for guest %s", guest.id)
+    return len(due)
+
+
 def auto_checkout_overdue():
     """Check out guests whose check-out time passed (plus a grace period). Run every minute by the sync."""
     cutoff = _now() - timedelta(minutes=settings.AUTO_CHECKOUT_GRACE_MINUTES)

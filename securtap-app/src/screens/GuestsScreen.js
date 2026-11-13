@@ -903,6 +903,38 @@ export default function GuestsScreen() {
     }
   }
 
+  async function setPaymentStatus(guest, status) {
+    const { data, error } = await api
+      .from('guests')
+      .update({ payment_status: status, updated_at: new Date().toISOString() })
+      .eq('id', guest.id)
+      .select()
+      .single();
+    if (error) {
+      Alert.alert('Could not update payment', getErrorMessage(error));
+      return;
+    }
+    setGuests((current) => current.map((item) => (item.id === guest.id ? data : item)));
+  }
+
+  function togglePaid(guest) {
+    const paid = guest.payment_status === 'paid';
+    Alert.alert(
+      paid ? 'Mark as unpaid?' : 'Mark as paid?',
+      paid
+        ? 'Use this if the GCash receipt was wrong or the payment did not arrive.'
+        : `Confirm that ${getGuestName(guest)} has paid.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: paid ? 'Mark unpaid' : 'Mark paid',
+          style: paid ? 'destructive' : 'default',
+          onPress: () => setPaymentStatus(guest, paid ? 'pending' : 'paid'),
+        },
+      ]
+    );
+  }
+
   function isEarlyCheckout(guest) {
     return guest.check_out && new Date(guest.check_out).getTime() > Date.now();
   }
@@ -1205,6 +1237,64 @@ export default function GuestsScreen() {
               <Detail styles={styles} label="Check-in" value={formatDateTime(item.check_in_date || item.check_in)} />
               <Detail styles={styles} label="Check-out" value={formatDateTime(item.check_out_date || item.check_out)} />
             </View>
+
+            {(() => {
+              const paid = item.payment_status === 'paid';
+              const method =
+                item.payment_method === 'gcash'
+                  ? 'GCash'
+                  : item.payment_method === 'cash'
+                    ? 'Face to face (cash)'
+                    : 'Not chosen';
+              return (
+                <View style={[styles.paymentBox, paid && styles.paymentBoxPaid]}>
+                  <View style={styles.paymentHeader}>
+                    <Ionicons
+                      name={paid ? 'checkmark-circle' : 'time-outline'}
+                      size={20}
+                      color={paid ? '#2e7d32' : '#b26a00'}
+                    />
+                    <Text style={[styles.paymentTitle, { color: paid ? '#2e7d32' : '#b26a00' }]}>
+                      {paid ? 'PAID' : 'PAYMENT PENDING'}
+                    </Text>
+                    <Text style={styles.paymentMethod}>{method}</Text>
+                  </View>
+                  {item.payment_reference ? (
+                    <Text style={styles.paymentLine}>GCash ref. no.: {item.payment_reference}</Text>
+                  ) : null}
+                  {item.payment_submitted_at ? (
+                    <Text style={styles.paymentLine}>
+                      Proof sent {formatDateTime(item.payment_submitted_at)}
+                    </Text>
+                  ) : item.payment_method === 'gcash' && !paid ? (
+                    <Text style={styles.paymentLine}>
+                      GCash QR code emailed. Waiting for the guest's receipt.
+                    </Text>
+                  ) : null}
+                  <View style={styles.paymentActions}>
+                    {item.payment_proof_url ? (
+                      <Pressable
+                        style={styles.paymentAction}
+                        onPress={() => Linking.openURL(item.payment_proof_url)}
+                      >
+                        <Ionicons name="image-outline" size={16} color={colors.primary} />
+                        <Text style={styles.paymentActionText}>View receipt</Text>
+                      </Pressable>
+                    ) : null}
+                    <Pressable style={styles.paymentAction} onPress={() => togglePaid(item)}>
+                      <Ionicons
+                        name={paid ? 'close-circle-outline' : 'checkmark-circle-outline'}
+                        size={16}
+                        color={paid ? '#b42318' : colors.primary}
+                      />
+                      <Text style={[styles.paymentActionText, paid && { color: '#b42318' }]}>
+                        {paid ? 'Mark unpaid' : 'Mark paid'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })()}
 
             <View style={styles.infoBlock}>
               <InfoRow icon="business-outline" text={getPropertyName(item.property_id)} />
@@ -2876,6 +2966,67 @@ function createStyles(
 
     guestCardOpen: {
       borderColor: colors.primary,
+    },
+
+    paymentBox: {
+      marginTop: 12,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: '#f0c36d',
+      backgroundColor: 'rgba(240,195,109,0.12)',
+    },
+
+    paymentBoxPaid: {
+      borderColor: '#9ad0a0',
+      backgroundColor: 'rgba(46,125,50,0.08)',
+    },
+
+    paymentHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+
+    paymentTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+    },
+
+    paymentMethod: {
+      marginLeft: 'auto',
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+    },
+
+    paymentLine: {
+      marginTop: 6,
+      fontSize: 13,
+      color: colors.secondaryText,
+    },
+
+    paymentActions: {
+      flexDirection: 'row',
+      gap: 10,
+      marginTop: 10,
+    },
+
+    paymentAction: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border || '#ddd',
+    },
+
+    paymentActionText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primary,
     },
 
     cancelledBadge: {
