@@ -86,7 +86,10 @@ erDiagram
         text lock_name
         text provider "tuya"
         text device_id
+        text device_name
+        text lock_model
         text tuya_device_id
+        text tuya_device_name
         text tuya_product_id
         text tuya_region
         text status "online | offline | locked | unlocked"
@@ -97,6 +100,8 @@ erDiagram
         timestamptz last_synced_at
         timestamptz low_battery_notified_at
         bool offline_notified
+        timestamptz created_at
+        timestamptz updated_at
     }
     lock_passcodes {
         uuid id PK
@@ -109,6 +114,8 @@ erDiagram
         timestamptz valid_from
         timestamptz valid_until
         text tuya_password_id
+        timestamptz created_at
+        timestamptz updated_at
     }
     guests {
         uuid id PK
@@ -119,17 +126,24 @@ erDiagram
         text last_name
         text email
         text phone
+        text address
         text booking_reference
         timestamptz check_in
         timestamptz check_out
+        timestamptz check_in_date
+        timestamptz check_out_date
         text status "reserved | checked_in | checked_out | cancelled"
         text payment_status
         text payment_method "cash | gcash"
         text payment_reference
         text payment_proof_url
+        timestamptz payment_submitted_at
         timestamptz pin_sent_at
+        text notes
         timestamptz archived_at
         timestamptz deletion_scheduled_at
+        timestamptz created_at
+        timestamptz updated_at
     }
     entry_logs {
         uuid id PK
@@ -143,6 +157,7 @@ erDiagram
         timestamptz event_time
         text tuya_record_id "unique per lock"
         jsonb raw_event
+        timestamptz created_at
         timestamptz deleted_at
     }
     activity_logs {
@@ -155,6 +170,7 @@ erDiagram
         text activity_type
         text title
         text description
+        text authentication_method
         text status
         timestamptz created_at
     }
@@ -173,12 +189,14 @@ erDiagram
         uuid admin_id
         text expo_push_token UK
         text device_label
+        timestamptz updated_at
     }
     admin_settings {
         uuid id PK
         uuid admin_id UK
         int guest_data_retention_months "default 36"
         timestamptz activities_cleared_at
+        timestamptz updated_at
     }
     complaints {
         uuid id PK
@@ -186,6 +204,10 @@ erDiagram
         uuid guest_id
         text reference UK
         text full_name
+        text email
+        text phone
+        text booking_reference
+        text room
         text category
         text urgency "low | medium | high"
         text description
@@ -193,6 +215,8 @@ erDiagram
         text status "open | in_progress | resolved"
         text admin_notes
         timestamptz resolved_at
+        timestamptz created_at
+        timestamptz updated_at
     }
 ```
 
