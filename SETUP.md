@@ -85,8 +85,9 @@ What happens:
   server check from step 3: Apps Script or cron-job.org). Checked-out guest records are deleted after 3 years.
 - **Cancel Booking:** a reserved guest (not checked in yet) can be cancelled in the app. Any PIN already emailed is
   deleted from the lock, the guest moves to Past Guests, and the record is deleted after the retention period.
-- Guests choose a check-in/check-out **date and time**. Google shows the time box as AM/PM or 24-hour depending on
-  the guest's own language setting (the script cannot force it); either way the app and emails show 12-hour times. Running **setupForms** again upgrades an older form in place
+- Guests pick a check-in/check-out **date** (calendar) and a **time** from a 12-hour dropdown (12:00 AM to 11:30 PM,
+  every 30 minutes), so AM/PM is always clear. Google's own time box was not used because it shows 24-hour time for
+  some guests depending on their language setting. Running **setupForms** again upgrades an older form in place
   (same link).
 - Gmail can send about 100 emails a day from a free account, which covers registrations, PINs and complaint replies for
   a small property.
