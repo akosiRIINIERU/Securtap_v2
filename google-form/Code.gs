@@ -27,6 +27,7 @@
  *   5. Open View > Logs (or Execution log): it prints the link of each form to share with guests.
  *
  * Running setupForms again is safe: it keeps the existing forms and only re-installs the triggers.
+ * It also upgrades older forms in place (same link): check-in/out times become a 12-hour dropdown.
  * To rebuild a form from scratch, delete GUEST_FORM_ID or COMPLAINT_FORM_ID in Script properties first.
  */
 
@@ -72,7 +73,9 @@ var GUEST_Q = {
   phone: 'Phone number',
   address: 'Home address',
   checkIn: 'Check-in date',
+  checkInTime: 'Check-in time',
   checkOut: 'Check-out date',
+  checkOutTime: 'Check-out time',
   guests: 'Number of guests',
   notes: 'Special requests or notes',
   consent: 'Data privacy consent'
@@ -280,34 +283,76 @@ function buildGuestForm_() {
 }
 
 function checkInHelp_() {
-  return 'Choose the date and the time you expect to arrive (standard check-in is ' +
-    setting_('CHECK_IN_TIME').slice(0, 5) + '). Your door PIN works from this time.';
+  return 'Tap to choose your arrival date. Your door PIN works from your check-in time.';
 }
 
 function checkOutHelp_() {
-  return 'Choose the date and time you will leave (standard check-out is ' +
-    setting_('CHECK_OUT_TIME').slice(0, 5) + '). Must be after check-in. Your PIN stops working then.';
+  return 'Tap to choose your departure date. Must be after check-in. Your PIN stops working at check-out time.';
+}
+
+// "14:00:00" -> "2:00 PM"
+function label12_(hours, minutes) {
+  var suffix = hours < 12 ? 'AM' : 'PM';
+  var h = hours % 12 === 0 ? 12 : hours % 12;
+  return h + ':' + ('0' + minutes).slice(-2) + ' ' + suffix;
+}
+
+function standardLabel_(name) {
+  var parts = setting_(name).split(':');
+  return label12_(parseInt(parts[0], 10), parseInt(parts[1], 10));
+}
+
+// Every 30 minutes, 12-hour format: "12:00 AM", "12:30 AM", ... "11:30 PM".
+function timeChoices_() {
+  var choices = [];
+  for (var h = 0; h < 24; h++) {
+    choices.push(label12_(h, 0), label12_(h, 30));
+  }
+  return choices;
+}
+
+function addTimeList_(form, title, standardSetting, what) {
+  return form.addListItem().setTitle(title).setRequired(true).setChoiceValues(timeChoices_())
+    .setHelpText('Pick your ' + what + ' time (standard is ' + standardLabel_(standardSetting) + ').');
 }
 
 function addStayQuestions_(form) {
-  form.addDateTimeItem().setTitle(GUEST_Q.checkIn).setRequired(true).setHelpText(checkInHelp_());
-  form.addDateTimeItem().setTitle(GUEST_Q.checkOut).setRequired(true).setHelpText(checkOutHelp_());
+  form.addDateItem().setTitle(GUEST_Q.checkIn).setRequired(true).setHelpText(checkInHelp_());
+  addTimeList_(form, GUEST_Q.checkInTime, 'CHECK_IN_TIME', 'arrival');
+  form.addDateItem().setTitle(GUEST_Q.checkOut).setRequired(true).setHelpText(checkOutHelp_());
+  addTimeList_(form, GUEST_Q.checkOutTime, 'CHECK_OUT_TIME', 'departure');
 }
 
-// Replaces old date-only check-in/out questions with date + time ones, in the same place,
-// so the form keeps its link. Does nothing if the form is already up to date.
+function findItem_(form, title) {
+  var items = form.getItems();
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].getTitle() === title) return items[i];
+  }
+  return null;
+}
+
+// Upgrades older forms in place, so the link stays the same: a "date and time" question
+// becomes a date picker followed by a 12-hour time dropdown. Does nothing if already done.
 function upgradeStayQuestions_(form) {
-  [[GUEST_Q.checkIn, checkInHelp_()], [GUEST_Q.checkOut, checkOutHelp_()]].forEach(function (pair) {
-    var items = form.getItems();
-    for (var i = 0; i < items.length; i++) {
-      if (items[i].getTitle() === pair[0] && items[i].getType() === FormApp.ItemType.DATE) {
-        var index = items[i].getIndex();
-        form.deleteItem(items[i]);
-        var replacement = form.addDateTimeItem().setTitle(pair[0]).setRequired(true).setHelpText(pair[1]);
-        form.moveItem(replacement.getIndex(), index);
-        Logger.log('Upgraded "' + pair[0] + '" to ask for date and time.');
-        return;
-      }
+  [
+    [GUEST_Q.checkIn, GUEST_Q.checkInTime, checkInHelp_(), 'CHECK_IN_TIME', 'arrival'],
+    [GUEST_Q.checkOut, GUEST_Q.checkOutTime, checkOutHelp_(), 'CHECK_OUT_TIME', 'departure']
+  ].forEach(function (q) {
+    var dateItem = findItem_(form, q[0]);
+    if (!dateItem) return;
+    if (dateItem.getType() !== FormApp.ItemType.DATE) {
+      var index = dateItem.getIndex();
+      form.deleteItem(dateItem);
+      var replacement = form.addDateItem().setTitle(q[0]).setRequired(true).setHelpText(q[2]);
+      form.moveItem(replacement.getIndex(), index);
+      Logger.log('Upgraded "' + q[0] + '" to a date picker.');
+    } else {
+      dateItem.setHelpText(q[2]);
+    }
+    if (!findItem_(form, q[1])) {
+      var list = addTimeList_(form, q[1], q[3], q[4]);
+      form.moveItem(list.getIndex(), findItem_(form, q[0]).getIndex() + 1);
+      Logger.log('Added "' + q[1] + '" (12-hour dropdown).');
     }
   });
 }
@@ -373,8 +418,8 @@ function onGuestSubmit(e) {
     email: a[GUEST_Q.email],
     phone: a[GUEST_Q.phone],
     address: a[GUEST_Q.address],
-    checkIn: toIso_(a[GUEST_Q.checkIn], setting_('CHECK_IN_TIME')),
-    checkOut: toIso_(a[GUEST_Q.checkOut], setting_('CHECK_OUT_TIME')),
+    checkIn: toIso_(a[GUEST_Q.checkIn], a[GUEST_Q.checkInTime], setting_('CHECK_IN_TIME')),
+    checkOut: toIso_(a[GUEST_Q.checkOut], a[GUEST_Q.checkOutTime], setting_('CHECK_OUT_TIME')),
     notes: notes.join('\n')
   };
   var who = payload.firstName + ' ' + payload.lastName;
@@ -593,13 +638,21 @@ function emailGuest_(to, subject, body) {
   }
 }
 
-// Date + time answers look like "2026-12-01 14:30"; older date-only answers like "2026-12-01"
-// use the default time. Returns an ISO timestamp with the property's offset.
-function toIso_(answer, defaultTime) {
-  if (!answer) return null;
-  var text = String(answer).trim();
-  var m = text.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?/);
+// dateAnswer: "2026-12-01" (or an older "2026-12-01 14:30"); timeAnswer: "2:30 PM".
+// Returns an ISO timestamp with the property's offset, e.g. "2026-12-01T14:30:00+08:00".
+function toIso_(dateAnswer, timeAnswer, defaultTime) {
+  if (!dateAnswer) return null;
+  var m = String(dateAnswer).trim().match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?/);
   if (!m) return null;
-  var time = m[2] ? ('0' + m[2]).slice(-2) + ':' + m[3] + ':00' : defaultTime;
+  var time = parseTime12_(timeAnswer) ||
+    (m[2] ? ('0' + m[2]).slice(-2) + ':' + m[3] + ':00' : defaultTime);
   return m[1] + 'T' + time + setting_('TIMEZONE_OFFSET');
+}
+
+// "2:30 PM" -> "14:30:00", "12:00 AM" -> "00:00:00". Returns null if not a 12-hour time.
+function parseTime12_(text) {
+  var t = String(text || '').trim().match(/^(\d{1,2}):(\d{2})\s*([AaPp])\.?[Mm]\.?$/);
+  if (!t) return null;
+  var h = (parseInt(t[1], 10) % 12) + (t[3].toUpperCase() === 'P' ? 12 : 0);
+  return ('0' + h).slice(-2) + ':' + t[2] + ':00';
 }

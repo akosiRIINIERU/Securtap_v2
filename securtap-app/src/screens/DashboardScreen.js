@@ -58,7 +58,7 @@ function formatWhen(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '';
   const date = d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
   const mins = Math.round((Date.now() - d.getTime()) / 60000);
   let ago = '';
   if (mins < 1) ago = 'just now';

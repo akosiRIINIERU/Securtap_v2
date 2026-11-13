@@ -157,8 +157,9 @@ export default function EntryLogsScreen() {
       return 'Time unavailable';
     }
 
-    return date.toLocaleTimeString([], {
-      hour: '2-digit',
+    return date.toLocaleTimeString('en-US', {
+      hour12: true,
+      hour: 'numeric',
       minute: '2-digit',
     });
   };

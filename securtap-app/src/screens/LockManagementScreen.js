@@ -56,7 +56,8 @@ function formatDateTime(value) {
   if (!value) return '';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString([], {
+  return d.toLocaleString('en-US', {
+    hour12: true,
     month: 'short',
     day: 'numeric',
     hour: 'numeric',

@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
 import {
   api,
@@ -88,7 +89,8 @@ function formatDateTime(dateString) {
     return '—';
   }
 
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString('en-US', {
+    hour12: true,
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -263,8 +265,8 @@ export default function GuestsScreen() {
     address: '',
     propertyId: '',
     unitId: '',
-    checkIn: '',
-    checkOut: '',
+    checkIn: null,
+    checkOut: null,
     paymentStatus: 'pending',
     status: 'reserved',
     notes: '',
@@ -569,8 +571,8 @@ export default function GuestsScreen() {
       address: '',
       propertyId: '',
       unitId: '',
-      checkIn: '',
-      checkOut: '',
+      checkIn: null,
+      checkOut: null,
       paymentStatus:
         'pending',
       status: 'reserved',
@@ -699,18 +701,18 @@ export default function GuestsScreen() {
       return;
     }
 
-    if (!form.checkIn.trim()) {
+    if (!form.checkIn) {
       Alert.alert(
         'Missing Check-in',
-        'Enter a check-in date.'
+        'Choose the check-in date and time.'
       );
       return;
     }
 
-    if (!form.checkOut.trim()) {
+    if (!form.checkOut) {
       Alert.alert(
         'Missing Check-out',
-        'Enter a check-out date.'
+        'Choose the check-out date and time.'
       );
       return;
     }
@@ -733,7 +735,7 @@ export default function GuestsScreen() {
     ) {
       Alert.alert(
         'Invalid Date',
-        'Use the format YYYY-MM-DD.'
+        'Choose the date and time again.'
       );
       return;
     }
@@ -1523,28 +1525,31 @@ export default function GuestsScreen() {
                 }}
               />
 
-              <Field
-                label="Check-in Date *"
+              <DateTimeField
+                label="Check-in *"
                 value={form.checkIn}
-                onChangeText={(value) =>
-                  updateForm(
-                    'checkIn',
-                    value
-                  )
-                }
-                placeholder="YYYY-MM-DD"
+                defaultValue={atTime(new Date(), 14, 0)}
+                onChange={(value) => {
+                  updateForm('checkIn', value);
+                  // Suggest a check-out the next day at 11:00 AM.
+                  if (!form.checkOut || form.checkOut <= value) {
+                    const next = new Date(value);
+                    next.setDate(next.getDate() + 1);
+                    updateForm('checkOut', atTime(next, 11, 0));
+                  }
+                }}
               />
 
-              <Field
-                label="Check-out Date *"
+              <DateTimeField
+                label="Check-out *"
                 value={form.checkOut}
-                onChangeText={(value) =>
-                  updateForm(
-                    'checkOut',
-                    value
-                  )
-                }
-                placeholder="YYYY-MM-DD"
+                minimumDate={form.checkIn || undefined}
+                defaultValue={atTime(
+                  new Date((form.checkIn || new Date()).getTime() + 24 * 3600 * 1000),
+                  11,
+                  0
+                )}
+                onChange={(value) => updateForm('checkOut', value)}
               />
 
               <SelectField
@@ -2420,6 +2425,123 @@ export default function GuestsScreen() {
 
       {renderDrawer()}
 
+    </View>
+  );
+}
+
+function atTime(date, hours, minutes) {
+  const result = new Date(date);
+  result.setHours(hours, minutes, 0, 0);
+  return result;
+}
+
+function formatPicked(date) {
+  if (!date) return '';
+  return date.toLocaleString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+// Tap to pick: Android shows a calendar, then a clock dial (12-hour, AM/PM);
+// iOS shows date and time wheels.
+function DateTimeField({ label, value, defaultValue, minimumDate, onChange }) {
+  const { colors } = useTheme();
+  const [iosDraft, setIosDraft] = useState(null);
+
+  const open = () => {
+    const start = value || defaultValue || new Date();
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: start,
+        mode: 'date',
+        minimumDate,
+        onChange: (event, day) => {
+          if (event.type !== 'set' || !day) return;
+          setTimeout(() => {
+            DateTimePickerAndroid.open({
+              value: start,
+              mode: 'time',
+              display: 'clock',
+              is24Hour: false,
+              onChange: (timeEvent, time) => {
+                if (timeEvent.type !== 'set' || !time) return;
+                onChange(atTime(day, time.getHours(), time.getMinutes()));
+              },
+            });
+          }, 50);
+        },
+      });
+    } else {
+      setIosDraft(start);
+    }
+  };
+
+  return (
+    <View style={{ marginBottom: 15 }}>
+      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text, marginBottom: 7 }}>
+        {label}
+      </Text>
+      <Pressable
+        onPress={open}
+        accessibilityRole="button"
+        accessibilityLabel={`${label} ${value ? formatPicked(value) : 'not set'}. Tap to choose.`}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          backgroundColor: colors.inputBackground || colors.card,
+          borderWidth: 1,
+          borderColor: colors.border || '#ddd',
+          borderRadius: 12,
+          paddingHorizontal: 14,
+          minHeight: 48,
+        }}
+      >
+        <Ionicons name="calendar-outline" size={19} color={colors.primary} />
+        <Text style={{ flex: 1, fontSize: 15, color: value ? colors.text : colors.muted }}>
+          {value ? formatPicked(value) : 'Choose date and time'}
+        </Text>
+        <Ionicons name="time-outline" size={19} color={colors.primary} />
+      </Pressable>
+
+      {Platform.OS === 'ios' && iosDraft ? (
+        <Modal transparent animationType="fade" onRequestClose={() => setIosDraft(null)}>
+          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
+            <View style={{ backgroundColor: colors.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingBottom: 30 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 16 }}>
+                <Pressable onPress={() => setIosDraft(null)}>
+                  <Text style={{ fontSize: 16, color: colors.secondaryText }}>Cancel</Text>
+                </Pressable>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>{label.replace(' *', '')}</Text>
+                <Pressable
+                  onPress={() => {
+                    onChange(iosDraft);
+                    setIosDraft(null);
+                  }}
+                >
+                  <Text style={{ fontSize: 16, fontWeight: '700', color: colors.primary }}>Done</Text>
+                </Pressable>
+              </View>
+              <DateTimePicker
+                value={iosDraft}
+                mode="datetime"
+                display="spinner"
+                locale="en-US"
+                minuteInterval={5}
+                minimumDate={minimumDate}
+                onChange={(event, picked) => picked && setIosDraft(picked)}
+                textColor={colors.text}
+              />
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </View>
   );
 }
