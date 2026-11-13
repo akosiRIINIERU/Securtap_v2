@@ -301,7 +301,6 @@ A. CREATE A PIN BY HAND
 B. PIN BUTTONS
 --------------
   Share    Send the PIN to someone.
-  +24h     Make the PIN work 24 hours longer.
   Revoke   Delete the PIN from the lock. It stops working.
 
 C. OTHER ACTIVE PINS
@@ -708,7 +707,7 @@ NOTIFICATIONS
                               Save and Connect
   Make a PIN ................ LOCK > lock > Manage PINs > label >
                               Generate PIN and send to lock
-  Extend / delete a PIN ..... +24h / Revoke
+  Delete a PIN .............. Revoke
   Reset every PIN ........... Manage PINs > Reset all PINs on this lock
   Register a guest .......... GUESTS > Register Guest
   Check in early ............ GUESTS > guest > Check In

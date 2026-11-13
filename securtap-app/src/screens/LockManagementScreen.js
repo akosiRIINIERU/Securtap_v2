@@ -474,25 +474,6 @@ Enter it on the lock keypad.`,
     }
   };
 
-  const extendPin = async (pinRow) => {
-    const base = pinRow.valid_until
-      ? Math.max(new Date(pinRow.valid_until).getTime(), Date.now())
-      : Date.now();
-
-    const result = await runPinAction(
-      {
-        action: 'pin_modify',
-        passcodeId: pinRow.id,
-        validUntil: new Date(base + 24 * 3600 * 1000).toISOString(),
-      },
-      'Unable to extend PIN'
-    );
-
-    if (result?.success) {
-      Alert.alert('PIN updated', 'The new expiry was sent to the lock.');
-    }
-  };
-
   const regeneratePin = (pinRow) => {
     Alert.alert(
       'Generate a new PIN?',
@@ -882,16 +863,10 @@ Enter it on the lock keypad.`,
                         <Text style={styles.pinHeroButtonText}>Share</Text>
                       </TouchableOpacity>
                       {isCurrent && current?.tuya_password_id ? (
-                        <>
-                          <TouchableOpacity style={styles.pinHeroButton} disabled={pinBusy} onPress={() => extendPin(current)}>
-                            <Ionicons name="time-outline" size={18} color="#111" />
-                            <Text style={styles.pinHeroButtonText}>+24h</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity style={styles.pinHeroButton} disabled={pinBusy} onPress={() => revokePin(current)}>
-                            <Ionicons name="close-circle-outline" size={18} color="#b42318" />
-                            <Text style={[styles.pinHeroButtonText, { color: '#b42318' }]}>Revoke</Text>
-                          </TouchableOpacity>
-                        </>
+                        <TouchableOpacity style={styles.pinHeroButton} disabled={pinBusy} onPress={() => revokePin(current)}>
+                          <Ionicons name="close-circle-outline" size={18} color="#b42318" />
+                          <Text style={[styles.pinHeroButtonText, { color: '#b42318' }]}>Revoke</Text>
+                        </TouchableOpacity>
                       ) : null}
                     </View>
                   </View>
