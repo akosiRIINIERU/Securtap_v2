@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   ActivityIndicator,
@@ -21,6 +21,7 @@ import {
   getErrorMessage,
 } from '../lib/api';
 import { APP_NAME } from '../constants';
+import { useTheme } from '../context/ThemeContext';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 
 const RECENT_COUNT = 10;
@@ -53,7 +54,7 @@ const ACTIVITY_LOOKS = {
 };
 
 function activityLook(type) {
-  return ACTIVITY_LOOKS[type] || { icon: 'time-outline', color: '#111111' };
+  return ACTIVITY_LOOKS[type] || { icon: 'time-outline', color: '#6B7280' };
 }
 
 // "Nov 12, 2026 · 6:55 PM (5 min ago)"
@@ -72,6 +73,8 @@ function formatWhen(value) {
 }
 
 export default function DashboardScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [properties, setProperties] = useState([]);
   const [units, setUnits] = useState([]);
   const [locks, setLocks] = useState([]);
@@ -329,7 +332,7 @@ export default function DashboardScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#111" />
+        <ActivityIndicator size="large" color={colors.text} />
         <Text style={styles.loadingText}>
           Loading dashboard...
         </Text>
@@ -358,18 +361,18 @@ export default function DashboardScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.bigHeader}>
           <TouchableOpacity onPress={() => setShowAll(false)} style={styles.bigClose}>
-            <Ionicons name="arrow-back" size={26} color="#111" />
+            <Ionicons name="arrow-back" size={26} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.bigHeaderTitle}>Recent Activities</Text>
           {allActivities.length > 0 ? (
             <TouchableOpacity onPress={clearActivities} style={styles.headerButton}>
-              <Ionicons name="trash-outline" size={18} color="#b42318" />
-              <Text style={[styles.headerButtonText, { color: '#b42318', fontSize: 15 }]}>Clear</Text>
+              <Ionicons name="trash-outline" size={18} color={colors.danger} />
+              <Text style={[styles.headerButtonText, { color: colors.danger, fontSize: 15 }]}>Clear</Text>
             </TouchableOpacity>
           ) : null}
         </View>
         {loadingAll ? (
-          <ActivityIndicator size="large" color="#111" style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={colors.text} style={{ marginTop: 40 }} />
         ) : (
           <FlatList
             data={allActivities}
@@ -424,7 +427,7 @@ export default function DashboardScreen() {
               <Ionicons
                 name="business-outline"
                 size={21}
-                color="#111"
+                color={colors.text}
               />
             </View>
 
@@ -442,7 +445,7 @@ export default function DashboardScreen() {
               <Ionicons
                 name="home-outline"
                 size={21}
-                color="#111"
+                color={colors.text}
               />
             </View>
 
@@ -460,7 +463,7 @@ export default function DashboardScreen() {
               <Ionicons
                 name="people-outline"
                 size={21}
-                color="#111"
+                color={colors.text}
               />
             </View>
 
@@ -494,12 +497,12 @@ export default function DashboardScreen() {
               const level = lock.battery_level;
               const color =
                 level == null
-                  ? '#999'
+                  ? colors.muted
                   : level <= 10
-                    ? '#b42318'
+                    ? colors.danger
                     : level <= 20
-                      ? '#d97706'
-                      : '#1a7f37';
+                      ? colors.warning
+                      : colors.success;
               const batteryIcon =
                 level == null
                   ? 'battery-dead-outline'
@@ -515,7 +518,7 @@ export default function DashboardScreen() {
                     <Ionicons
                       name={lock.status === 'unlocked' && lock.online !== false ? 'lock-open' : 'lock-closed-outline'}
                       size={20}
-                      color={lock.status === 'unlocked' && lock.online !== false ? '#b26a00' : '#111'}
+                      color={lock.status === 'unlocked' && lock.online !== false ? '#b26a00' : colors.text}
                     />
                   </View>
 
@@ -578,12 +581,12 @@ export default function DashboardScreen() {
             <View style={styles.headerActions}>
               {activities.length > 0 ? (
                 <TouchableOpacity onPress={clearActivities} style={styles.headerButton}>
-                  <Ionicons name="trash-outline" size={16} color="#b42318" />
-                  <Text style={[styles.headerButtonText, { color: '#b42318' }]}>Clear</Text>
+                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                  <Text style={[styles.headerButtonText, { color: colors.danger }]}>Clear</Text>
                 </TouchableOpacity>
               ) : null}
               <TouchableOpacity onPress={openAllActivities} style={styles.headerButton}>
-                <Ionicons name="expand-outline" size={16} color="#111" />
+                <Ionicons name="expand-outline" size={16} color={colors.text} />
                 <Text style={styles.headerButtonText}>View all</Text>
               </TouchableOpacity>
             </View>
@@ -659,7 +662,7 @@ export default function DashboardScreen() {
                   <Ionicons
                     name="person-outline"
                     size={22}
-                    color="#111"
+                    color={colors.text}
                   />
                 </View>
 
@@ -686,7 +689,7 @@ export default function DashboardScreen() {
                 <Ionicons
                   name="chevron-forward"
                   size={20}
-                  color="#777"
+                  color={colors.secondaryText}
                 />
               </View>
             ))
@@ -699,22 +702,22 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: c.background,
   },
 
   loadingContainer: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: c.background,
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   loadingText: {
     marginTop: 12,
-    color: '#666',
+    color: c.secondaryText,
   },
 
   scrollContent: {
@@ -731,12 +734,12 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontSize: 25,
     fontWeight: '800',
-    color: '#111',
+    color: c.text,
   },
 
   welcomeSub: {
     fontSize: 14,
-    color: '#777',
+    color: c.secondaryText,
     marginTop: 3,
   },
 
@@ -744,7 +747,7 @@ const styles = StyleSheet.create({
     width: 45,
     height: 45,
     borderRadius: 14,
-    backgroundColor: '#f3f3f3',
+    backgroundColor: c.secondaryBackground,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -756,11 +759,11 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 5,
-    backgroundColor: '#111',
+    backgroundColor: c.text,
   },
 
   dateText: {
-    color: '#777',
+    color: c.secondaryText,
     marginTop: 15,
   },
 
@@ -771,8 +774,10 @@ const styles = StyleSheet.create({
   },
 
   metricCard: {
+    borderWidth: 1,
+    borderColor: c.border,
     flex: 1,
-    backgroundColor: '#f4f4f4',
+    backgroundColor: c.card,
     borderRadius: 18,
     padding: 15,
   },
@@ -781,7 +786,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#fff',
+    backgroundColor: c.secondaryBackground,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -789,13 +794,13 @@ const styles = StyleSheet.create({
   metricNumber: {
     fontSize: 25,
     fontWeight: '800',
-    color: '#111',
+    color: c.text,
     marginTop: 12,
   },
 
   metricLabel: {
     fontSize: 12,
-    color: '#777',
+    color: c.secondaryText,
     marginTop: 3,
   },
 
@@ -813,7 +818,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 19,
     fontWeight: '800',
-    color: '#111',
+    color: c.text,
   },
 
   headerActions: {
@@ -828,13 +833,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: '#f1f1f1',
+    backgroundColor: c.secondaryBackground,
   },
 
   headerButtonText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#111',
+    color: c.text,
   },
 
   bigHeader: {
@@ -843,7 +848,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ddd',
+    borderBottomColor: c.border,
   },
 
   bigClose: {
@@ -855,13 +860,15 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 22,
     fontWeight: '800',
-    color: '#111',
+    color: c.text,
   },
 
   bigCard: {
+    borderWidth: 1,
+    borderColor: c.border,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#f4f4f4',
+    backgroundColor: c.card,
     borderRadius: 18,
     padding: 16,
     marginBottom: 12,
@@ -878,19 +885,19 @@ const styles = StyleSheet.create({
   bigTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#111',
+    color: c.text,
   },
 
   bigDescription: {
     fontSize: 15,
-    color: '#444',
+    color: c.secondaryText,
     marginTop: 4,
     lineHeight: 21,
   },
 
   bigTime: {
     fontSize: 14,
-    color: '#888',
+    color: c.muted,
     marginTop: 6,
     fontWeight: '600',
   },
@@ -898,13 +905,15 @@ const styles = StyleSheet.create({
   viewAll: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#555',
+    color: c.secondaryText,
   },
 
   activityCard: {
+    borderWidth: 1,
+    borderColor: c.border,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f4f4f4',
+    backgroundColor: c.card,
     borderRadius: 16,
     padding: 14,
     marginBottom: 10,
@@ -914,7 +923,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: '#fff',
+    backgroundColor: c.secondaryBackground,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -927,26 +936,28 @@ const styles = StyleSheet.create({
   activityTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#111',
+    color: c.text,
   },
 
   activityDescription: {
     fontSize: 12,
-    color: '#777',
+    color: c.secondaryText,
     marginTop: 3,
   },
 
   activityTime: {
     fontSize: 12,
-    color: '#999',
+    color: c.muted,
     marginTop: 4,
     fontWeight: '600',
   },
 
   checkInCard: {
+    borderWidth: 1,
+    borderColor: c.border,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f4f4f4',
+    backgroundColor: c.card,
     borderRadius: 16,
     padding: 14,
     marginBottom: 10,
@@ -956,7 +967,7 @@ const styles = StyleSheet.create({
     width: 45,
     height: 45,
     borderRadius: 15,
-    backgroundColor: '#fff',
+    backgroundColor: c.secondaryBackground,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -969,19 +980,19 @@ const styles = StyleSheet.create({
   guestName: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#111',
+    color: c.text,
   },
 
   guestProperty: {
     fontSize: 11,
     fontWeight: '700',
     marginTop: 3,
-    color: '#555',
+    color: c.secondaryText,
   },
 
   guestDate: {
     fontSize: 12,
-    color: '#777',
+    color: c.secondaryText,
     marginTop: 3,
   },
 
@@ -1005,7 +1016,7 @@ const styles = StyleSheet.create({
     width: 54,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#ddd',
+    backgroundColor: c.border,
     marginTop: 6,
     overflow: 'hidden',
   },
@@ -1016,13 +1027,15 @@ const styles = StyleSheet.create({
   },
 
   emptyCard: {
-    backgroundColor: '#f4f4f4',
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.card,
     borderRadius: 16,
     padding: 20,
     alignItems: 'center',
   },
 
   emptyText: {
-    color: '#777',
+    color: c.secondaryText,
   },
 });
