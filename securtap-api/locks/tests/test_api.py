@@ -277,8 +277,24 @@ class ApiTests(TransactionTestCase):
             response = self.call({"action": "pin_reset_all", "deviceId": "dev123"})
         data = response.json()
         self.assertEqual(data["remaining"], 1)
+        self.assertEqual(data["problems"][0]["id"], "A")
+        self.assertEqual(data["problems"][0]["error"], "lock offline")   # Tuya's reason reaches the app
         a.refresh_from_db()
         self.assertEqual(a.status, "active")   # not marked revoked while still on the lock
+
+    def test_reset_all_ignores_expired_pins_tuya_still_lists(self):
+        past = int(datetime.now(timezone.utc).timestamp()) - 3600
+        self.tuya.on_lock.append({"id": "OLD", "phase": 2, "invalid_time": past})
+        original = self.tuya.__call__
+
+        def stubborn(method, path, token=None, body=None):
+            if method == "DELETE":
+                raise tuya.TuyaApiError(1, "password expired", path)
+            return original(method, path, token, body)
+
+        with mock.patch.object(tuya, "request", stubborn):
+            data = self.call({"action": "pin_reset_all", "deviceId": "dev123"}).json()
+        self.assertEqual((data["remaining"], data["expired"]), (0, 1))
 
     # ---- events -------------------------------------------------------------
     def test_event_sync_dedupes_and_notifies_once(self):

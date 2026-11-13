@@ -183,6 +183,26 @@ def _ts(seconds):
     return datetime.fromtimestamp(seconds, tz=timezone.utc)
 
 
+def _expired(pin):
+    """True when Tuya still lists the PIN but its end time has passed (it cannot open the door)."""
+    try:
+        end = int(pin.get("invalid_time") or pin.get("invalidTime") or 0)
+    except (TypeError, ValueError):
+        return False
+    if end > 10**12:  # milliseconds
+        end //= 1000
+    return 0 < end <= int(time.time())
+
+
+def _describe(pin, error=None):
+    return {
+        "id": str(pin.get("id")),
+        "name": pin.get("name") or "",
+        "phase": _phase(pin),
+        "error": (getattr(error, "tuya_message", None) or str(error))[:200] if error else None,
+    }
+
+
 def purge_lock_pins(device_id, token, keep_tuya_id):
     """Delete every PIN on the lock except keep_tuya_id, then list again to verify."""
     try:
@@ -200,30 +220,40 @@ def purge_lock_pins(device_id, token, keep_tuya_id):
     if list_failed:
         return {"deleted": 0, "remaining_ids": [], "pending": 0, "list_failed": True, "verify_failed": True}
 
-    deleted = 0
+    deleted, errors, seen = 0, {}, set()
     for pin in pins:
-        phase = _phase(pin)
-        if str(pin.get("id")) == keep_tuya_id or phase in PHASE_GONE or phase == PHASE_PENDING_DELETE:
+        pid, phase = str(pin.get("id")), _phase(pin)
+        if pid in seen or pid == keep_tuya_id or phase in PHASE_GONE or phase == PHASE_PENDING_DELETE:
             continue
+        seen.add(pid)
         try:
-            delete_tuya_pin(device_id, token, str(pin.get("id")))
+            delete_tuya_pin(device_id, token, pid)
             deleted += 1
         except Exception as error:
-            logger.error("Could not delete PIN %s from lock: %s", pin.get("id"), getattr(error, "tuya_message", error))
+            errors[pid] = error
+            logger.error("Could not delete PIN %s (phase %s, name %r) from lock: %s",
+                         pid, phase, pin.get("name"), getattr(error, "tuya_message", error))
 
-    remaining_ids, pending, verify_failed = [], 0, False
+    remaining_ids, problems, expired, pending, verify_failed = [], [], 0, 0, False
     try:
         after = list_tuya_pins(device_id, token)
         pending = sum(1 for p in after if _phase(p) == PHASE_PENDING_DELETE)
-        remaining_ids = [
-            str(p.get("id")) for p in after
-            if str(p.get("id")) != keep_tuya_id and _phase(p) not in PHASE_GONE and _phase(p) != PHASE_PENDING_DELETE
-        ]
+        for p in after:
+            pid = str(p.get("id"))
+            if pid == keep_tuya_id or _phase(p) in PHASE_GONE or _phase(p) == PHASE_PENDING_DELETE:
+                continue
+            if _expired(p):
+                expired += 1  # still listed by Tuya, but past its end time: it cannot open the door
+                continue
+            remaining_ids.append(pid)
+            problems.append(_describe(p, errors.get(pid)))
+        if problems:
+            logger.warning("PINs still on the lock after reset: %s", problems)
     except Exception:
         verify_failed = True
 
-    return {"deleted": deleted, "remaining_ids": remaining_ids, "pending": pending,
-            "list_failed": False, "verify_failed": verify_failed}
+    return {"deleted": deleted, "remaining_ids": remaining_ids, "pending": pending, "expired": expired,
+            "problems": problems, "list_failed": False, "verify_failed": verify_failed}
 
 
 def _mark_revoked(lock_id, ids=None, except_tuya_ids=None):
@@ -380,7 +410,8 @@ def handle_pin_action(action, body, lock, device_id, token):
             remaining = purge["remaining_ids"]
             _mark_revoked(lock.id, except_tuya_ids=remaining)
             return {"success": True, "action": action, "deviceId": device_id, "deleted": purge["deleted"],
-                    "remaining": len(remaining), "pending": purge["pending"], "verified": not purge["verify_failed"]}
+                    "remaining": len(remaining), "pending": purge["pending"], "expired": purge["expired"],
+                    "problems": purge["problems"], "verified": not purge["verify_failed"]}
 
         if clear_error is None:
             _mark_revoked(lock.id)

@@ -164,7 +164,7 @@ def reset_lock_pins(lock, token, keep_tuya_ids=()):
     else:
         targets = {
             str(p.get("id")) for p in on_lock
-            if p.get("id") is not None
+            if p.get("id") is not None and not pins._expired(p)
             and pins._phase(p) not in pins.PHASE_GONE and pins._phase(p) != pins.PHASE_PENDING_DELETE
         } - keep
 

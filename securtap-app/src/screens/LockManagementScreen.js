@@ -556,9 +556,23 @@ Enter it on the lock keypad.`,
             if (!result) return;
 
             if (result.remaining > 0) {
+              const phaseText = {
+                1: 'waiting to be sent to the lock',
+                2: 'active on the lock',
+              };
+              const details = (result.problems || [])
+                .map((p) => {
+                  const what = [p.name || `PIN ${p.id}`, phaseText[p.phase] || `phase ${p.phase}`]
+                    .filter(Boolean)
+                    .join(', ');
+                  return `• ${what}${p.error ? `\n  Tuya: ${p.error}` : ''}`;
+                })
+                .join('\n');
               Alert.alert(
                 'Some PINs are still on the lock',
-                `${result.remaining} PIN(s) could not be deleted. Make sure the lock is awake and online (touch the keypad), then press Reset all PINs again.`
+                `${result.remaining} PIN(s) could not be deleted.${details ? `\n\n${details}` : ''}\n\n` +
+                  'Touch the keypad so the lock wakes up, wait about 10 seconds, then press Reset all PINs again. ' +
+                  'If it stays, delete it in the Smart Life / Tuya app (lock > Temporary passwords).'
               );
             } else if (result.pending > 0) {
               Alert.alert(
