@@ -1,7 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
+  Pressable,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -9,1135 +14,455 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  SafeAreaView,
-  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
+import Constants from 'expo-constants';
+
 import { registerForPush, unregisterPush } from '../lib/notifications';
-
-import {
-  api,
-  getErrorMessage,
-} from '../lib/api';
-
+import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
-import { APP_NAME } from '../constants';
+import { APP_NAME, API_BASE_URL } from '../constants';
+import { APP_LOCK_KEY } from '../components/AppLock';
+
+const NOTIFICATIONS_KEY = '@securtap_notifications';
+const THEMES = [
+  { key: 'light', label: 'Light', icon: 'sunny-outline' },
+  { key: 'dark', label: 'Dark', icon: 'moon-outline' },
+  { key: 'system', label: 'System', icon: 'phone-portrait-outline' },
+];
+const APP_VERSION = Constants?.expoConfig?.version || '1.0.0';
 
 export default function SettingsScreen({ onLogout }) {
-  const { colors, darkMode, setDarkMode } = useTheme();
+  const { colors, themeMode, setThemeMode } = useTheme();
+  const s = styles(colors);
 
   const [user, setUser] = useState(null);
   const [fullName, setFullName] = useState('');
-
   const [notifications, setNotifications] = useState(true);
-  const [activityAlerts, setActivityAlerts] = useState(true);
-  const [guestAlerts, setGuestAlerts] = useState(true);
-  const [lockAlerts, setLockAlerts] = useState(true);
+  const [appLock, setAppLock] = useState(false);
+  const [server, setServer] = useState({ state: 'checking' });
 
-  const [biometricLogin, setBiometricLogin] = useState(false);
-
-  const [autoLock, setAutoLock] = useState(true);
-  const [unlockConfirmation, setUnlockConfirmation] =
-    useState(true);
-
-  const [reduceMotion, setReduceMotion] = useState(false);
-
-  const [profileModal, setProfileModal] =
-    useState(false);
-
-  const [passwordModal, setPasswordModal] =
-    useState(false);
-
+  const [profileModal, setProfileModal] = useState(false);
+  const [passwordModal, setPasswordModal] = useState(false);
   const [profileName, setProfileName] = useState('');
-
   const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] =
-    useState('');
-
-  const [savingProfile, setSavingProfile] =
-    useState(false);
-
-  const [savingPassword, setSavingPassword] =
-    useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    loadSettings();
-    loadUser();
+    (async () => {
+      try {
+        const { data } = await api.auth.getUser();
+        if (data?.user) {
+          setUser(data.user);
+          const name = data.user.user_metadata?.full_name || '';
+          setFullName(name);
+          setProfileName(name);
+        }
+      } catch (error) {
+        console.error('Load user error:', error);
+      }
+      try {
+        const [[, n], [, l]] = await AsyncStorage.multiGet([NOTIFICATIONS_KEY, APP_LOCK_KEY]);
+        setNotifications(n !== 'false');
+        setAppLock(l === 'true');
+      } catch {
+        // defaults are fine
+      }
+    })();
   }, []);
 
-  const loadUser = async () => {
+  const checkServer = useCallback(async () => {
+    setServer({ state: 'checking' });
+    const started = Date.now();
     try {
-      const {
-        data: { user },
-      } = await api.auth.getUser();
-
-      if (!user) {
-        return;
-      }
-
-      setUser(user);
-
-      const name =
-        user.user_metadata?.full_name || '';
-
-      setFullName(name);
-      setProfileName(name);
-    } catch (error) {
-      console.error('Load user error:', error);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 60000);
+      const res = await fetch(`${API_BASE_URL}/api/health/`, { signal: controller.signal });
+      clearTimeout(timer);
+      setServer(res.ok ? { state: 'online', ms: Date.now() - started } : { state: 'error', code: res.status });
+    } catch {
+      setServer({ state: 'offline' });
     }
-  };
+  }, []);
 
-  const loadSettings = async () => {
+  useEffect(() => {
+    checkServer();
+  }, [checkServer]);
+
+  // ---- actions ----------------------------------------------------------
+
+  const toggleNotifications = async (value) => {
+    setNotifications(value);
     try {
-      const keys = [
-        'notifications',
-        'activityAlerts',
-        'guestAlerts',
-        'lockAlerts',
-        'biometricLogin',
-        'autoLock',
-        'unlockConfirmation',
-        'reduceMotion',
-      ];
-
-      const values = await AsyncStorage.multiGet(
-        keys.map(
-          (key) => `@securtap_${key}`
-        )
-      );
-
-      values.forEach(([key, value]) => {
-        if (value === null) {
-          return;
-        }
-
-        const cleanKey = key.replace(
-          '@securtap_',
-          ''
+      await AsyncStorage.setItem(NOTIFICATIONS_KEY, String(value));
+    } catch {
+      // not critical
+    }
+    if (value) {
+      const token = await registerForPush(user?.id);
+      if (!token) {
+        Alert.alert(
+          'Notifications',
+          'Notifications are on, but this phone could not be registered yet. Allow notifications for ' +
+            `${APP_NAME} in the phone settings. (Test versions in Expo Go cannot receive push notifications.)`
         );
-
-        const boolValue = value === 'true';
-
-        switch (cleanKey) {
-          case 'notifications':
-            setNotifications(boolValue);
-            break;
-
-          case 'activityAlerts':
-            setActivityAlerts(boolValue);
-            break;
-
-          case 'guestAlerts':
-            setGuestAlerts(boolValue);
-            break;
-
-          case 'lockAlerts':
-            setLockAlerts(boolValue);
-            break;
-
-          case 'biometricLogin':
-            setBiometricLogin(boolValue);
-            break;
-
-          case 'autoLock':
-            setAutoLock(boolValue);
-            break;
-
-          case 'unlockConfirmation':
-            setUnlockConfirmation(boolValue);
-            break;
-
-          case 'reduceMotion':
-            setReduceMotion(boolValue);
-            break;
-        }
-      });
-    } catch (error) {
-      console.error(
-        'Load settings error:',
-        error
-      );
+      }
+    } else {
+      await unregisterPush();
     }
   };
 
-  const saveBoolean = async (key, value) => {
-    try {
-      await AsyncStorage.setItem(
-        `@securtap_${key}`,
-        String(value)
-      );
-    } catch (error) {
-      console.error(
-        `Unable to save ${key}:`,
-        error
-      );
-    }
-  };
-
-  const handleBiometric = async (value) => {
+  const toggleAppLock = async (value) => {
     if (!value) {
-      setBiometricLogin(false);
-      await saveBoolean(
-        'biometricLogin',
-        false
-      );
+      setAppLock(false);
+      await AsyncStorage.setItem(APP_LOCK_KEY, 'false').catch(() => {});
       return;
     }
-
     try {
-      const hasHardware =
-        await LocalAuthentication.hasHardwareAsync();
-
-      const enrolled =
-        await LocalAuthentication.isEnrolledAsync();
-
-      if (!hasHardware) {
-        Alert.alert(
-          'Biometric Unavailable',
-          'This phone does not have a supported biometric sensor.'
-        );
+      if (!(await LocalAuthentication.hasHardwareAsync())) {
+        Alert.alert('Not available', 'This phone has no fingerprint or face sensor.');
         return;
       }
-
-      if (!enrolled) {
-        Alert.alert(
-          'No Biometrics Enrolled',
-          'Please register a fingerprint or face in your Android device settings first.'
-        );
+      if (!(await LocalAuthentication.isEnrolledAsync())) {
+        Alert.alert('Set it up first', 'Add a fingerprint or face in your phone settings, then try again.');
         return;
       }
-
-      const result =
-        await LocalAuthentication.authenticateAsync({
-          promptMessage:
-            `Confirm ${APP_NAME} biometric login`,
-          cancelLabel: 'Cancel',
-        });
-
-      if (!result.success) {
-        return;
-      }
-
-      setBiometricLogin(true);
-
-      await saveBoolean(
-        'biometricLogin',
-        true
-      );
-
-      Alert.alert(
-        'Biometric Login Enabled',
-        `Your device biometric authentication is now enabled for ${APP_NAME}.`
-      );
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: `Turn on ${APP_NAME} app lock`,
+        cancelLabel: 'Cancel',
+      });
+      if (!result.success) return;
+      setAppLock(true);
+      await AsyncStorage.setItem(APP_LOCK_KEY, 'true');
+      Alert.alert('App lock on', `${APP_NAME} will ask for your fingerprint or face when it opens.`);
     } catch (error) {
-      console.error(
-        'Biometric error:',
-        error
-      );
-
-      Alert.alert(
-        'Biometric Error',
-        'Unable to configure biometric authentication on this device.'
-      );
+      Alert.alert('App lock', 'Could not set up fingerprint / face on this phone.');
     }
   };
 
-  const updateProfile = async () => {
-    const cleanName = profileName.trim();
-
-    if (!cleanName) {
-      Alert.alert(
-        'Invalid Name',
-        'Please enter your name.'
-      );
+  const saveProfile = async () => {
+    const clean = profileName.trim();
+    if (!clean) {
+      Alert.alert('Name required', 'Please enter your name.');
       return;
     }
-
+    setSaving(true);
     try {
-      setSavingProfile(true);
-
-      const { error } =
-        await api.auth.updateUser({
-          data: {
-            full_name: cleanName,
-          },
-        });
-
-      if (error) {
-        throw error;
-      }
-
-      setFullName(cleanName);
+      const { error } = await api.auth.updateUser({ data: { full_name: clean } });
+      if (error) throw error;
+      setFullName(clean);
       setProfileModal(false);
-
-      Alert.alert(
-        'Profile Updated',
-        'Your profile has been updated.'
-      );
     } catch (error) {
-      Alert.alert(
-        'Unable to Update Profile',
-        getErrorMessage(error)
-      );
+      Alert.alert('Could not save', getErrorMessage(error));
     } finally {
-      setSavingProfile(false);
+      setSaving(false);
     }
   };
 
-  const updatePassword = async () => {
-    if (!newPassword || !confirmPassword) {
-      Alert.alert(
-        'Missing Information',
-        'Enter and confirm your new password.'
-      );
-      return;
-    }
-
+  const savePassword = async () => {
     if (newPassword.length < 8) {
-      Alert.alert(
-        'Password Too Short',
-        'Password must contain at least 8 characters.'
-      );
+      Alert.alert('Password too short', 'Use at least 8 characters.');
       return;
     }
-
     if (newPassword !== confirmPassword) {
-      Alert.alert(
-        'Passwords Do Not Match',
-        'Please enter the same password twice.'
-      );
+      Alert.alert('Passwords do not match', 'Enter the same password twice.');
       return;
     }
-
+    setSaving(true);
     try {
-      setSavingPassword(true);
-
-      const { error } =
-        await api.auth.updateUser({
-          password: newPassword,
-        });
-
-      if (error) {
-        throw error;
-      }
-
+      const { error } = await api.auth.updateUser({ password: newPassword });
+      if (error) throw error;
       setNewPassword('');
       setConfirmPassword('');
       setPasswordModal(false);
-
-      Alert.alert(
-        'Password Changed',
-        `Your ${APP_NAME} password has been changed successfully.`
-      );
+      Alert.alert('Password changed', 'Use your new password next time you sign in.');
     } catch (error) {
-      Alert.alert(
-        'Unable to Change Password',
-        getErrorMessage(error)
-      );
+      Alert.alert('Could not change password', getErrorMessage(error));
     } finally {
-      setSavingPassword(false);
+      setSaving(false);
     }
   };
 
-  const handleSecurity = () => {
+  const showPrivacy = () =>
     Alert.alert(
-      'Security',
-      `Email: ${user?.email || 'Unknown'}\n\nAccount ID: ${
-        user?.id || 'Unknown'
-      }\n\nYour sign-in is handled by the ${APP_NAME} server.`
+      'Privacy & data',
+      `${APP_NAME} stores accounts, properties, locks, guests, payments and door activity on the private ${APP_NAME} ` +
+        'server. API keys stay on the server, never in the app.\n\n' +
+        'Checked-out guest records are deleted automatically after the retention period (default 3 years). ' +
+        'Door PINs never appear in notifications or the activity history.'
     );
-  };
 
-  const handleDataStorage = () => {
-    Alert.alert(
-      'Data & Storage',
-      `${APP_NAME} stores account, property, guest, lock, and activity information in a private database on the ${APP_NAME} server (Render). Local preferences stay on this device.`
-    );
-  };
+  const confirmLogout = () =>
+    Alert.alert('Log out?', `You will need your email and password to sign in to ${APP_NAME} again.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log Out', style: 'destructive', onPress: onLogout },
+    ]);
 
-  const handlePrivacy = () => {
-    Alert.alert(
-      'Privacy',
-      `${APP_NAME} only uses information needed for accounts, properties, guests, locks, and access logs.`
-    );
-  };
+  // ---- UI pieces --------------------------------------------------------
 
-  const handleAbout = () => {
-    Alert.alert(
-      `About ${APP_NAME}`,
-      `${APP_NAME}\nTuya smart lock management for your property.\n\nVersion 1.0.0`
-    );
-  };
-
-  const handleLogout = () => {
-    Alert.alert(
-      'Log Out',
-      'Are you sure you want to log out?',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Log Out',
-          style: 'destructive',
-          onPress: onLogout,
-        },
-      ]
-    );
-  };
-
-  const SettingRow = ({
-    icon,
-    title,
-    subtitle,
-    right,
-    onPress,
-  }) => (
-    <TouchableOpacity
-      style={[
-        styles.row,
-        { borderBottomColor: colors.border },
-      ]}
+  const Row = ({ icon, tint, title, subtitle, right, onPress, last }) => (
+    <Pressable
       onPress={onPress}
-      activeOpacity={0.7}
+      disabled={!onPress}
+      style={({ pressed }) => [s.row, !last && s.rowBorder, pressed && onPress && { opacity: 0.6 }]}
     >
-      <View style={styles.rowIcon}>
-        <Ionicons
-          name={icon}
-          size={21}
-          color={colors.text}
-        />
+      <View style={[s.rowIcon, { backgroundColor: (tint || colors.text) + '18' }]}>
+        <Ionicons name={icon} size={19} color={tint || colors.text} />
       </View>
-
-      <View style={styles.rowContent}>
-        <Text
-          style={[
-            styles.rowTitle,
-            { color: colors.text },
-          ]}
-        >
-          {title}
-        </Text>
-
-        {subtitle && (
-          <Text
-            style={[
-              styles.rowSubtitle,
-              { color: colors.secondaryText },
-            ]}
-          >
-            {subtitle}
-          </Text>
-        )}
+      <View style={{ flex: 1 }}>
+        <Text style={s.rowTitle}>{title}</Text>
+        {subtitle ? <Text style={s.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-
-      {right}
-    </TouchableOpacity>
+      {right !== undefined ? right : onPress ? <Ionicons name="chevron-forward" size={18} color={colors.muted} /> : null}
+    </Pressable>
   );
 
-  const Toggle = ({
-    value,
-    onValueChange,
-  }) => (
-    <Switch
-      value={value}
-      onValueChange={onValueChange}
-    />
-  );
+  const serverText = {
+    checking: 'Checking…',
+    online: `Online${server.ms ? ` · ${server.ms} ms` : ''}`,
+    offline: 'Not reachable · check your internet',
+    error: `Error ${server.code || ''}`,
+  }[server.state];
+  const serverColor = { online: colors.success, checking: colors.muted }[server.state] || colors.danger;
+
+  const initial = (fullName || user?.email || '?').trim().charAt(0).toUpperCase();
 
   return (
-    <SafeAreaView
-      style={[
-        styles.container,
-        { backgroundColor: colors.background },
-      ]}
-    >
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-      >
-        <Text
-          style={[
-            styles.title,
-            { color: colors.text },
-          ]}
-        >
-          Settings
-        </Text>
+    <SafeAreaView style={s.screen}>
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+        <Text style={s.title}>Settings</Text>
 
-        <Text
-          style={[
-            styles.email,
-            { color: colors.secondaryText },
-          ]}
-        >
-          {user?.email || 'Admin account'}
-        </Text>
+        {/* Profile */}
+        <Pressable style={s.profile} onPress={() => setProfileModal(true)} accessibilityRole="button">
+          <View style={s.avatar}>
+            <Text style={s.avatarText}>{initial}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.profileName} numberOfLines={1}>{fullName || 'Add your name'}</Text>
+            <Text style={s.profileEmail} numberOfLines={1}>{user?.email || 'Admin account'}</Text>
+          </View>
+          <Ionicons name="create-outline" size={20} color={colors.secondaryText} />
+        </Pressable>
 
-        {/* ACCOUNT */}
-
-        <Text
-          style={[
-            styles.section,
-            { color: colors.secondaryText },
-          ]}
-        >
-          ACCOUNT
-        </Text>
-
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card },
-          ]}
-        >
-          <SettingRow
-            icon="person-outline"
-            title="Admin Profile"
-            subtitle={
-              fullName || 'Set your admin name'
-            }
-            onPress={() => setProfileModal(true)}
-            right={
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={colors.secondaryText}
-              />
-            }
+        {/* Security */}
+        <Text style={s.section}>SECURITY</Text>
+        <View style={s.card}>
+          <Row
+            icon="finger-print"
+            tint={colors.info}
+            title="App lock"
+            subtitle={appLock ? 'Fingerprint / face required to open' : 'Ask for fingerprint or face when opening'}
+            right={<Switch value={appLock} onValueChange={toggleAppLock} />}
           />
-
-          <SettingRow
+          <Row
             icon="key-outline"
-            title="Change Password"
-            subtitle={`Update your ${APP_NAME} password`}
+            tint={colors.warning}
+            title="Change password"
+            subtitle="At least 8 characters"
             onPress={() => setPasswordModal(true)}
-            right={
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={colors.secondaryText}
-              />
-            }
-          />
-
-          <SettingRow
-            icon="shield-checkmark-outline"
-            title="Security"
-            subtitle="View account security information"
-            onPress={handleSecurity}
-            right={
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={colors.secondaryText}
-              />
-            }
-          />
-
-          <SettingRow
-            icon="finger-print-outline"
-            title="Biometric Login"
-            subtitle={
-              biometricLogin
-                ? 'Enabled'
-                : 'Disabled'
-            }
-            right={
-              <Toggle
-                value={biometricLogin}
-                onValueChange={handleBiometric}
-              />
-            }
+            last
           />
         </View>
 
-        {/* NOTIFICATIONS */}
-
-        <Text
-          style={[
-            styles.section,
-            { color: colors.secondaryText },
-          ]}
-        >
-          NOTIFICATIONS
-        </Text>
-
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card },
-          ]}
-        >
-          <SettingRow
+        {/* Notifications */}
+        <Text style={s.section}>NOTIFICATIONS</Text>
+        <View style={s.card}>
+          <Row
             icon="notifications-outline"
-            title="Notifications"
-            subtitle={`Enable ${APP_NAME} notifications`}
-            right={
-              <Toggle
-                value={notifications}
-                onValueChange={(value) => {
-                  setNotifications(value);
-                  saveBoolean(
-                    'notifications',
-                    value
-                  );
-
-                  if (value) {
-                    registerForPush(user?.id);
-                  } else {
-                    unregisterPush();
-                  }
-                }}
-              />
-            }
-          />
-
-          <SettingRow
-            icon="pulse-outline"
-            title="Activity Alerts"
-            right={
-              <Toggle
-                value={activityAlerts}
-                onValueChange={(value) => {
-                  setActivityAlerts(value);
-                  saveBoolean(
-                    'activityAlerts',
-                    value
-                  );
-                }}
-              />
-            }
-          />
-
-          <SettingRow
-            icon="people-outline"
-            title="Guest Alerts"
-            right={
-              <Toggle
-                value={guestAlerts}
-                onValueChange={(value) => {
-                  setGuestAlerts(value);
-                  saveBoolean(
-                    'guestAlerts',
-                    value
-                  );
-                }}
-              />
-            }
-          />
-
-          <SettingRow
-            icon="lock-closed-outline"
-            title="Lock Alerts"
-            right={
-              <Toggle
-                value={lockAlerts}
-                onValueChange={(value) => {
-                  setLockAlerts(value);
-                  saveBoolean(
-                    'lockAlerts',
-                    value
-                  );
-                }}
-              />
-            }
+            tint={colors.danger}
+            title="Push notifications"
+            subtitle={notifications ? 'This phone receives alerts, even when the app is closed' : 'Off on this phone'}
+            right={<Switch value={notifications} onValueChange={toggleNotifications} />}
+            last
           />
         </View>
-
-        {/* APPEARANCE */}
-
-        <Text
-          style={[
-            styles.section,
-            { color: colors.secondaryText },
-          ]}
-        >
-          APPEARANCE
+        <Text style={s.hint}>
+          Door unlocks, wrong PIN / fingerprint / NFC alarms, tamper, low battery, lock offline, new guests,
+          payments and complaints.
         </Text>
 
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card },
-          ]}
-        >
-          <SettingRow
-            icon="moon-outline"
-            title="Dark Mode"
-            subtitle={
-              darkMode
-                ? 'Dark theme enabled'
-                : 'Light theme enabled'
-            }
-            right={
-              <Toggle
-                value={darkMode}
-                onValueChange={setDarkMode}
-              />
-            }
-          />
-
-          <SettingRow
-            icon="play-outline"
-            title="Reduce Motion"
-            subtitle="Reduce interface animations"
-            right={
-              <Toggle
-                value={reduceMotion}
-                onValueChange={(value) => {
-                  setReduceMotion(value);
-                  saveBoolean(
-                    'reduceMotion',
-                    value
-                  );
-                }}
-              />
-            }
-          />
+        {/* Appearance */}
+        <Text style={s.section}>APPEARANCE</Text>
+        <View style={[s.card, s.segment]}>
+          {THEMES.map((t) => {
+            const active = themeMode === t.key;
+            return (
+              <TouchableOpacity
+                key={t.key}
+                style={[s.segmentItem, active && s.segmentActive]}
+                onPress={() => setThemeMode(t.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Ionicons name={t.icon} size={18} color={active ? colors.onPrimary : colors.secondaryText} />
+                <Text style={[s.segmentText, active && { color: colors.onPrimary }]}>{t.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
-        {/* DATA */}
-
-        <Text
-          style={[
-            styles.section,
-            { color: colors.secondaryText },
-          ]}
-        >
-          DATA & PRIVACY
-        </Text>
-
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card },
-          ]}
-        >
-          <SettingRow
-            icon="server-outline"
-            title="Data & Storage"
-            onPress={handleDataStorage}
+        {/* About */}
+        <Text style={s.section}>ABOUT</Text>
+        <View style={s.card}>
+          <Row
+            icon="cloud-outline"
+            tint={serverColor}
+            title="Server"
+            subtitle={serverText}
+            onPress={checkServer}
             right={
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={colors.secondaryText}
-              />
+              server.state === 'checking'
+                ? <ActivityIndicator size="small" color={colors.muted} />
+                : <View style={[s.dot, { backgroundColor: serverColor }]} />
             }
           />
-
-          <SettingRow
-            icon="eye-off-outline"
-            title="Privacy"
-            onPress={handlePrivacy}
-            right={
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={colors.secondaryText}
-              />
-            }
-          />
-        </View>
-
-        {/* SUPPORT */}
-
-        <Text
-          style={[
-            styles.section,
-            { color: colors.secondaryText },
-          ]}
-        >
-          SUPPORT
-        </Text>
-
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card },
-          ]}
-        >
-          <SettingRow
+          <Row icon="shield-checkmark-outline" tint={colors.success} title="Privacy & data" onPress={showPrivacy} />
+          <Row
             icon="information-circle-outline"
-            title={`About ${APP_NAME}`}
-            onPress={handleAbout}
-            right={
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color={colors.secondaryText}
-              />
-            }
+            title={APP_NAME}
+            subtitle={`Version ${APP_VERSION} · Android`}
+            right={null}
+            last
           />
         </View>
 
-        {/* LOGOUT */}
-
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={handleLogout}
-        >
-          <Ionicons
-            name="log-out-outline"
-            size={20}
-            color="#fff"
-          />
-
-          <Text style={styles.logoutText}>
-            Log Out
-          </Text>
+        <TouchableOpacity style={s.logout} onPress={confirmLogout} accessibilityRole="button">
+          <Ionicons name="log-out-outline" size={20} color={colors.danger} />
+          <Text style={s.logoutText}>Log Out</Text>
         </TouchableOpacity>
-
-        <Text
-          style={[
-            styles.version,
-            { color: colors.secondaryText },
-          ]}
-        >
-          {`${APP_NAME} v1.0.0`}
-        </Text>
       </ScrollView>
 
-      {/* PROFILE MODAL */}
+      {/* Profile sheet */}
+      <Sheet visible={profileModal} onClose={() => setProfileModal(false)} colors={colors} title="Your profile">
+        <Text style={s.label}>Full name</Text>
+        <TextInput
+          style={s.input}
+          value={profileName}
+          onChangeText={setProfileName}
+          placeholder="Full name"
+          placeholderTextColor={colors.muted}
+          autoCapitalize="words"
+        />
+        <Text style={s.sheetHint}>Signed in as {user?.email || '—'}</Text>
+        <PrimaryButton colors={colors} busy={saving} label="Save" onPress={saveProfile} />
+      </Sheet>
 
-      <Modal
-        visible={profileModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() =>
-          setProfileModal(false)
-        }
-      >
-        <View style={styles.modalOverlay}>
-          <View
-            style={[
-              styles.modal,
-              { backgroundColor: colors.card },
-            ]}
-          >
-            <Text
-              style={[
-                styles.modalTitle,
-                { color: colors.text },
-              ]}
-            >
-              Admin Profile
-            </Text>
-
-            <Text
-              style={[
-                styles.modalLabel,
-                { color: colors.text },
-              ]}
-            >
-              Full Name
-            </Text>
-
-            <TextInput
-              style={[
-                styles.modalInput,
-                {
-                  backgroundColor: colors.input,
-                  color: colors.text,
-                  borderColor: colors.border,
-                },
-              ]}
-              value={profileName}
-              onChangeText={setProfileName}
-              placeholder="Full name"
-              placeholderTextColor={
-                colors.secondaryText
-              }
-            />
-
-            <Text
-              style={[
-                styles.boundEmail,
-                { color: colors.secondaryText },
-              ]}
-            >
-              Account email: {user?.email || 'Unknown'}
-            </Text>
-
-            <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={updateProfile}
-              disabled={savingProfile}
-            >
-              {savingProfile ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.primaryButtonText}>
-                  Save Profile
-                </Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={() =>
-                setProfileModal(false)
-              }
-            >
-              <Text
-                style={[
-                  styles.cancelText,
-                  { color: colors.text },
-                ]}
-              >
-                Cancel
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* PASSWORD MODAL */}
-
-      <Modal
-        visible={passwordModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() =>
-          setPasswordModal(false)
-        }
-      >
-        <View style={styles.modalOverlay}>
-          <View
-            style={[
-              styles.modal,
-              { backgroundColor: colors.card },
-            ]}
-          >
-            <Text
-              style={[
-                styles.modalTitle,
-                { color: colors.text },
-              ]}
-            >
-              Change Password
-            </Text>
-
-            <TextInput
-              style={[
-                styles.modalInput,
-                {
-                  backgroundColor: colors.input,
-                  color: colors.text,
-                  borderColor: colors.border,
-                },
-              ]}
-              placeholder="New password"
-              placeholderTextColor={
-                colors.secondaryText
-              }
-              secureTextEntry
-              value={newPassword}
-              onChangeText={setNewPassword}
-            />
-
-            <TextInput
-              style={[
-                styles.modalInput,
-                {
-                  backgroundColor: colors.input,
-                  color: colors.text,
-                  borderColor: colors.border,
-                },
-              ]}
-              placeholder="Confirm password"
-              placeholderTextColor={
-                colors.secondaryText
-              }
-              secureTextEntry
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-            />
-
-            <TouchableOpacity
-              style={styles.primaryButton}
-              onPress={updatePassword}
-              disabled={savingPassword}
-            >
-              {savingPassword ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.primaryButtonText}>
-                  Update Password
-                </Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={() =>
-                setPasswordModal(false)
-              }
-            >
-              <Text
-                style={[
-                  styles.cancelText,
-                  { color: colors.text },
-                ]}
-              >
-                Cancel
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      {/* Password sheet */}
+      <Sheet visible={passwordModal} onClose={() => setPasswordModal(false)} colors={colors} title="Change password">
+        <Text style={s.label}>New password</Text>
+        <TextInput
+          style={s.input}
+          placeholder="At least 8 characters"
+          placeholderTextColor={colors.muted}
+          secureTextEntry
+          value={newPassword}
+          onChangeText={setNewPassword}
+        />
+        <Text style={s.label}>Confirm new password</Text>
+        <TextInput
+          style={s.input}
+          placeholder="Type it again"
+          placeholderTextColor={colors.muted}
+          secureTextEntry
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+        />
+        <PrimaryButton colors={colors} busy={saving} label="Update password" onPress={savePassword} />
+      </Sheet>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+function Sheet({ visible, onClose, colors, title, children }) {
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}
+      >
+        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        <View style={{ backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 32 }}>
+          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 16 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+            <Text style={{ flex: 1, fontSize: 20, fontWeight: '800', color: colors.text }}>{title}</Text>
+            <TouchableOpacity onPress={onClose} accessibilityLabel="Close">
+              <Ionicons name="close" size={24} color={colors.secondaryText} />
+            </TouchableOpacity>
+          </View>
+          {children}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
 
-  content: {
-    padding: 20,
-    paddingBottom: 110,
-  },
+function PrimaryButton({ colors, busy, label, onPress }) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={busy}
+      style={{
+        height: 52, borderRadius: 14, backgroundColor: colors.primary, marginTop: 8,
+        alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1,
+      }}
+    >
+      {busy ? <ActivityIndicator color={colors.onPrimary} /> : (
+        <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: '800' }}>{label}</Text>
+      )}
+    </TouchableOpacity>
+  );
+}
 
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-  },
+const styles = (c) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: c.background },
+    content: { padding: 20, paddingBottom: 110 },
+    title: { fontSize: 30, fontWeight: '800', color: c.text, marginBottom: 16 },
 
-  email: {
-    fontSize: 13,
-    marginTop: 3,
-    marginBottom: 20,
-  },
+    profile: {
+      flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18,
+      backgroundColor: c.card, borderWidth: 1, borderColor: c.border,
+    },
+    avatar: {
+      width: 52, height: 52, borderRadius: 26, backgroundColor: c.primary,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    avatarText: { color: c.onPrimary, fontSize: 22, fontWeight: '800' },
+    profileName: { fontSize: 18, fontWeight: '800', color: c.text },
+    profileEmail: { fontSize: 14, color: c.secondaryText, marginTop: 2 },
 
-  section: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginBottom: 8,
-    marginTop: 10,
-  },
+    section: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: c.secondaryText, marginTop: 24, marginBottom: 8, marginLeft: 4 },
+    hint: { fontSize: 13, color: c.secondaryText, marginTop: 8, marginHorizontal: 4, lineHeight: 19 },
+    card: { backgroundColor: c.card, borderRadius: 18, borderWidth: 1, borderColor: c.border, overflow: 'hidden' },
 
-  card: {
-    borderRadius: 18,
-    overflow: 'hidden',
-    marginBottom: 12,
-  },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 13, minHeight: 62 },
+    rowBorder: { borderBottomWidth: 1, borderBottomColor: c.border },
+    rowIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+    rowTitle: { fontSize: 16, fontWeight: '700', color: c.text },
+    rowSubtitle: { fontSize: 13, color: c.secondaryText, marginTop: 2 },
+    dot: { width: 10, height: 10, borderRadius: 5 },
 
-  row: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    borderBottomWidth: 1,
-  },
+    segment: { flexDirection: 'row', padding: 5, gap: 5 },
+    segmentItem: {
+      flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center',
+      height: 44, borderRadius: 13,
+    },
+    segmentActive: { backgroundColor: c.primary },
+    segmentText: { fontSize: 14, fontWeight: '700', color: c.secondaryText },
 
-  rowIcon: {
-    width: 35,
-    alignItems: 'center',
-  },
+    logout: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 28,
+      height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: c.danger, backgroundColor: c.dangerSoft,
+    },
+    logoutText: { color: c.danger, fontSize: 16, fontWeight: '800' },
 
-  rowContent: {
-    flex: 1,
-    marginLeft: 8,
-  },
-
-  rowTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-
-  rowSubtitle: {
-    fontSize: 11,
-    marginTop: 3,
-  },
-
-  logoutButton: {
-    height: 52,
-    backgroundColor: '#c62828',
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 18,
-  },
-
-  logoutText: {
-    color: '#fff',
-    fontWeight: '800',
-    marginLeft: 8,
-  },
-
-  version: {
-    textAlign: 'center',
-    fontSize: 11,
-    marginTop: 14,
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'flex-end',
-  },
-
-  modal: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 22,
-    paddingBottom: 35,
-  },
-
-  modalTitle: {
-    fontSize: 21,
-    fontWeight: '800',
-    marginBottom: 18,
-  },
-
-  modalLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 7,
-  },
-
-  modalInput: {
-    height: 50,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    marginBottom: 12,
-  },
-
-  boundEmail: {
-    fontSize: 12,
-    marginBottom: 15,
-  },
-
-  primaryButton: {
-    height: 50,
-    borderRadius: 12,
-    backgroundColor: '#111',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 5,
-  },
-
-  primaryButtonText: {
-    color: '#fff',
-    fontWeight: '800',
-  },
-
-  cancelButton: {
-    height: 45,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  cancelText: {
-    fontWeight: '700',
-  },
-});
+    label: { fontSize: 14, fontWeight: '700', color: c.text, marginBottom: 6 },
+    input: {
+      height: 50, borderWidth: 1, borderColor: c.border, borderRadius: 12, paddingHorizontal: 14,
+      marginBottom: 14, color: c.text, backgroundColor: c.input, fontSize: 16,
+    },
+    sheetHint: { fontSize: 13, color: c.secondaryText, marginBottom: 8 },
+  });

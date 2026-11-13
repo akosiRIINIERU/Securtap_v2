@@ -17,101 +17,84 @@ import NetworkStatus from './src/components/NetworkStatus';
 import SignUpScreen from './src/screens/SignUpScreen';
 import EntryLogsScreen from './src/screens/EntryLogsScreen';
 import ComplaintsScreen from './src/screens/ComplaintsScreen';
-import { ThemeProvider } from './src/context/ThemeContext';
+import { ThemeProvider, useTheme } from './src/context/ThemeContext';
+import AppLock from './src/components/AppLock';
 import { api } from './src/lib/api';
 import { registerForPush, unregisterPush } from './src/lib/notifications';
 import { APP_NAME } from './src/constants';
 
 const Tab = createBottomTabNavigator();
 
+const MORE_ITEMS = [
+  { route: 'EntryLogs', icon: 'document-text-outline', title: 'Entry Logs', text: 'Every door event: unlocks, denied attempts, alerts' },
+  { route: 'Complaints', icon: 'chatbox-ellipses-outline', title: 'Complaints', text: 'Guest concerns from the complaints form' },
+  { route: 'Settings', icon: 'settings-outline', title: 'Settings', text: 'Profile, app lock, notifications, theme' },
+];
+
+const MoreStack = createNativeStackNavigator();
+
+function MoreMenuScreen({ navigation }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background, padding: 20 }}>
+      <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text, marginTop: 8 }}>More</Text>
+      <Text style={{ fontSize: 15, color: colors.secondaryText, marginTop: 4, marginBottom: 20 }}>
+        Logs, complaints and account settings
+      </Text>
+      {MORE_ITEMS.map((item) => (
+        <TouchableOpacity
+          key={item.route}
+          onPress={() => navigation.navigate(item.route)}
+          accessibilityRole="button"
+          style={{
+            backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, padding: 16,
+            borderRadius: 18, flexDirection: 'row', alignItems: 'center', marginBottom: 12,
+          }}
+        >
+          <View style={{
+            width: 42, height: 42, borderRadius: 13, backgroundColor: colors.secondaryBackground,
+            alignItems: 'center', justifyContent: 'center',
+          }}>
+            <Ionicons name={item.icon} size={22} color={colors.text} />
+          </View>
+          <View style={{ marginLeft: 14, flex: 1 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{item.title}</Text>
+            <Text style={{ fontSize: 13, color: colors.secondaryText, marginTop: 3 }}>{item.text}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
 function MainAppTabs({ onLogout }) {
-  const MoreStack = createNativeStackNavigator();
-
-  function MoreMenuScreen({ navigation }) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#F5F7FB', padding: 20 }}>
-        <Text style={{ fontSize: 26, fontWeight: '800', color: '#17263C' }}>
-          More
-        </Text>
-        <Text style={{ color: '#788394', marginTop: 6, marginBottom: 22 }}>
-          Logs, complaints and account settings
-        </Text>
-
-        <TouchableOpacity
-          onPress={() => navigation.navigate('EntryLogs')}
-          style={menuCardStyle}
-        >
-          <Ionicons name="document-text-outline" size={24} color="#111111" />
-          <View style={{ marginLeft: 14, flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: '#17263C' }}>
-              Entry Logs
-            </Text>
-            <Text style={{ fontSize: 12, color: '#788394', marginTop: 4 }}>
-              View door access records
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color="#788394" />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => navigation.navigate('Complaints')}
-          style={menuCardStyle}
-        >
-          <Ionicons name="chatbox-ellipses-outline" size={24} color="#111111" />
-          <View style={{ marginLeft: 14, flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: '#17263C' }}>
-              Complaints
-            </Text>
-            <Text style={{ fontSize: 12, color: '#788394', marginTop: 4 }}>
-              Guest concerns from the complaints form
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color="#788394" />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => navigation.navigate('Settings')}
-          style={menuCardStyle}
-        >
-          <Ionicons name="settings-outline" size={24} color="#111111" />
-          <View style={{ marginLeft: 14, flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: '#17263C' }}>
-              Settings
-            </Text>
-            <Text style={{ fontSize: 12, color: '#788394', marginTop: 4 }}>
-              Profile, security, and preferences
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color="#788394" />
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  const { colors } = useTheme();
 
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: '#111111',
-        tabBarInactiveTintColor: '#999999',
+        tabBarActiveTintColor: colors.text,
+        tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
           height: 65,
           paddingBottom: 8,
           paddingTop: 6,
-          backgroundColor: '#ffffff',
+          backgroundColor: colors.tabBar,
           borderTopWidth: 1,
-          borderTopColor: '#eeeeee',
+          borderTopColor: colors.border,
         },
-        tabBarIcon: ({ color, size }) => {
-          let iconName = 'ellipse-outline';
+        tabBarIcon: ({ color, size, focused }) => {
+          let iconName = 'ellipse';
 
-          if (route.name === 'Home') iconName = 'home-outline';
-          else if (route.name === 'Properties') iconName = 'business-outline';
-          else if (route.name === 'Guests') iconName = 'people-outline';
-          else if (route.name === 'Lock') iconName = 'lock-closed-outline';
-          else if (route.name === 'More') iconName = 'ellipsis-horizontal-circle-outline';
+          if (route.name === 'Home') iconName = 'home';
+          else if (route.name === 'Properties') iconName = 'business';
+          else if (route.name === 'Guests') iconName = 'people';
+          else if (route.name === 'Lock') iconName = 'lock-closed';
+          else if (route.name === 'More') iconName = 'ellipsis-horizontal-circle';
 
-          return <Ionicons name={iconName} size={size} color={color} />;
+          return <Ionicons name={focused ? iconName : `${iconName}-outline`} size={size} color={color} />;
         },
       })}
     >
@@ -134,15 +117,6 @@ function MainAppTabs({ onLogout }) {
     </Tab.Navigator>
   );
 }
-
-const menuCardStyle = {
-  backgroundColor: '#FFFFFF',
-  padding: 18,
-  borderRadius: 14,
-  flexDirection: 'row',
-  alignItems: 'center',
-  marginBottom: 12,
-};
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -291,7 +265,11 @@ export default function App() {
       <ResetPasswordScreen onPasswordUpdated={handlePasswordUpdated} />
     );
   } else if (session) {
-    content = <MainAppTabs onLogout={handleLogout} />;
+    content = (
+      <AppLock>
+        <MainAppTabs onLogout={handleLogout} />
+      </AppLock>
+    );
   } else if (showSignUp) {
     content = (
       <SignUpScreen

@@ -129,10 +129,11 @@ C. FORGOT YOUR PASSWORD
   4. Enter the code in the app, then your new password twice.
   5. Tap "Continue". You can now sign in with the new password.
 
-D. FINGERPRINT / FACE LOGIN (OPTIONAL)
---------------------------------------
-  More > Settings > Security > turn on "Biometric Login".
-  Your phone must already have a fingerprint or face registered.
+D. APP LOCK WITH FINGERPRINT / FACE (OPTIONAL)
+-----------------------------------------------
+  More > Settings > Security > turn on "App lock" and confirm with your
+  fingerprint. SecurTap then asks for your fingerprint, face or phone PIN each
+  time it opens. Your phone must already have a fingerprint or face registered.
 
 
 ===============================================================================
@@ -473,7 +474,7 @@ with date and time, for example:
   - "Clear": hides the current list (new activities still appear).
 
 Push notifications arrive even when the app is closed. Turn categories on or off
-in More > Settings > Notifications (Activity, Guest and Lock alerts).
+in More > Settings > Push notifications.
 Alerts usually arrive within a few seconds of the event while the lock is online.
 
 
@@ -481,8 +482,23 @@ Alerts usually arrive within a few seconds of the event while the lock is online
 13. ENTRY LOGS
 ===============================================================================
 
-MORE > Entry Logs lists every door event (date, time, method, granted or
-denied) with totals for Granted and Denied. Pull down to refresh.
+MORE > Entry Logs lists every door event, grouped by day (Today, Yesterday, ...):
+
+  - Unlocks, shown as "Unlocked with PIN / fingerprint / NFC card / face /
+    the app / mechanical key" (green).
+  - Denied attempts: "Wrong PIN alarm", "Wrong fingerprint alarm",
+    "Wrong NFC / card alarm", "Wrong face alarm" (red).
+  - Alerts: tamper, duress code, door left open, low battery, mechanical key (amber).
+
+  Each row shows the door name, the person (if the lock knows it) and the time.
+  Tap a row for the full date and time (with seconds), door, user and result.
+
+  - The three cards at the top (Unlocks, Denied, Alerts) count the events in the
+    chosen period. Tap one to show only that type; tap again to show all.
+  - Period: Today, 7 days (default), 30 days, All time.
+  - Type: All, Unlocks, Denied, Alerts.
+  - Door: shown when you have more than one lock.
+  - Search by door, person or event. Pull down to refresh.
 
 
 ===============================================================================
@@ -490,13 +506,21 @@ denied) with totals for Granted and Denied. Pull down to refresh.
 ===============================================================================
 
 MORE > Settings:
-  Admin Profile     Change your name.
-  Change Password   Enter the new password twice.
-  Notifications     Activity, Guest and Lock alerts on/off.
-  Biometric Login   Fingerprint / face sign-in.
-  Dark Mode         Dark theme.
-  Reduce Motion     Fewer animations.
-  Privacy/Security  Account information.
+
+  Profile card      Tap to change your name. Shows the email you sign in with.
+  App lock          Ask for your fingerprint, face or phone PIN every time
+                    SecurTap opens or comes back after 30 seconds in the
+                    background. Turn it on, confirm once with your fingerprint.
+  Change password   New password twice (at least 8 characters).
+  Push notifications
+                    On: this phone receives door, guest, payment and complaint
+                    alerts even when the app is closed. Off: this phone stops
+                    receiving them (other phones signed in to your account still
+                    do).
+  Appearance        Light, Dark, or System (follows the phone's setting).
+  Server            Shows whether the SecurTap server is online and how fast it
+                    answers. Tap to check again.
+  Privacy & data    What is stored and for how long.
   Log Out           Signs you out of this phone.
 
 

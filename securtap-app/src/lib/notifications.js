@@ -80,6 +80,17 @@ export async function registerForPush(userId) {
 // Stops notifications for this phone (used on logout or when turned off).
 export async function unregisterPush() {
   try {
+    if (!currentToken && Device.isDevice) {
+      // After an app restart the token is not in memory: ask Expo for it again
+      // (no permission prompt; it only works if permission was granted before).
+      const { status } = await Notifications.getPermissionsAsync();
+      const projectId =
+        Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
+      if (status === 'granted' && projectId) {
+        currentToken = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+      }
+    }
+
     if (!currentToken) {
       return;
     }
