@@ -25,7 +25,7 @@ import {
 import { invokeTuyaLock } from '../lib/tuya';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 import { useTheme } from '../context/ThemeContext';
-import { APP_NAME, PIN_DURATIONS, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
+import { APP_NAME, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
 
 const LOCK_COLUMNS = [
   'id',
@@ -912,19 +912,6 @@ Enter it on the lock keypad.`,
                 editable={!pinBusy}
                 maxLength={60}
               />
-              <Text style={[styles.label, { color: colors.text }]}>Valid for</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.propertySelector}>
-                {PIN_DURATIONS.map((option) => (
-                  <TouchableOpacity
-                    key={option.hours}
-                    style={[styles.propertyChip, pinHours === option.hours && styles.selectedChip]}
-                    onPress={() => setPinHours(option.hours)}
-                    disabled={pinBusy}
-                  >
-                    <Text style={[styles.propertyChipText, pinHours === option.hours && styles.selectedChipText]}>{option.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
               <TouchableOpacity
                 style={[styles.registerButton, pinBusy && styles.disabledButton]}
                 onPress={() => {
