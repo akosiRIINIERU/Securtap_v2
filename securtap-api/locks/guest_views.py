@@ -76,11 +76,12 @@ class GuestCheckoutView(APIView):
 
 
 class GuestPinsDueView(APIView):
-    """POST /api/internal/guest-pins/  header X-Form-Secret, body {"sendFromHour": 8, "timezoneOffset": "+08:00"}
+    """POST /api/internal/guest-pins/  header X-Form-Secret, body {"minutesBefore": 0}
 
-    Called every hour by the Google Forms script. For each guest whose check-in day
-    has come, creates their PIN on the locks and returns it so the script can email
-    it from the owner's Gmail. Each guest is handled only once (pin_sent_at)."""
+    Called every 5 minutes by the Google Forms script. For each guest whose check-in
+    time has arrived (or who was checked in early), creates their PIN on the locks and
+    returns it so the script can email it from the owner's Gmail. Each guest is handled
+    only once (pin_sent_at)."""
 
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -93,12 +94,11 @@ class GuestPinsDueView(APIView):
 
         body = request.data if isinstance(request.data, dict) else {}
         try:
-            send_hour = min(23, max(0, int(body.get("sendFromHour", 8))))
+            minutes_before = min(24 * 60, max(0, int(body.get("minutesBefore", 0))))
         except (TypeError, ValueError):
-            send_hour = 8
-        tz = guest_ops.parse_offset(str(body.get("timezoneOffset") or "+08:00"))
+            minutes_before = 0
 
-        due = guest_ops.guests_due_for_pin(tz, send_hour)
+        due = guest_ops.guests_due_for_pin(minutes_before)
         if not due:
             return Response({"success": True, "pins": [], "problems": []})
 

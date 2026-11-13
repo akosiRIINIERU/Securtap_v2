@@ -79,7 +79,9 @@ def issue_guest_pin(guest, token):
     Returns {"pin", "locks": [names], "failed": [{"lock", "error"}], "validFrom", "validUntil"}.
     "pin" is None when no lock accepted it.
     """
-    window = pins.resolve_window(guest.check_in, guest.check_out)
+    # A guest checked in early (Check In button) gets a PIN that works right away.
+    start = _now() if guest.status == "checked_in" else guest.check_in
+    window = pins.resolve_window(start, guest.check_out)
     if not window:
         return {"pin": None, "locks": [], "failed": [{"lock": None, "error": "Check-out must be after check-in."}]}
     effective, invalid = window
@@ -265,20 +267,13 @@ def parse_offset(value):
         return timezone.utc
 
 
-def guests_due_for_pin(tz, send_hour):
-    """Active guests with an email whose check-in day has reached send_hour (local time),
-    or who check in within the next few hours, and who have not been sent a PIN yet."""
+def guests_due_for_pin(minutes_before=0):
+    """Guests with an email and no PIN yet whose check-in time has arrived (or is within
+    `minutes_before` minutes), plus guests already checked in early with the Check In button."""
     now = _now()
-    local_now = now.astimezone(tz)
-    candidates = Guest.objects.filter(
-        Q(status__in=ACTIVE), pin_sent_at__isnull=True, check_in__isnull=False, check_out__gt=now,
-    ).exclude(email__isnull=True).exclude(email="")
-
-    due = []
-    for guest in candidates[:200]:
-        local_in = guest.check_in.astimezone(tz)
-        if (local_in.date() < local_now.date()
-                or (local_in.date() == local_now.date() and local_now.hour >= send_hour)
-                or guest.check_in - now <= timedelta(hours=settings.PIN_SEND_HOURS_BEFORE)):
-            due.append(guest)
-    return due
+    return list(
+        Guest.objects.filter(
+            Q(status="checked_in") | Q(status="reserved", check_in__lte=now + timedelta(minutes=minutes_before)),
+            pin_sent_at__isnull=True, check_in__isnull=False, check_out__gt=now,
+        ).exclude(email__isnull=True).exclude(email="")[:200]
+    )

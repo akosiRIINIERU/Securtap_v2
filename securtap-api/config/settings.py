@@ -115,7 +115,6 @@ UNLOCKED_DISPLAY_SECONDS = env_int("UNLOCKED_DISPLAY_SECONDS", 30)
 # ---- Guests ----
 GUEST_RETENTION_MONTHS = env_int("GUEST_RETENTION_MONTHS", 36)        # keep checked-out guests 3 years
 AUTO_CHECKOUT_GRACE_MINUTES = env_int("AUTO_CHECKOUT_GRACE_MINUTES", 30)  # after the booked check-out time
-PIN_SEND_HOURS_BEFORE = env_int("PIN_SEND_HOURS_BEFORE", 3)            # late bookings: send this close to check-in
 
 EVENT_LOOKBACK_MINUTES = env_int("EVENT_LOOKBACK_MINUTES", 15)  # how far back each sync looks
 EVENT_PAGE_SIZE = env_int("EVENT_PAGE_SIZE", 20)

@@ -41,8 +41,8 @@ class GuestAutomationTests(TransactionTestCase):
         fields.update(kw)
         return Guest.objects.create(**fields)
 
-    def due_pins(self, hour=8):
-        return self.client.post("/api/internal/guest-pins/", {"sendFromHour": hour, "timezoneOffset": "+08:00"},
+    def due_pins(self, minutes=0):
+        return self.client.post("/api/internal/guest-pins/", {"minutesBefore": minutes},
                                 format="json", HTTP_X_FORM_SECRET="form-secret")
 
     # ---- check-in day PIN -------------------------------------------------
@@ -50,7 +50,8 @@ class GuestAutomationTests(TransactionTestCase):
         now = datetime.now(PH)
         g = self.guest(now + timedelta(hours=1), now + timedelta(days=2))   # checks in within the hour
 
-        r = self.due_pins(hour=0)
+        self.assertEqual(self.due_pins().json()["pins"], [])                 # not yet: check-in is in an hour
+        r = self.due_pins(minutes=90)
         self.assertEqual(r.status_code, 200, r.content)
         pins = r.json()["pins"]
         self.assertEqual(len(pins), 1)
@@ -61,8 +62,22 @@ class GuestAutomationTests(TransactionTestCase):
         # Valid only from check-in to check-out.
         self.assertEqual(row.valid_until, g.check_out.astimezone(timezone.utc).replace(microsecond=0))
 
-        self.assertEqual(self.due_pins(hour=0).json()["pins"], [])           # never sent twice
+        self.assertEqual(self.due_pins(minutes=90).json()["pins"], [])       # never sent twice
         self.assertTrue(ActivityLog.objects.filter(title="Check-in PIN sent").exists())
+
+    def test_pin_is_sent_at_check_in_time(self):
+        now = datetime.now(PH)
+        g = self.guest(now - timedelta(minutes=2), now + timedelta(days=1))   # check-in time just passed
+        pins = self.due_pins().json()["pins"]
+        self.assertEqual([p["guestId"] for p in pins], [str(g.id)])
+
+    def test_early_manual_check_in_gets_a_pin_that_works_now(self):
+        now = datetime.now(PH)
+        g = self.guest(now + timedelta(hours=5), now + timedelta(days=1), status="checked_in")
+        pins = self.due_pins().json()["pins"]
+        self.assertEqual(len(pins), 1)
+        row = LockPasscode.objects.get(guest_id=g.id)
+        self.assertLessEqual(row.valid_from, datetime.now(timezone.utc) + timedelta(minutes=1))
 
     def test_future_guests_wait_and_secret_is_required(self):
         now = datetime.now(PH)
@@ -74,7 +89,7 @@ class GuestAutomationTests(TransactionTestCase):
         self.lock.delete()
         now = datetime.now(PH)
         self.guest(now - timedelta(hours=1), now + timedelta(days=1))
-        data = self.due_pins(hour=0).json()
+        data = self.due_pins().json()
         self.assertEqual(data["pins"], [])
         self.assertIn("No smart lock", data["problems"][0]["errors"][0]["error"])
 
@@ -82,7 +97,7 @@ class GuestAutomationTests(TransactionTestCase):
     def test_early_checkout_revokes_pin_and_keeps_data_three_years(self):
         now = datetime.now(PH)
         g = self.guest(now - timedelta(hours=2), now + timedelta(days=2), status="checked_in")
-        self.due_pins(hour=0)
+        self.due_pins(minutes=1440)
         row = LockPasscode.objects.get(guest_id=g.id)
         self.tuya.on_lock.append({"id": row.tuya_password_id, "phase": 2})
 
@@ -105,7 +120,7 @@ class GuestAutomationTests(TransactionTestCase):
     def test_cancel_booking_revokes_sent_pin(self):
         now = datetime.now(PH)
         g = self.guest(now + timedelta(hours=1), now + timedelta(days=2))
-        self.assertEqual(len(self.due_pins(hour=0).json()["pins"]), 1)       # PIN already emailed
+        self.assertEqual(len(self.due_pins(minutes=90).json()["pins"]), 1)   # PIN already emailed
         row = LockPasscode.objects.get(guest_id=g.id)
         self.tuya.on_lock.append({"id": row.tuya_password_id, "phase": 2})
 
@@ -121,7 +136,7 @@ class GuestAutomationTests(TransactionTestCase):
         self.assertTrue(ActivityLog.objects.filter(activity_type="booking_cancelled").exists())
 
         self.assertEqual(self.client.post("/api/guests/cancel/", {"guestId": str(g.id)}, format="json").status_code, 400)
-        self.assertEqual(self.due_pins(hour=0).json()["pins"], [])            # never gets a PIN again
+        self.assertEqual(self.due_pins(minutes=90).json()["pins"], [])        # never gets a PIN again
 
     def test_checked_in_guest_cannot_be_cancelled(self):
         now = datetime.now(PH)
