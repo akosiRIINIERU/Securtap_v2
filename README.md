@@ -144,6 +144,10 @@ DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 - 🧩 [securtap-api/README.md](securtap-api/README.md): API reference
 - 🗄️ [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md): every table, its columns and how the tables connect (ER diagram)
 
+
+## Overview of System Architecture
+https://gitdiagram.com/akosiriinieru/securtap_v2
+
 ## Credits
 SecurTap was designed and built by **LockTech@USTP**.
 
