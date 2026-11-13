@@ -1,0 +1,30 @@
+{
+  "cli": {
+    "version": ">= 12.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "base": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://securtap-api.onrender.com",
+        "EXPO_PUBLIC_APP_NAME": "SecurTap",
+        "EXPO_PUBLIC_REFRESH_INTERVAL_MS": "5000",
+        "EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS": "5000"
+      }
+    },
+    "preview": {
+      "extends": "base",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "extends": "base",
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
