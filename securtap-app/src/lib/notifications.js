@@ -16,11 +16,15 @@ Notifications.setNotificationHandler({
 
 let currentToken = null;
 
+// Expo Go on Android cannot use push notifications (Expo removed it); the real
+// build can. Skip quietly there instead of logging a harmless error.
+const IN_EXPO_GO = Constants?.executionEnvironment === 'storeClient' || Constants?.appOwnership === 'expo';
+
 // Asks for permission, gets this phone's Expo push token, and saves it so the
 // server can notify this admin. Safe to call repeatedly.
 export async function registerForPush(userId) {
   try {
-    if (!userId || !Device.isDevice) {
+    if (!userId || !Device.isDevice || IN_EXPO_GO) {
       return null;
     }
 
@@ -80,6 +84,10 @@ export async function registerForPush(userId) {
 // Stops notifications for this phone (used on logout or when turned off).
 export async function unregisterPush() {
   try {
+    if (IN_EXPO_GO) {
+      return;
+    }
+
     if (!currentToken && Device.isDevice) {
       // After an app restart the token is not in memory: ask Expo for it again
       // (no permission prompt; it only works if permission was granted before).
