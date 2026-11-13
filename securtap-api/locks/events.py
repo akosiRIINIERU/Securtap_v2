@@ -8,6 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from django.conf import settings
+from django.core.cache import cache
 
 from . import tuya
 from .models import ActivityLog, EntryLog, Guest, Property, SmartLock
@@ -127,52 +128,76 @@ def _activity(lock, admin_id, kind, title, text, method=None, status=None, when=
         logger.exception("Saving activity failed")
 
 
-def _fetch_logs(label, paths, token, errors):
-    for path in paths:
+def _log_variants(kind, i, since, now_ms, size):
+    """Ways to ask Tuya for recent unlock / alarm records. Locks and API versions
+    differ: some want the time window in milliseconds, some in seconds, some ignore
+    it and return their whole history (oldest or newest first)."""
+    q = f"page_no=1&page_size={size}"
+    return [
+        f"/v1.1/devices/{i}/door-lock/{kind}?{q}&start_time={since}&end_time={now_ms}",
+        f"/v1.0/devices/{i}/door-lock/{kind}?{q}&start_time={since}&end_time={now_ms}",
+        f"/v1.0/devices/{i}/door-lock/{kind}?{q}&start_time={since // 1000}&end_time={now_ms // 1000}",
+        f"/v1.1/devices/{i}/door-lock/{kind}?{q}",
+        f"/v1.0/devices/{i}/door-lock/{kind}?{q}",
+    ]
+
+
+def _read_log_pages(path, size, token, errors, kind):
+    """Page 1, plus the last page(s) when Tuya reports more records than fit,
+    so new records are found whichever order the lock uses."""
+    result = tuya.request("GET", path, token).get("result")
+    items = _pick_list(result)
+    try:
+        total = int(result.get("total")) if isinstance(result, dict) else 0
+    except (TypeError, ValueError):
+        total = 0
+    if total > size:
+        last_page = (total + size - 1) // size
+        base, rest = path.split("page_no=1", 1)
+        for page in sorted({last_page - 1, last_page} - {1}):
+            if page < 2:
+                continue
+            try:
+                items = items + _pick_list(tuya.request("GET", f"{base}page_no={page}{rest}", token).get("result"))
+            except Exception as error:
+                errors.append({"api": f"{kind}-page", **_err(error)})
+    return items
+
+
+def _fetch_recent(kind, lock_id, i, since, now_ms, size, token, errors, probe=None):
+    """Recent records of `kind` ("open-logs" = unlocks, "alarm-logs" = wrong PIN /
+    fingerprint / card, tamper...). The request style that worked last time for
+    this lock is tried first; otherwise each style is tried until one returns
+    records. With `probe` (debug), every style is tried and reported."""
+    variants = _log_variants(kind, i, since, now_ms, size)
+    key = f"log-variant:{kind}:{lock_id}"
+    order = list(range(len(variants)))
+    cached = cache.get(key)
+    if probe is None and cached in order:
+        order.remove(cached)
+        order.insert(0, cached)
+
+    best = []
+    for idx in order:
         try:
-            return _pick_list(tuya.request("GET", path, token).get("result"))
+            items = _read_log_pages(variants[idx], size, token, errors, kind)
         except Exception as error:
-            errors.append({"api": label, **_err(error)})
-    return []
-
-
-def _fetch_alarm_logs(i, since, now_ms, size, token, errors):
-    """Recent alarm records (wrong PIN / fingerprint / card, tamper...).
-
-    Ask for the time window first, like the open logs. Some locks ignore or reject
-    the window and return their alarm history oldest first, so new alarms would sit
-    beyond page 1; in that case also read the last page(s) using the reported total."""
-    for path in (
-        f"/v1.1/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}&start_time={since}&end_time={now_ms}",
-        f"/v1.0/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}&start_time={since // 1000}&end_time={now_ms // 1000}",
-        f"/v1.1/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}",
-        f"/v1.0/devices/{i}/door-lock/alarm-logs?page_no=1&page_size={size}",
-    ):
-        try:
-            result = tuya.request("GET", path, token).get("result")
-        except Exception as error:
-            errors.append({"api": "alarm-logs", **_err(error)})
+            errors.append({"api": kind, **_err(error)})
+            if probe is not None:
+                probe.append({"style": idx, "path": variants[idx].split("/door-lock/")[0][:5] + " " + variants[idx].split("?", 1)[1],
+                              "error": _err(error)})
             continue
-        items = _pick_list(result)
-        total = result.get("total") if isinstance(result, dict) else None
-        try:
-            total = int(total)
-        except (TypeError, ValueError):
-            total = None
-        if total and total > size:
-            last_page = (total + size - 1) // size
-            base = path.split("page_no=1")[0]
-            rest = path.split("page_no=1")[1]
-            for page in sorted({last_page - 1, last_page} - {1}):
-                if page < 1:
-                    continue
-                try:
-                    more = tuya.request("GET", f"{base}page_no={page}{rest}", token).get("result")
-                    items = items + _pick_list(more)
-                except Exception as error:
-                    errors.append({"api": "alarm-logs-page", **_err(error)})
-        return items
-    return []
+        recent = [x for x in items if isinstance(x, dict) and (_item_time_ms(x) or 0) >= since]
+        if probe is not None:
+            probe.append({"style": idx, "path": variants[idx].split("/door-lock/")[0][:5] + " " + variants[idx].split("?", 1)[1],
+                          "records": len(items), "recent": len(recent), "sample": items[:1]})
+            if len(recent) > len([x for x in best if (_item_time_ms(x) or 0) >= since]) or (not best and items):
+                best = items
+            continue
+        if items:
+            cache.set(key, idx, 6 * 3600)
+            return items
+    return best
 
 
 def last_unlock(lock):
@@ -273,15 +298,16 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
     # ---- door events ----
     since = now_ms - settings.EVENT_LOOKBACK_MINUTES * 60 * 1000
     size = settings.EVENT_PAGE_SIZE
-    open_logs = _fetch_logs("open-logs", [
-        f"/v1.1/devices/{i}/door-lock/open-logs?page_no=1&page_size={size}&start_time={since}&end_time={now_ms}",
-        f"/v1.0/devices/{i}/door-lock/open-logs?page_no=1&page_size={size}&start_time={since // 1000}&end_time={now_ms // 1000}",
-    ], token, errors)
-    alarm_logs = _fetch_alarm_logs(i, since, now_ms, size, token, errors)
+    open_probe = [] if debug else None
+    alarm_probe = [] if debug else None
+    open_logs = _fetch_recent("open-logs", lock.id, i, since, now_ms, size, token, errors, open_probe)
+    alarm_logs = _fetch_recent("alarm-logs", lock.id, i, since, now_ms, size, token, errors, alarm_probe)
 
     if debug:
         report["openLogsSample"] = open_logs[:2]
         report["alarmLogsSample"] = alarm_logs[:2]
+        report["openLogsProbe"] = open_probe
+        report["alarmLogsProbe"] = alarm_probe
 
     events = []
     for item in open_logs:
@@ -291,6 +317,11 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
         if not t or t < since:
             continue
         status_obj = item.get("status") if isinstance(item.get("status"), dict) else {}
+        if not status_obj and isinstance(item.get("status"), list):
+            # Some locks send a list of statuses; use the unlock one.
+            entries = [e for e in item["status"] if isinstance(e, dict)]
+            status_obj = next((e for e in entries if str(e.get("code", "")).startswith("unlock")),
+                              entries[0] if entries else {})
         code = str(status_obj.get("code") or item.get("code") or item.get("dp_code") or item.get("unlock_type") or "unlock")
         value = status_obj.get("value", item.get("value", ""))
         label = METHOD_LABELS.get(code, code.removeprefix("unlock_").replace("_", " "))

@@ -330,6 +330,40 @@ class ApiTests(TransactionTestCase):
         self.lock.refresh_from_db()
         self.assertEqual(self.lock.battery_level, 8)
 
+    def test_unlock_found_when_v11_fails_and_lock_wants_milliseconds(self):
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        asked = []
+
+        def fake(method, path, token=None, body=None):
+            if path.startswith("/v1.0/token"):
+                return {"result": {"access_token": "tok", "expire_time": 7200}}
+            if path.endswith("/dev123"):
+                return {"result": {"online": True}}
+            if path.endswith("/status"):
+                return {"result": [{"code": "residual_electricity", "value": 80}]}
+            if "open-logs" in path:
+                asked.append(path)
+                if path.startswith("/v1.1"):
+                    raise tuya.TuyaApiError(1108, "uri path invalid", path)
+                start = int(path.split("start_time=")[1].split("&")[0]) if "start_time=" in path else None
+                if start is not None and start < 10**12:      # seconds: this lock finds nothing
+                    return {"result": {"logs": []}}
+                return {"result": {"logs": [{"log_id": "U1", "update_time": now_ms,
+                                             "status": [{"code": "unlock_password", "value": 7}]}]}}
+            if "alarm-logs" in path:
+                return {"result": {"records": []}}
+            raise AssertionError(path)
+
+        with mock.patch.object(tuya, "request", fake), mock.patch.object(events, "send_notices", lambda n: None):
+            events.sync_all()
+            events.sync_all()   # second run reuses the working request style first
+
+        self.assertEqual(EntryLog.objects.filter(event_type="unlock").count(), 1)
+        self.assertEqual(EntryLog.objects.get(event_type="unlock").access_method, "unlock_password")
+        self.assertTrue(ActivityLog.objects.filter(activity_type="door_unlocked").exists())
+        v10_ms = [p for p in asked if p.startswith("/v1.0") and f"start_time={now_ms // 1000}" not in p]
+        self.assertTrue(asked[-1] in v10_ms)
+
     def test_new_alarm_on_last_page_is_found(self):
         """Lock returns its alarm history oldest first, 45 records: the new one is on page 3."""
         now_s = int(datetime.now(timezone.utc).timestamp())
