@@ -355,7 +355,13 @@ class ApiTests(TransactionTestCase):
         self.assertEqual(self.client.post("/api/internal/sync-events/", {}, format="json", HTTP_X_SYNC_SECRET="wrong").status_code, 401)
         with mock.patch.object(events, "sync_all", return_value={"success": True, "locks": 0}):
             ok = self.client.post("/api/internal/sync-events/", {}, format="json", HTTP_X_SYNC_SECRET="sync-secret")
+            # cron-job.org style: "{}" sent as text/plain, or no body at all.
+            plain = self.client.post("/api/internal/sync-events/", "{}", content_type="text/plain",
+                                     HTTP_X_SYNC_SECRET="sync-secret")
+            empty = self.client.generic("POST", "/api/internal/sync-events/", HTTP_X_SYNC_SECRET="sync-secret")
         self.assertEqual(ok.status_code, 200)
+        self.assertEqual(plain.status_code, 200, plain.content)
+        self.assertEqual(empty.status_code, 200, empty.content)
 
 
 from locks.models import Guest  # noqa: E402

@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
+from rest_framework.exceptions import ParseError, UnsupportedMediaType
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -187,7 +188,12 @@ class SyncEventsView(APIView):
         if not secret or not hmac.compare_digest(provided.encode(), secret.encode()):
             return Response({"error": "Unauthorized."}, status=401)
 
-        body = request.data if isinstance(request.data, dict) else {}
+        # Schedulers (cron-job.org etc.) may send an empty body or no JSON content type;
+        # the body is optional, so never reject the call over it (was HTTP 415).
+        try:
+            body = request.data if isinstance(request.data, dict) else {}
+        except (UnsupportedMediaType, ParseError):
+            body = {}
 
         try:
             return Response(events.sync_all(debug=body.get("debug") is True))
