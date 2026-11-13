@@ -37,10 +37,15 @@ Gmail SMTP still works if you move the API to a paid Render instance: set
 `plan: free` under `databases` in `render.yaml` to `basic-256mb` (paid) and re-sync, or
 upgrade it in the dashboard.
 
-## 3. Notifications schedule
-Create a free job at cron-job.org: POST `https://YOUR-SERVICE.onrender.com/api/internal/sync-events/`
-every minute, header `X-Sync-Secret: <SYNC_SECRET>` (copy it from Render > securtap-api > Environment).
-It checks door events and battery, deletes guest records past their retention date, and keeps the free server awake.
+## 3. Regular server check (door alerts, auto check-out)
+The server needs a regular nudge to collect door events, send alerts while the app is closed, check guests out
+automatically, and stay awake on the free plan. Pick one:
+
+- **Easiest: the Google Apps Script from step 5 does it.** Add `SYNC_SECRET` to its Script properties (copy the value from
+  Render > securtap-api > Environment) and run **setupForms**. It runs every 5 minutes (`SYNC_EVERY_MINUTES` can be
+  1, 5, 10, 15 or 30; free Google accounts allow about 90 minutes of script time per day, so 5 is the safe choice).
+- **Every minute:** a free cron-job.org job: POST `https://YOUR-SERVICE.onrender.com/api/internal/sync-events/`
+  every minute with header `X-Sync-Secret: <SYNC_SECRET>`. Use one or the other, not both.
 
 ## 4. React Native app
 1. `cd securtap-app && npm install` (this also removes the old Supabase packages from `node_modules`).
@@ -77,7 +82,7 @@ What happens:
   once. If a PIN can't be created (no lock, lock offline), you get an email. Set `AUTO_SEND_PINS=false` to turn this off.
 - **Check-out:** checking a guest out in the app (including **Check Out Early**) deletes their PIN from the lock right
   away. Guests still checked in 30 minutes after their booked check-out are checked out automatically (needs the
-  cron-job.org job from step 3). Checked-out guest records are deleted after 3 years.
+  server check from step 3: Apps Script or cron-job.org). Checked-out guest records are deleted after 3 years.
 - Guests choose a check-in/check-out **date and time**. Running **setupForms** again upgrades an older form in place
   (same link).
 - Gmail can send about 100 emails a day from a free account, which covers registrations, PINs and complaint replies for

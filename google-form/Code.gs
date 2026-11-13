@@ -15,6 +15,10 @@
  *        SEND_GUEST_EMAIL   "false" to stop emailing guests their reference number
  *        AUTO_SEND_PINS     "false" to stop emailing guests their door PIN on check-in day
  *        PIN_SEND_HOUR      hour (0-23, local time) the PIN email goes out on check-in day, default 8
+ *        SYNC_SECRET        same value as SYNC_SECRET on Render. When set, this script also runs the
+ *                           server's regular check (door events, alerts, automatic check-out) and keeps
+ *                           the free Render server awake, so no cron-job.org account is needed.
+ *        SYNC_EVERY_MINUTES how often that check runs: 1, 5, 10, 15 or 30 (default 5)
  *        TIMEZONE_OFFSET    default +08:00
  *        CHECK_IN_TIME      default 14:00:00
  *        CHECK_OUT_TIME     default 11:00:00
@@ -35,6 +39,7 @@ var DEFAULTS = {
   SEND_GUEST_EMAIL: 'true',
   AUTO_SEND_PINS: 'true',
   PIN_SEND_HOUR: '8',
+  SYNC_EVERY_MINUTES: '5',
   TIMEZONE_OFFSET: '+08:00', // Philippines / Singapore
   CHECK_IN_TIME: '14:00:00',
   CHECK_OUT_TIME: '11:00:00',
@@ -119,7 +124,8 @@ function setupForms() {
   // Remove old triggers for these handlers, then add fresh ones.
   ScriptApp.getProjectTriggers().forEach(function (t) {
     var fn = t.getHandlerFunction();
-    if (fn === 'onGuestSubmit' || fn === 'onComplaintSubmit' || fn === 'onFormSubmit' || fn === 'sendDuePins') {
+    if (fn === 'onGuestSubmit' || fn === 'onComplaintSubmit' || fn === 'onFormSubmit' ||
+        fn === 'sendDuePins' || fn === 'runSync') {
       ScriptApp.deleteTrigger(t);
     }
   });
@@ -129,6 +135,14 @@ function setupForms() {
     // Every hour: email the door PIN to guests whose check-in day has come.
     ScriptApp.newTrigger('sendDuePins').timeBased().everyHours(1).create();
     Logger.log('Check-in PIN emails: ON (hourly, from ' + setting_('PIN_SEND_HOUR') + ':00 on check-in day)');
+  }
+  if (optional_('SYNC_SECRET')) {
+    var every = syncMinutes_();
+    ScriptApp.newTrigger('runSync').timeBased().everyMinutes(every).create();
+    Logger.log('Server check (door events, alerts, auto check-out): ON, every ' + every + ' minutes');
+  } else {
+    Logger.log('Server check: OFF. Add SYNC_SECRET (from Render) to Script properties and run setupForms again,');
+    Logger.log('  or use a cron-job.org job instead (see SETUP.md step 3).');
   }
 
   Logger.log('Guest registration form (share this): ' + guestForm.getPublishedUrl());
@@ -148,10 +162,26 @@ function checkSetup() {
 
   // Triggers: without them, form submissions never reach this script.
   var handlers = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-  ['onGuestSubmit', 'onComplaintSubmit', 'sendDuePins'].forEach(function (fn) {
+  ['onGuestSubmit', 'onComplaintSubmit', 'sendDuePins', 'runSync'].forEach(function (fn) {
     Logger.log((handlers.indexOf(fn) >= 0 ? 'OK      ' : 'MISSING ') + 'trigger ' + fn +
       (handlers.indexOf(fn) >= 0 ? '' : '  -> run setupForms'));
   });
+
+  if (optional_('SYNC_SECRET')) {
+    try {
+      var sync = UrlFetchApp.fetch(apiUrl_('/api/internal/sync-events/'), {
+        method: 'post', contentType: 'application/json', payload: '{}', muteHttpExceptions: true,
+        headers: { 'X-Sync-Secret': setting_('SYNC_SECRET') }
+      });
+      var sc = sync.getResponseCode();
+      Logger.log((sc === 200 ? 'OK      ' : 'FAIL    ') + 'SYNC_SECRET -> HTTP ' + sc +
+        (sc === 200 ? ': server check works' : sc === 401 ? ': WRONG SYNC_SECRET - copy it again from Render' : ': ' + sync.getContentText().slice(0, 150)));
+    } catch (err) {
+      Logger.log('FAIL    SYNC_SECRET check: server not reachable (' + err + ')');
+    }
+  } else {
+    Logger.log('INFO    SYNC_SECRET not set: door alerts with the app closed and auto check-out need it (or cron-job.org)');
+  }
 
   // An almost-empty request: a correct secret and property give HTTP 400 ("name required"),
   // so nothing is saved. 401 = wrong FORM_SECRET, 404 = wrong PROPERTY_ID.
@@ -499,6 +529,38 @@ function sendDuePins() {
         }).join('; ');
       }).join('\n') + '\n\nOpen the SecurTap app to create the PIN manually. The script tries again every hour.');
   }
+}
+
+// Runs every few minutes when SYNC_SECRET is set (installed by setupForms): the same
+// job a cron-job.org schedule would do. It only logs problems (no emails), because a
+// short outage would otherwise flood your inbox.
+function runSync() {
+  try {
+    var res = UrlFetchApp.fetch(apiUrl_('/api/internal/sync-events/'), {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'X-Sync-Secret': setting_('SYNC_SECRET') },
+      payload: '{}',
+      muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    if (code === 401) console.error('runSync: WRONG SYNC_SECRET - copy it again from Render > securtap-api > Environment');
+    else if (code !== 200) console.error('runSync: HTTP ' + code + ' ' + res.getContentText().slice(0, 200));
+  } catch (err) {
+    console.error('runSync: server not reachable (' + err + '). It may be waking up; the next run will retry.');
+  }
+}
+
+function optional_(name) {
+  var value = PropertiesService.getScriptProperties().getProperty(name);
+  return value && value.trim() ? value.trim() : null;
+}
+
+// Apps Script timers only allow these intervals.
+function syncMinutes_() {
+  var wanted = parseInt(setting_('SYNC_EVERY_MINUTES'), 10);
+  var allowed = [1, 5, 10, 15, 30];
+  return allowed.indexOf(wanted) >= 0 ? wanted : 5;
 }
 
 function notifyOwner_(subject, body) {
