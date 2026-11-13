@@ -76,10 +76,10 @@ What happens:
   generates the PIN in the app.
 - **Complaints** -> the complaint appears in the app under More > Complaints, admins get a push ("Urgent complaint" for
   high urgency), it shows in Recent Activities, and the guest gets an email with a reference number.
-- **Check-in day PIN email:** every hour the script asks the server which guests check in today (from `PIN_SEND_HOUR`,
-  default 8:00, or within 3 hours of check-in for late bookings). The server creates one PIN on the guest's lock(s),
-  valid only from their check-in to check-out time, and the script emails it **from your Gmail**. Each guest gets it
-  once. If a PIN can't be created (no lock, lock offline), you get an email. Set `AUTO_SEND_PINS=false` to turn this off.
+- **PIN at check-in time:** every 5 minutes the script asks the server which guests' check-in time has arrived
+  (`PIN_SEND_MINUTES_BEFORE`, default 0, sends it earlier). The server creates a new PIN on the guest's lock(s), valid
+  until their check-out time, and the script emails it **from your Gmail**. A guest checked in early with the Check In
+  button gets a PIN that works right away. Each guest gets it once. If a PIN can't be created (no lock, lock offline), you get an email. Set `AUTO_SEND_PINS=false` to turn this off.
 - **Check-out:** checking a guest out in the app (including **Check Out Early**) deletes their PIN from the lock right
   away. Guests still checked in 30 minutes after their booked check-out are checked out automatically (needs the
   server check from step 3: Apps Script or cron-job.org). Checked-out guest records are deleted after 3 years.
