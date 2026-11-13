@@ -353,7 +353,7 @@ class ApiTests(TransactionTestCase):
             events.sync_all()
 
         kinds = dict(ActivityLog.objects.values_list("activity_type", "title"))
-        self.assertEqual(kinds["failed_attempt"], "Unknown fingerprint")
+        self.assertEqual(kinds["failed_attempt"], "Wrong fingerprint alarm")
         self.assertEqual(kinds["tamper_alert"], "Tamper alert")
         self.assertEqual(EntryLog.objects.filter(result="failed").count(), 1)
         self.lock.refresh_from_db()
@@ -361,10 +361,16 @@ class ApiTests(TransactionTestCase):
 
     def test_alarm_classification(self):
         self.assertEqual(events._alarm_kind("alarm_lock", "wrong_password")[0], "failed_attempt")
-        self.assertEqual(events._alarm_kind("alarm_lock", "wrong_card")[1], "Unknown card")
+        self.assertEqual(events._alarm_kind("alarm_lock", "wrong_card")[1], "Wrong NFC / card alarm")
         self.assertEqual(events._alarm_kind("hijack", True)[0], "duress_alarm")
         self.assertEqual(events._alarm_kind("doorbell", True)[0], "doorbell")
         self.assertEqual(events._alarm_kind("something_new", 1)[0], "lock_alert")
+        self.assertEqual(events._alarm_kind("alarm_lock", "wrong_card")[1], "Wrong NFC / card alarm")
+        self.assertEqual(events._alarm_kind("alarm_lock", "wrong_finger")[1], "Wrong fingerprint alarm")
+        self.assertEqual(events._alarm_kind("alarm_lock", "wrong_password")[1], "Wrong PIN alarm")
+        # Value only inside a "status" list (some locks): still recognised.
+        item = {"status": [{"code": "alarm_lock", "value": "wrong_card"}], "update_time": 1}
+        self.assertEqual(events._alarm_kind("alarm", None, events._alarm_text(item))[1], "Wrong NFC / card alarm")
 
     def test_sync_endpoint_needs_secret(self):
         self.assertEqual(self.client.post("/api/internal/sync-events/", {}, format="json").status_code, 401)

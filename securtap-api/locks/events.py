@@ -70,12 +70,17 @@ def _user_name(item):
 
 # Tuya alarm values -> (activity_type, title, text). Checked in order.
 ALARM_KINDS = [
-    (("wrong_password", "wrong_pass", "pwd_error"), "failed_attempt", "Failed unlock attempt", "Wrong PIN entered several times"),
-    (("wrong_finger", "finger_error"), "failed_attempt", "Unknown fingerprint", "An unregistered fingerprint was used several times"),
-    (("wrong_card", "card_error"), "failed_attempt", "Unknown card", "An unregistered card was used several times"),
-    (("wrong_face", "face_error"), "failed_attempt", "Unknown face", "An unrecognized face tried to unlock the door"),
-    (("wrong_identity", "wrong_vein", "wrong_palm", "wrong"), "failed_attempt", "Failed unlock attempt",
-     "Someone tried to unlock with an unknown credential"),
+    (("wrong_password", "wrong_pass", "wrong_pwd", "pwd_error", "password_error", "wrong_code", "code_error",
+      "wrong_pin", "pin_error"),
+     "failed_attempt", "Wrong PIN alarm", "A wrong PIN was entered on the keypad"),
+    (("wrong_finger", "finger_error", "wrong_fingerprint", "fingerprint_error", "wrong_fp", "fp_error"),
+     "failed_attempt", "Wrong fingerprint alarm", "An unregistered fingerprint was used"),
+    (("wrong_card", "card_error", "wrong_nfc", "nfc_error", "wrong_rfid", "rfid_error", "wrong_ic", "ic_error",
+      "wrong_tag"),
+     "failed_attempt", "Wrong NFC / card alarm", "An unregistered NFC card or tag was used"),
+    (("wrong_face", "face_error"), "failed_attempt", "Wrong face alarm", "An unrecognized face tried to unlock the door"),
+    (("wrong_identity", "wrong_vein", "wrong_palm", "wrong", "verify_fail", "auth_fail"), "failed_attempt",
+     "Failed unlock attempt", "Someone tried to unlock with an unknown credential"),
     (("hijack", "duress"), "duress_alarm", "Duress code used", "The duress (hijack) code was entered"),
     (("tamper", "pry", "shock", "anti_pry", "destroy"), "tamper_alert", "Tamper alert", "The lock was forced or tampered with"),
     (("doorbell",), "doorbell", "Doorbell pressed", "Someone pressed the doorbell"),
@@ -85,9 +90,25 @@ ALARM_KINDS = [
 ]
 
 
-def _alarm_kind(code, value):
+def _alarm_text(item):
+    """Every code/value/message in a Tuya alarm record, as one lowercase string. Locks
+    differ: the value may sit at the top level, in a "status" object, or in a "status" list."""
+    parts = []
+    for key in ("dp_code", "code", "value", "dp_value", "alarm_message", "alarm_type", "message", "event",
+                "description", "type"):
+        v = item.get(key)
+        if v not in (None, "", [], {}):
+            parts.append(str(v))
+    status = item.get("status")
+    for entry in (status if isinstance(status, list) else [status] if isinstance(status, dict) else []):
+        if isinstance(entry, dict):
+            parts.extend(str(entry.get(k)) for k in ("code", "value") if entry.get(k) not in (None, ""))
+    return " ".join(parts).lower()
+
+
+def _alarm_kind(code, value, extra=""):
     """Return (activity_type, title, text) for a Tuya alarm record."""
-    haystack = f"{code} {value if value is not None else ''}".lower()
+    haystack = f"{code} {value if value is not None else ''} {extra}".lower()
     for needles, kind, title, text in ALARM_KINDS:
         if any(n in haystack for n in needles):
             return kind, title, text
@@ -256,7 +277,9 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
         code = str(item.get("dp_code") or item.get("code") or status_obj.get("code") or "alarm")
         value = item.get("value", item.get("dp_value", status_obj.get("value")))
         rid = item.get("log_id") or item.get("id") or item.get("record_id") or f"{code}|{value}|{t}"
-        kind, kind_title, kind_text = _alarm_kind(code, value)
+        kind, kind_title, kind_text = _alarm_kind(code, value, _alarm_text(item))
+        if kind == "lock_alert":
+            logger.warning("Unrecognised alarm from %s: %s", name, item)  # shows the lock's real codes
         events.append({
             "record_id": f"alarm:{rid}", "time_ms": t, "type": "alert", "method": None, "result": "alert",
             "guest": None, "title": kind_title, "body": f"{name}: {kind_text}.",

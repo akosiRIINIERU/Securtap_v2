@@ -464,7 +464,8 @@ Guests send complaints with the Complaints Google Form. You get a notification
 HOME shows each lock's status and battery, current guests and Recent Activities
 with date and time, for example:
 
-  Door unlocked, Failed attempt, Unknown authentication / tamper alert,
+  Door unlocked, Wrong PIN alarm, Wrong fingerprint alarm, Wrong NFC / card alarm,
+  Wrong face alarm, Tamper alert,
   Door left open, Low battery, Lock offline / online, PIN created / revoked /
   reset, New guest registration, Guest checked in / out, Booking cancelled,
   GCash payment received, Complaint received.
