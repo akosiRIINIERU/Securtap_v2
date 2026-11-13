@@ -34,6 +34,21 @@ const THEMES = [
 ];
 const APP_VERSION = Constants?.expoConfig?.version || '1.0.0';
 
+// How long checked-out / cancelled guest records are kept before automatic deletion.
+const RETENTION_OPTIONS = [
+  { months: 6, label: '6 months' },
+  { months: 12, label: '1 year' },
+  { months: 24, label: '2 years' },
+  { months: 36, label: '3 years', note: 'Recommended (default)' },
+  { months: 60, label: '5 years' },
+];
+
+function retentionLabel(months) {
+  const option = RETENTION_OPTIONS.find((o) => o.months === months);
+  if (option) return option.label;
+  return months % 12 === 0 ? `${months / 12} years` : `${months} months`;
+}
+
 export default function SettingsScreen({ onLogout }) {
   const { colors, themeMode, setThemeMode } = useTheme();
   const s = styles(colors);
@@ -43,6 +58,8 @@ export default function SettingsScreen({ onLogout }) {
   const [notifications, setNotifications] = useState(true);
   const [appLock, setAppLock] = useState(false);
   const [server, setServer] = useState({ state: 'checking' });
+  const [retention, setRetention] = useState(36);
+  const [retentionModal, setRetentionModal] = useState(false);
 
   const [profileModal, setProfileModal] = useState(false);
   const [passwordModal, setPasswordModal] = useState(false);
@@ -60,6 +77,12 @@ export default function SettingsScreen({ onLogout }) {
           const name = data.user.user_metadata?.full_name || '';
           setFullName(name);
           setProfileName(name);
+          const { data: row } = await api
+            .from('admin_settings')
+            .select('guest_data_retention_months')
+            .eq('admin_id', data.user.id)
+            .maybeSingle();
+          if (row?.guest_data_retention_months) setRetention(Number(row.guest_data_retention_months));
         }
       } catch (error) {
         console.error('Load user error:', error);
@@ -186,20 +209,31 @@ export default function SettingsScreen({ onLogout }) {
     }
   };
 
+  const saveRetention = async (months) => {
+    if (!user?.id) return;
+    setSaving(true);
+    try {
+      const { error } = await api
+        .from('admin_settings')
+        .upsert({ admin_id: user.id, guest_data_retention_months: months }, { onConflict: 'admin_id' });
+      if (error) throw error;
+      setRetention(months);
+      setRetentionModal(false);
+    } catch (error) {
+      Alert.alert('Could not save', getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const showPrivacy = () =>
     Alert.alert(
       'Privacy & data',
       `${APP_NAME} stores accounts, properties, locks, guests, payments and door activity on the private ${APP_NAME} ` +
         'server. API keys stay on the server, never in the app.\n\n' +
-        'Checked-out guest records are deleted automatically after the retention period (default 3 years). ' +
+        `Checked-out guest records are deleted automatically after ${retentionLabel(retention)} (Settings > Data retention). ` +
         'Door PINs never appear in notifications or the activity history.'
     );
-
-  const confirmLogout = () =>
-    Alert.alert('Log out?', `You will need your email and password to sign in to ${APP_NAME} again.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log Out', style: 'destructive', onPress: onLogout },
-    ]);
 
   // ---- UI pieces --------------------------------------------------------
 
@@ -284,6 +318,25 @@ export default function SettingsScreen({ onLogout }) {
           payments and complaints.
         </Text>
 
+        {/* Guest data */}
+        <Text style={s.section}>GUEST DATA</Text>
+        <View style={s.card}>
+          <Row
+            icon="time-outline"
+            tint={colors.info}
+            title="Data retention"
+            subtitle={`Past guest records are deleted after ${retentionLabel(retention)}`}
+            onPress={() => setRetentionModal(true)}
+            right={
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={s.rowValue}>{retentionLabel(retention)}</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </View>
+            }
+            last
+          />
+        </View>
+
         {/* Appearance */}
         <Text style={s.section}>APPEARANCE</Text>
         <View style={[s.card, s.segment]}>
@@ -328,11 +381,6 @@ export default function SettingsScreen({ onLogout }) {
             last
           />
         </View>
-
-        <TouchableOpacity style={s.logout} onPress={confirmLogout} accessibilityRole="button">
-          <Ionicons name="log-out-outline" size={20} color={colors.danger} />
-          <Text style={s.logoutText}>Log Out</Text>
-        </TouchableOpacity>
       </ScrollView>
 
       {/* Profile sheet */}
@@ -348,6 +396,34 @@ export default function SettingsScreen({ onLogout }) {
         />
         <Text style={s.sheetHint}>Signed in as {user?.email || '—'}</Text>
         <PrimaryButton colors={colors} busy={saving} label="Save" onPress={saveProfile} />
+      </Sheet>
+
+      {/* Data retention sheet */}
+      <Sheet visible={retentionModal} onClose={() => setRetentionModal(false)} colors={colors} title="Data retention">
+        <Text style={s.sheetHint}>
+          How long checked-out and cancelled guest records are kept. After that they are deleted automatically.
+          The new period applies to guests checked out from now on. You can still delete a single record any
+          time from Guests &gt; Past Guests.
+        </Text>
+        {RETENTION_OPTIONS.map((o) => {
+          const active = retention === o.months;
+          return (
+            <TouchableOpacity
+              key={o.months}
+              style={[s.option, active && s.optionActive]}
+              onPress={() => saveRetention(o.months)}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={s.optionTitle}>{o.label}</Text>
+                {o.note ? <Text style={s.optionNote}>{o.note}</Text> : null}
+              </View>
+              {active ? <Ionicons name="checkmark-circle" size={22} color={colors.success} /> : null}
+            </TouchableOpacity>
+          );
+        })}
       </Sheet>
 
       {/* Password sheet */}
@@ -444,6 +520,14 @@ const styles = (c) =>
     rowTitle: { fontSize: 16, fontWeight: '700', color: c.text },
     rowSubtitle: { fontSize: 13, color: c.secondaryText, marginTop: 2 },
     dot: { width: 10, height: 10, borderRadius: 5 },
+    rowValue: { fontSize: 14, fontWeight: '700', color: c.secondaryText },
+    option: {
+      flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 14, marginTop: 8,
+      borderWidth: 1.5, borderColor: c.border,
+    },
+    optionActive: { borderColor: c.success, backgroundColor: c.successSoft },
+    optionTitle: { fontSize: 16, fontWeight: '700', color: c.text },
+    optionNote: { fontSize: 13, color: c.secondaryText, marginTop: 2 },
 
     segment: { flexDirection: 'row', padding: 5, gap: 5 },
     segmentItem: {

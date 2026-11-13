@@ -2287,19 +2287,6 @@ export default function GuestsScreen() {
 
       <View style={styles.header}>
 
-        <Pressable
-          style={styles.headerIconButton}
-          onPress={() =>
-            setDrawerVisible(true)
-          }
-        >
-          <Ionicons
-            name="menu-outline"
-            size={24}
-            color={colors.text}
-          />
-        </Pressable>
-
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>
             Guests
@@ -2552,9 +2539,9 @@ export default function GuestsScreen() {
           )
       )}
 
-      {renderRetentionModal()}
+      {/* Data retention is set in More > Settings. */}
 
-      {renderDrawer()}
+
 
     </View>
   );

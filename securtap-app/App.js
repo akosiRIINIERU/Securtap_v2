@@ -1,4 +1,4 @@
-import { StyleSheet, View, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
+import { Alert, StyleSheet, View, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -28,13 +28,20 @@ const Tab = createBottomTabNavigator();
 const MORE_ITEMS = [
   { route: 'EntryLogs', icon: 'document-text-outline', title: 'Entry Logs', text: 'Every door event: unlocks, denied attempts, alerts' },
   { route: 'Complaints', icon: 'chatbox-ellipses-outline', title: 'Complaints', text: 'Guest concerns from the complaints form' },
-  { route: 'Settings', icon: 'settings-outline', title: 'Settings', text: 'Profile, app lock, notifications, theme' },
+  { route: 'Settings', icon: 'settings-outline', title: 'Settings', text: 'Profile, app lock, notifications, data retention, theme' },
 ];
 
 const MoreStack = createNativeStackNavigator();
 
-function MoreMenuScreen({ navigation }) {
+function MoreMenuScreen({ navigation, onLogout }) {
   const { colors } = useTheme();
+
+  const confirmLogout = () =>
+    Alert.alert('Log out?', `You will need your email and password to sign in to ${APP_NAME} again.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log Out', style: 'destructive', onPress: onLogout },
+    ]);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: 20 }}>
       <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text, marginTop: 8 }}>More</Text>
@@ -64,6 +71,19 @@ function MoreMenuScreen({ navigation }) {
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </TouchableOpacity>
       ))}
+
+      <TouchableOpacity
+        onPress={confirmLogout}
+        accessibilityRole="button"
+        style={{
+          marginTop: 'auto', marginBottom: 90, height: 54, borderRadius: 16, borderWidth: 1.5,
+          borderColor: colors.danger, backgroundColor: colors.dangerSoft,
+          flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+        }}
+      >
+        <Ionicons name="log-out-outline" size={21} color={colors.danger} />
+        <Text style={{ color: colors.danger, fontSize: 16, fontWeight: '800' }}>Log Out</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -105,7 +125,9 @@ function MainAppTabs({ onLogout }) {
       <Tab.Screen name="More">
         {() => (
           <MoreStack.Navigator screenOptions={{ headerShown: false }}>
-            <MoreStack.Screen name="MoreMenu" component={MoreMenuScreen} />
+            <MoreStack.Screen name="MoreMenu">
+              {(props) => <MoreMenuScreen {...props} onLogout={onLogout} />}
+            </MoreStack.Screen>
             <MoreStack.Screen name="EntryLogs" component={EntryLogsScreen} />
             <MoreStack.Screen name="Complaints" component={ComplaintsScreen} />
             <MoreStack.Screen name="Settings">

@@ -407,8 +407,8 @@ H. DATA RETENTION
   deleted automatically. Past Guests shows the days remaining.
   To remove one booking sooner, open the past guest > "Delete record" > Delete.
   This cannot be undone. The retention
-  period can be changed in the Guests screen menu > "Data Retention" (6, 12, 24
-  or 36 months).
+  period can be changed in More > Settings > Data retention (6 months, 1, 2, 3 or
+  5 years; default 3 years).
 
 
 ===============================================================================
@@ -526,8 +526,12 @@ MORE > Settings:
   Appearance        Light, Dark, or System (follows the phone's setting).
   Server            Shows whether the SecurTap server is online and how fast it
                     answers. Tap to check again.
+  Data retention    How long checked-out / cancelled guest records are kept
+                    before automatic deletion: 6 months, 1, 2, 3 or 5 years
+                    (default 3 years). Applies to guests checked out from now on.
   Privacy & data    What is stored and for how long.
-  Log Out           Signs you out of this phone.
+
+  Log Out is on the MORE page (below Settings): it signs you out of this phone.
 
 
 ===============================================================================
@@ -723,7 +727,7 @@ NOTIFICATIONS
   - PINs are never shown in notifications or activity history.
   - Receipt screenshots are stored in the owner's Google Drive and open only for
     the owner.
-  - Do not share your SecurTap password. Use "Log Out" on shared phones.
+  - Do not share your SecurTap password. Use "Log Out" (MORE page) on shared phones.
 
 
 ===============================================================================
@@ -746,8 +750,9 @@ NOTIFICATIONS
   Mark payment .............. GUESTS > guest > Mark paid / Mark unpaid
   View complaints ........... GUESTS > Complaints, or MORE > Complaints
   Clear activities .......... HOME > Recent Activities > Clear
-  Change password ........... MORE > Settings > Change Password
-  Log out ................... MORE > Settings > Log Out
+  Change password ........... MORE > Settings > Change password
+  Data retention ............ MORE > Settings > Data retention
+  Log out ................... MORE > Log Out
 
   Automatic timeline for one guest:
     Registers (form) -> confirmation email (+ GCash QR email)
