@@ -80,8 +80,10 @@ What happens:
   (`PIN_SEND_MINUTES_BEFORE`, default 0, sends it earlier). The server creates a new PIN on the guest's lock(s), valid
   until their check-out time, and the script emails it **from your Gmail**. A guest checked in early with the Check In
   button gets a PIN that works right away. Each guest gets it once. If a PIN can't be created (no lock, lock offline), you get an email. Set `AUTO_SEND_PINS=false` to turn this off.
-- **Check-out:** checking a guest out in the app (including **Check Out Early**) deletes their PIN from the lock right
-  away. Guests still checked in 30 minutes after their booked check-out are checked out automatically (needs the
+- **Check-out:** checking a guest out (in the app, **Check Out Early**, or automatically) **resets all PINs** on the
+  guest's door(s): every temporary PIN on the lock is deleted, including old or manually made ones, so no earlier PIN
+  keeps working. PINs of other guests still staying (e.g. a shared front door) are kept, and the lock's own master
+  code is not touched. Set `RESET_PINS_ON_CHECKOUT=false` on Render to delete only the guest's own PIN. Guests still checked in 30 minutes after their booked check-out are checked out automatically (needs the
   server check from step 3: Apps Script or cron-job.org). Checked-out guest records are deleted after 3 years.
 - **Automatic check-in:** reserved guests move to Checked In at their check-in time (needs the server check from
   step 3). The Check In button still works for early arrivals.

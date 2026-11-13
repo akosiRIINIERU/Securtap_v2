@@ -146,6 +146,66 @@ def revoke_guest_pins(guest, token=None):
     return len(revoked), failed
 
 
+def reset_lock_pins(lock, token, keep_tuya_ids=()):
+    """Delete every temporary PIN on the lock (the ones Tuya lists, including PINs made
+    outside the app) except keep_tuya_ids. The lock's own admin/master code is not a
+    temporary PIN and is not touched. Returns (deleted, failed)."""
+    keep = {str(k) for k in keep_tuya_ids if k}
+    try:
+        on_lock = pins.list_tuya_pins(lock.device_id, token)
+    except Exception:
+        logger.exception("Listing PINs on %s failed; deleting the PINs the app knows about", lock.lock_name)
+        on_lock = None
+
+    deleted, failed_ids = 0, set()
+    if on_lock is None:
+        rows = LockPasscode.objects.filter(lock_id=lock.id, status="active").exclude(tuya_password_id__isnull=True)
+        targets = {r.tuya_password_id for r in rows} - keep
+    else:
+        targets = {
+            str(p.get("id")) for p in on_lock
+            if p.get("id") is not None
+            and pins._phase(p) not in pins.PHASE_GONE and pins._phase(p) != pins.PHASE_PENDING_DELETE
+        } - keep
+
+    for tuya_id in targets:
+        try:
+            pins.delete_tuya_pin(lock.device_id, token, tuya_id)
+            deleted += 1
+        except Exception:
+            failed_ids.add(tuya_id)
+            logger.exception("Could not delete PIN %s from %s", tuya_id, lock.lock_name)
+
+    LockPasscode.objects.filter(lock_id=lock.id, status="active").exclude(
+        tuya_password_id__in=keep | failed_ids
+    ).update(status="revoked", updated_at=_now())
+    return deleted, len(failed_ids)
+
+
+def reset_pins_after_checkout(guest, token=None):
+    """At check-out: wipe all PINs on the guest's door(s), so no old PIN keeps working.
+    PINs of other guests who are still staying (e.g. on a shared front door) are kept.
+    Returns (deleted, failed, locks_reset)."""
+    lock_ids = {l.id for l in guest_locks(guest)}
+    lock_ids |= set(LockPasscode.objects.filter(guest_id=guest.id, status="active").values_list("lock_id", flat=True))
+    locks = [l for l in SmartLock.objects.filter(id__in=lock_ids) if l.device_id]
+    if not locks:
+        return 0, 0, []
+
+    staying = Guest.objects.filter(status__in=ACTIVE, check_out__gt=_now()).exclude(id=guest.id).values_list("id", flat=True)
+    deleted = failed = 0
+    names = []
+    for lock in locks:
+        keep = LockPasscode.objects.filter(
+            lock_id=lock.id, status="active", guest_id__in=list(staying)
+        ).values_list("tuya_password_id", flat=True)
+        token = token or tuya.get_access_token()
+        d, f = reset_lock_pins(lock, token, keep)
+        deleted, failed = deleted + d, failed + f
+        names.append(lock.lock_name or "Door")
+    return deleted, failed, names
+
+
 # ---------------------------------------------------------------------------
 # Check-out
 # ---------------------------------------------------------------------------
@@ -163,20 +223,30 @@ def checkout_guest(guest, mode="manual", token=None):
     guest.updated_at = now
     guest.save(update_fields=["status", "check_out_date", "archived_at", "deletion_scheduled_at", "updated_at"])
 
+    reset_names = []
     try:
-        revoked, failed = revoke_guest_pins(guest, token)
+        if settings.RESET_PINS_ON_CHECKOUT:
+            revoked, failed, reset_names = reset_pins_after_checkout(guest, token)
+            # Anything of this guest's that was not on a reachable lock.
+            r2, f2 = revoke_guest_pins(guest, token)
+            revoked, failed = revoked + r2, failed + f2
+        else:
+            revoked, failed = revoke_guest_pins(guest, token)
     except Exception:
-        logger.exception("Revoking PINs at check-out failed")
+        logger.exception("Removing PINs at check-out failed")
         revoked, failed = 0, 1
 
     name = guest_name(guest)
     title = {"early": "Early check-out", "auto": "Guest checked out automatically"}.get(mode, "Guest checked out")
-    pin_text = f" {revoked} PIN(s) revoked." if revoked else ""
+    if reset_names:
+        pin_text = f" All PINs on {', '.join(reset_names)} were reset ({revoked} deleted)."
+    else:
+        pin_text = f" {revoked} PIN(s) revoked." if revoked else ""
     if failed:
         pin_text += f" {failed} PIN(s) could not be removed from the lock; they expire at the booked check-out time."
     _activity(prop, guest, "guest_checked_out", title, f"{name} checked out.{pin_text}", status=mode)
 
-    return {"revoked": revoked, "failed": failed, "retentionMonths": months,
+    return {"revoked": revoked, "failed": failed, "retentionMonths": months, "resetLocks": reset_names,
             "deletionScheduledAt": guest.deletion_scheduled_at.isoformat()}
 
 

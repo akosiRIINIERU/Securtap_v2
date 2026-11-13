@@ -114,6 +114,7 @@ UNLOCKED_DISPLAY_SECONDS = env_int("UNLOCKED_DISPLAY_SECONDS", 30)
 
 # ---- Guests ----
 GUEST_RETENTION_MONTHS = env_int("GUEST_RETENTION_MONTHS", 36)        # keep checked-out guests 3 years
+RESET_PINS_ON_CHECKOUT = os.environ.get("RESET_PINS_ON_CHECKOUT", "true").lower() != "false"  # wipe the lock's PINs at check-out
 AUTO_CHECKOUT_GRACE_MINUTES = env_int("AUTO_CHECKOUT_GRACE_MINUTES", 30)  # after the booked check-out time
 
 EVENT_LOOKBACK_MINUTES = env_int("EVENT_LOOKBACK_MINUTES", 15)  # how far back each sync looks

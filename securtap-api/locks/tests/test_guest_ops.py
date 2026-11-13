@@ -186,6 +186,27 @@ class GuestAutomationTests(TransactionTestCase):
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(Guest.objects.get(first_name="Leo").payment_method, "gcash")
 
+    def test_checkout_resets_every_pin_on_the_lock_but_keeps_other_guests(self):
+        now = datetime.now(PH)
+        leaving = self.guest(now - timedelta(days=1), now + timedelta(hours=1), status="checked_in")
+        staying = self.guest(now - timedelta(days=1), now + timedelta(days=3), status="checked_in",
+                             first_name="Ana", booking_reference="SEC-2")
+        LockPasscode.objects.create(lock_id=self.lock.id, property_id=self.prop.id, guest_id=staying.id,
+                                    passcode="111111", status="active", tuya_password_id="STAY")
+        LockPasscode.objects.create(lock_id=self.lock.id, property_id=self.prop.id, guest_id=leaving.id,
+                                    passcode="222222", status="active", tuya_password_id="LEAVE")
+        # On the lock: both guests' PINs, an old manual PIN and one the app never knew about.
+        self.tuya.on_lock.extend([{"id": "STAY", "phase": 2}, {"id": "LEAVE", "phase": 2},
+                                  {"id": "OLD", "phase": 2}, {"id": "UNKNOWN", "phase": 1}, {"id": "GONE", "phase": 0}])
+
+        result = guest_ops.checkout_guest(leaving, mode="manual")
+        self.assertEqual(sorted(self.tuya.deleted_ids()), ["LEAVE", "OLD", "UNKNOWN"])
+        self.assertEqual(result["resetLocks"], ["Front door"])
+        self.assertEqual([p["id"] for p in self.tuya.on_lock], ["STAY", "GONE"])
+        self.assertEqual(LockPasscode.objects.get(tuya_password_id="STAY").status, "active")
+        self.assertEqual(LockPasscode.objects.get(tuya_password_id="LEAVE").status, "revoked")
+        self.assertTrue(ActivityLog.objects.filter(description__contains="were reset").exists())
+
     def test_retention_follows_admin_setting(self):
         AdminSettings.objects.create(admin_id=self.admin.id, guest_data_retention_months=12)
         now = datetime.now(PH)

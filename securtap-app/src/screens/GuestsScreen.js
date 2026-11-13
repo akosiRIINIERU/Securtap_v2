@@ -976,9 +976,11 @@ export default function GuestsScreen() {
 
     const months = data?.retentionMonths || retentionMonths;
     const years = months % 12 === 0 ? `${months / 12} year${months === 12 ? '' : 's'}` : `${months} months`;
-    const pinText = data?.revoked
-      ? `\n\n${data.revoked} door PIN${data.revoked === 1 ? '' : 's'} deleted from the lock.`
-      : '';
+    const pinText = data?.resetLocks?.length
+      ? `\n\nAll PINs on ${data.resetLocks.join(', ')} were reset (${data.revoked || 0} deleted). The next guest gets a new PIN at their check-in time.`
+      : data?.revoked
+        ? `\n\n${data.revoked} door PIN${data.revoked === 1 ? '' : 's'} deleted from the lock.`
+        : '';
     const failText = data?.failed
       ? `\n\n${data.failed} PIN(s) could not be removed now (lock offline?). They stop working at the booked check-out time.`
       : '';
