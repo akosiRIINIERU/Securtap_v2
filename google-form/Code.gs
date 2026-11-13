@@ -617,8 +617,22 @@ function onGuestSubmit(e) {
     paymentMethod: a[GUEST_Q.payment] ? (isGcash_(a[GUEST_Q.payment]) ? 'gcash' : 'cash') : null,
     notes: notes.join('\n')
   };
+
+  // Overnight stay entered with the same date (e.g. in 5:00 PM, out 5:30 AM): Google Forms
+  // cannot compare questions, so assume the guest means the next morning.
+  var movedCheckout = false;
+  if (payload.checkIn && payload.checkOut && payload.checkOut.slice(0, 10) === payload.checkIn.slice(0, 10) &&
+      new Date(payload.checkOut) <= new Date(payload.checkIn)) {
+    payload.checkOut = nextDay_(payload.checkOut);
+    movedCheckout = true;
+  }
+
   var who = payload.firstName + ' ' + payload.lastName;
   var result = post_('/api/guest-registration/', payload, 'guest registration for ' + who);
+  if (!result && lastPostError_ && payload.email) {
+    tellGuestRegistrationFailed_(payload, lastPostError_.message);
+    return;
+  }
   if (!result || !result.bookingReference || !payload.email) return;
 
   emailGuest_(
@@ -627,7 +641,9 @@ function onGuestSubmit(e) {
     'Hi ' + payload.firstName + ',\n\n' +
     'Thank you for registering. Your booking reference is:\n\n    ' + result.bookingReference + '\n\n' +
     'Check-in: ' + formatLocal_(payload.checkIn) + '\n' +
-    'Check-out: ' + formatLocal_(payload.checkOut) + '\n\n' +
+    'Check-out: ' + formatLocal_(payload.checkOut) + '\n' +
+    (movedCheckout ? '(Your check-out time was earlier than check-in on the same day, so we set it to the ' +
+      'next day. If that is wrong, reply to this email.)\n' : '') + '\n' +
     'Your door PIN will be emailed to you a few minutes before your check-in time. ' +
     'It works until your check-out time.\n\n' +
     (payload.paymentMethod === 'gcash'
@@ -636,6 +652,33 @@ function onGuestSubmit(e) {
     setting_('PROPERTY_NAME')
   );
   if (payload.paymentMethod === 'gcash') sendGcashEmail_(payload, result.bookingReference);
+}
+
+// "2026-11-13T05:30:00+08:00" -> "2026-11-14T05:30:00+08:00"
+function nextDay_(iso) {
+  var parts = iso.slice(0, 10).split('-');
+  var d = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10) + 1));
+  var date = d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+  return date + iso.slice(10);
+}
+
+// The registration was rejected (e.g. check-out before check-in): the guest would otherwise
+// never know, because the form already said "Thank you".
+function tellGuestRegistrationFailed_(payload, reason) {
+  var link = '';
+  try {
+    var id = optional_('GUEST_FORM_ID');
+    if (id) link = FormApp.openById(id).getPublishedUrl();
+  } catch (ignore) {}
+  emailGuest_(payload.email, 'Action needed: your booking at ' + setting_('PROPERTY_NAME') + ' was not saved',
+    'Hi ' + (payload.firstName || '') + ',\n\n' +
+    'We could not save your registration:\n\n    ' + reason + '\n\n' +
+    'You entered:\n' +
+    'Check-in: ' + formatLocal_(payload.checkIn) + '\n' +
+    'Check-out: ' + formatLocal_(payload.checkOut) + '\n\n' +
+    'Please fill in the form again' + (link ? ':\n' + link : '.') + '\n\n' +
+    'Tip: check-out must be after check-in. For an overnight stay, choose the next day as the check-out date.\n\n' +
+    setting_('PROPERTY_NAME'));
 }
 
 // The guest sent their GCash reference number (and maybe a screenshot) with the payment form.
@@ -708,7 +751,10 @@ function onComplaintSubmit(e) {
 // Sends the data to the SecurTap server. The free Render server may be asleep,
 // so it retries a few times. Returns the parsed reply, or null on failure
 // (the script owner gets an email explaining what went wrong).
+var lastPostError_ = null; // { code, message } of the last rejected request
+
 function post_(path, payload, what) {
+  lastPostError_ = null;
   var maxAttempts = parseInt(setting_('MAX_ATTEMPTS'), 10);
   var delayMs = parseInt(setting_('RETRY_DELAY_SECONDS'), 10) * 1000;
   var lastError = '';
@@ -726,7 +772,12 @@ function post_(path, payload, what) {
       var text = res.getContentText();
       if (code === 200 || code === 201) return JSON.parse(text);
       lastError = 'HTTP ' + code + ': ' + text;
-      if (code >= 400 && code < 500) break; // the data was rejected; retrying will not help
+      if (code >= 400 && code < 500) {
+        var message = text;
+        try { message = JSON.parse(text).error || text; } catch (ignore) {}
+        lastPostError_ = { code: code, message: message };
+        break; // the data was rejected; retrying will not help
+      }
     } catch (err) {
       lastError = String(err);
     }
