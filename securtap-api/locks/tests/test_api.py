@@ -488,3 +488,45 @@ class GuestFormTests(TransactionTestCase):
         self.assertEqual(self.post(self.good(checkOut="2026-11-01T00:00:00Z")).status_code, 400)
         self.assertEqual(self.post(self.good(email="nope")).status_code, 400)
         self.assertEqual(self.post(self.good(propertyId=str(uuid.uuid4()))).status_code, 404)
+
+
+from django.test import SimpleTestCase  # noqa: E402
+
+
+@override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET="secret", TUYA_API_BASE_URL="https://tuya.test")
+class TuyaSigningTests(SimpleTestCase):
+    def test_query_parameters_are_sorted_for_the_signature(self):
+        self.assertEqual(
+            tuya.canonical_url("/v1.0/devices/x/door-lock/open-logs?page_no=1&page_size=20&start_time=5&end_time=9"),
+            "/v1.0/devices/x/door-lock/open-logs?end_time=9&page_no=1&page_size=20&start_time=5",
+        )
+        self.assertEqual(tuya.canonical_url("/v1.0/token?grant_type=1"), "/v1.0/token?grant_type=1")
+        self.assertEqual(tuya.canonical_url("/v1.0/devices/x"), "/v1.0/devices/x")
+
+    def test_sent_url_matches_the_signed_url(self):
+        import hashlib
+        import hmac as _hmac
+
+        sent = {}
+
+        class Resp:
+            status_code = 200
+            ok = True
+
+            def json(self):
+                return {"success": True, "result": []}
+
+        def fake_request(method, url, headers=None, data=None, timeout=None):
+            sent.update(url=url, headers=headers)
+            return Resp()
+
+        with mock.patch.object(tuya.requests, "request", fake_request):
+            tuya.request("GET", "/v1.0/devices/x/door-lock/open-logs?page_no=1&start_time=5&end_time=9", "tok")
+
+        path = "/v1.0/devices/x/door-lock/open-logs?end_time=9&page_no=1&start_time=5"
+        self.assertEqual(sent["url"], "https://tuya.test" + path)
+        h = sent["headers"]
+        string_to_sign = "\n".join(["GET", hashlib.sha256(b"").hexdigest(), "", path])
+        expected = _hmac.new(b"secret", ("id" + "tok" + h["t"] + h["nonce"] + string_to_sign).encode(),
+                             hashlib.sha256).hexdigest().upper()
+        self.assertEqual(h["sign"], expected)

@@ -65,7 +65,19 @@ def encode_id(device_id):
     return quote(device_id, safe="")
 
 
+def canonical_url(path_and_query):
+    """Tuya signs the URL with its query parameters sorted by name
+    ("?b=2&a=1" must be signed as "?a=1&b=2"), otherwise it answers 1004
+    "sign invalid". Values are kept exactly as written."""
+    path, sep, query = path_and_query.partition("?")
+    if not sep or not query:
+        return path
+    pairs = [p for p in query.split("&") if p]
+    return path + "?" + "&".join(sorted(pairs, key=lambda p: p.split("=", 1)[0]))
+
+
 def request(method, path_and_query, access_token=None, body=None):
+    path_and_query = canonical_url(path_and_query)  # the signed URL and the sent URL must match
     timestamp = str(int(time.time() * 1000))
     nonce = str(uuid.uuid4())
 
