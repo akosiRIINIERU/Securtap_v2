@@ -22,6 +22,8 @@ export default function SignUpScreen({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   // Set after a successful sign-up: shows the code entry screen.
   const [pendingEmail, setPendingEmail] = useState('');
@@ -241,10 +243,20 @@ export default function SignUpScreen({
               placeholderTextColor="#888"
               value={password}
               onChangeText={setPassword}
-              secureTextEntry
+              secureTextEntry={!showPassword}
               autoCapitalize="none"
+              autoCorrect={false}
               editable={!loading}
             />
+            <TouchableOpacity
+              onPress={() => setShowPassword(!showPassword)}
+              disabled={loading}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+            >
+              <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={21} color="#777" />
+            </TouchableOpacity>
           </View>
 
           {/* Confirm Password */}
@@ -265,10 +277,20 @@ export default function SignUpScreen({
               placeholderTextColor="#888"
               value={confirmPassword}
               onChangeText={setConfirmPassword}
-              secureTextEntry
+              secureTextEntry={!showConfirm}
               autoCapitalize="none"
+              autoCorrect={false}
               editable={!loading}
             />
+            <TouchableOpacity
+              onPress={() => setShowConfirm(!showConfirm)}
+              disabled={loading}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={showConfirm ? 'Hide password' : 'Show password'}
+            >
+              <Ionicons name={showConfirm ? 'eye-off-outline' : 'eye-outline'} size={21} color="#777" />
+            </TouchableOpacity>
           </View>
 
           <Text style={styles.requirement}>
