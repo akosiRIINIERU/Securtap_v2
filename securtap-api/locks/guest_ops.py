@@ -79,8 +79,9 @@ def issue_guest_pin(guest, token):
     Returns {"pin", "locks": [names], "failed": [{"lock", "error"}], "validFrom", "validUntil"}.
     "pin" is None when no lock accepted it.
     """
-    # A guest checked in early (Check In button) gets a PIN that works right away.
-    start = _now() if guest.status == "checked_in" else guest.check_in
+    # The PIN works from the moment it is sent: a few minutes before check-in (so a guest
+    # arriving slightly early is not stuck at the door), or right away after an early Check In.
+    start = min(_now(), guest.check_in) if guest.check_in else _now()
     window = pins.resolve_window(start, guest.check_out)
     if not window:
         return {"pin": None, "locks": [], "failed": [{"lock": None, "error": "Check-out must be after check-in."}]}

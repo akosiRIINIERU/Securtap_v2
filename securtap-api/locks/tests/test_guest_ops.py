@@ -71,6 +71,15 @@ class GuestAutomationTests(TransactionTestCase):
         pins = self.due_pins().json()["pins"]
         self.assertEqual([p["guestId"] for p in pins], [str(g.id)])
 
+    def test_pin_is_sent_minutes_before_check_in_and_works_on_arrival(self):
+        now = datetime.now(PH)
+        g = self.guest(now + timedelta(minutes=8), now + timedelta(days=1))
+        self.assertEqual(self.due_pins(minutes=5).json()["pins"], [])       # 8 min away: too early for 5
+        pins = self.due_pins(minutes=10).json()["pins"]                     # script asks 5 + 5 ahead
+        self.assertEqual([p["guestId"] for p in pins], [str(g.id)])
+        row = LockPasscode.objects.get(guest_id=g.id)
+        self.assertLessEqual(row.valid_from, datetime.now(timezone.utc) + timedelta(seconds=5))
+
     def test_early_manual_check_in_gets_a_pin_that_works_now(self):
         now = datetime.now(PH)
         g = self.guest(now + timedelta(hours=5), now + timedelta(days=1), status="checked_in")

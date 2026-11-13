@@ -77,7 +77,7 @@ What happens:
 - **Complaints** -> the complaint appears in the app under More > Complaints, admins get a push ("Urgent complaint" for
   high urgency), it shows in Recent Activities, and the guest gets an email with a reference number.
 - **PIN at check-in time:** every 5 minutes the script asks the server which guests' check-in time has arrived
-  (`PIN_SEND_MINUTES_BEFORE`, default 0, sends it earlier). The server creates a new PIN on the guest's lock(s), valid
+  (the PIN goes out 5 to 10 minutes before check-in; `PIN_SEND_MINUTES_BEFORE`, default 5). The server creates a new PIN on the guest's lock(s), valid
   until their check-out time, and the script emails it **from your Gmail**. A guest checked in early with the Check In
   button gets a PIN that works right away. Each guest gets it once. If a PIN can't be created (no lock, lock offline), you get an email. Set `AUTO_SEND_PINS=false` to turn this off.
 - **Check-out:** checking a guest out (in the app, **Check Out Early**, or automatically) **resets all PINs** on the

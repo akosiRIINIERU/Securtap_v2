@@ -16,8 +16,9 @@
  *        PROPERTY_NAME      shown on the forms, e.g. "Casa Verde Villas" (default "SecurTap")
  *        SEND_GUEST_EMAIL   "false" to stop emailing guests their reference number
  *        AUTO_SEND_PINS     "false" to stop emailing guests their door PIN at check-in time
- *        PIN_SEND_MINUTES_BEFORE  send the PIN this many minutes before the check-in time (default 0 =
- *                           at check-in time; checked every 5 minutes). Early Check In in the app sends it now.
+ *        PIN_SEND_MINUTES_BEFORE  email the PIN at least this many minutes before the check-in time
+ *                           (default 5). Checked every 5 minutes, so it arrives 5-10 minutes early and works
+ *                           as soon as it arrives. Early Check In in the app sends it right away.
  *        SYNC_SECRET        same value as SYNC_SECRET on Render. When set, this script also runs the
  *                           server's regular check (door events, alerts, automatic check-out) and keeps
  *                           the free Render server awake, so no cron-job.org account is needed.
@@ -48,7 +49,7 @@ var DEFAULTS = {
   PROPERTY_NAME: 'SecurTap',
   SEND_GUEST_EMAIL: 'true',
   AUTO_SEND_PINS: 'true',
-  PIN_SEND_MINUTES_BEFORE: '0',
+  PIN_SEND_MINUTES_BEFORE: '5',
   SYNC_EVERY_MINUTES: '5',
   TIMEZONE_OFFSET: '+08:00', // Philippines / Singapore
   CHECK_IN_TIME: '14:00:00',
@@ -160,10 +161,9 @@ function setupForms() {
   ScriptApp.newTrigger('onPaymentSubmit').forForm(paymentForm).onFormSubmit().create();
   if (setting_('AUTO_SEND_PINS') !== 'false') {
     // Every 5 minutes: create and email the door PIN for guests whose check-in time has come.
-    ScriptApp.newTrigger('sendDuePins').timeBased().everyMinutes(5).create();
-    var before = parseInt(setting_('PIN_SEND_MINUTES_BEFORE'), 10) || 0;
-    Logger.log('Check-in PIN emails: ON (checked every 5 minutes, sent ' +
-      (before ? before + ' minutes before' : 'at') + ' the check-in time)');
+    ScriptApp.newTrigger('sendDuePins').timeBased().everyMinutes(PIN_CHECK_EVERY_MINUTES_).create();
+    Logger.log('Check-in PIN emails: ON (sent ' + pinLeadMinutes_() + ' minutes before the check-in time, ' +
+      'checked every ' + PIN_CHECK_EVERY_MINUTES_ + ' minutes)');
   }
   if (optional_('SYNC_SECRET')) {
     var every = syncMinutes_();
@@ -628,7 +628,8 @@ function onGuestSubmit(e) {
     'Thank you for registering. Your booking reference is:\n\n    ' + result.bookingReference + '\n\n' +
     'Check-in: ' + formatLocal_(payload.checkIn) + '\n' +
     'Check-out: ' + formatLocal_(payload.checkOut) + '\n\n' +
-    'Your door PIN will be emailed to you at your check-in time. It works until your check-out time.\n\n' +
+    'Your door PIN will be emailed to you a few minutes before your check-in time. ' +
+    'It works until your check-out time.\n\n' +
     (payload.paymentMethod === 'gcash'
       ? 'Payment: GCash. Our GCash QR code is in a separate email.\n\n'
       : payload.paymentMethod === 'cash' ? 'Payment: face to face (cash) when you arrive.\n\n' : '') +
@@ -667,7 +668,7 @@ function onPaymentSubmit(e) {
     'Hi ' + (result.firstName || '') + ',\n\n' +
     'Thank you! We received your GCash payment proof for booking ' + result.bookingReference + '.\n' +
     'Reference number: ' + payload.referenceNumber + '\n\n' +
-    'Your booking is marked as paid. Your door PIN will be emailed at your check-in time.\n\n' +
+    'Your booking is marked as paid. Your door PIN will be emailed a few minutes before your check-in time.\n\n' +
     setting_('PROPERTY_NAME'));
 }
 
@@ -751,10 +752,19 @@ function post_(path, payload, what) {
 // Runs every 5 minutes (installed by setupForms). When a guest's check-in time arrives
 // (or they are checked in early in the app), the server creates a new PIN on their door
 // locks, valid until check-out, and this script emails it from your Gmail. Once per guest.
+var PIN_CHECK_EVERY_MINUTES_ = 5;
+
+function pinLeadMinutes_() {
+  var n = parseInt(setting_('PIN_SEND_MINUTES_BEFORE'), 10);
+  return isNaN(n) || n < 0 ? 5 : n;
+}
+
 function sendDuePins() {
   if (setting_('AUTO_SEND_PINS') === 'false') return;
+  // Ask a little further ahead than the lead time, because this only runs every few
+  // minutes: the PIN then always arrives at least PIN_SEND_MINUTES_BEFORE early, never late.
   var result = post_('/api/internal/guest-pins/', {
-    minutesBefore: parseInt(setting_('PIN_SEND_MINUTES_BEFORE'), 10) || 0
+    minutesBefore: pinLeadMinutes_() + PIN_CHECK_EVERY_MINUTES_
   }, 'check-in PINs');
   if (!result) return;
 
