@@ -1,0 +1,121 @@
+"""Guest check-out from the app, and check-in-day PINs for the Gmail script."""
+import hmac
+import logging
+import uuid
+
+from django.conf import settings
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from . import guest_ops, tuya
+from .data import owned_property_ids
+from .models import Guest, Property
+
+logger = logging.getLogger(__name__)
+
+
+class GuestCheckoutView(APIView):
+    """POST /api/guests/checkout/  {"guestId": "...", "early": true|false}
+
+    Checks the guest out now, deletes their PINs from the locks and schedules
+    their data for deletion after the retention period."""
+
+    def post(self, request):
+        body = request.data if isinstance(request.data, dict) else {}
+        try:
+            guest_id = uuid.UUID(str(body.get("guestId")))
+        except ValueError:
+            return Response({"error": "Invalid guest."}, status=400)
+
+        guest = Guest.objects.filter(
+            Q(property_id__in=owned_property_ids(request.user)) | Q(created_by=request.user.id), id=guest_id
+        ).first()
+        if guest is None:
+            return Response({"error": "Guest not found."}, status=404)
+        if guest.status == "checked_out":
+            return Response({"error": "This guest is already checked out."}, status=400)
+
+        result = guest_ops.checkout_guest(guest, mode="early" if body.get("early") else "manual")
+        guest.refresh_from_db()
+        return Response({
+            "success": True,
+            **result,
+            "guest": {f.name: getattr(guest, f.name) for f in Guest._meta.concrete_fields},
+        })
+
+
+class GuestPinsDueView(APIView):
+    """POST /api/internal/guest-pins/  header X-Form-Secret, body {"sendFromHour": 8, "timezoneOffset": "+08:00"}
+
+    Called every hour by the Google Forms script. For each guest whose check-in day
+    has come, creates their PIN on the locks and returns it so the script can email
+    it from the owner's Gmail. Each guest is handled only once (pin_sent_at)."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        secret = settings.FORM_SECRET
+        provided = request.headers.get("X-Form-Secret", "")
+        if not secret or not hmac.compare_digest(provided.encode(), secret.encode()):
+            return Response({"error": "Unauthorized."}, status=401)
+
+        body = request.data if isinstance(request.data, dict) else {}
+        try:
+            send_hour = min(23, max(0, int(body.get("sendFromHour", 8))))
+        except (TypeError, ValueError):
+            send_hour = 8
+        tz = guest_ops.parse_offset(str(body.get("timezoneOffset") or "+08:00"))
+
+        due = guest_ops.guests_due_for_pin(tz, send_hour)
+        if not due:
+            return Response({"success": True, "pins": [], "problems": []})
+
+        try:
+            token = tuya.get_access_token()
+        except Exception as error:
+            logger.exception("Tuya token for guest PINs failed")
+            return Response({"error": f"Could not reach Tuya: {error}"}, status=502)
+
+        properties = {p.id: p for p in Property.objects.filter(id__in={g.property_id for g in due})}
+        sent, problems = [], []
+
+        for guest in due:
+            name = guest_ops.guest_name(guest)
+            try:
+                result = guest_ops.issue_guest_pin(guest, token)
+            except Exception as error:
+                logger.exception("Issuing PIN for guest %s failed", guest.id)
+                result = {"pin": None, "locks": [], "failed": [{"lock": None, "error": str(error)[:200]}]}
+
+            if not result["pin"]:
+                problems.append({"guest": name, "email": guest.email, "errors": result["failed"]})
+                continue
+
+            guest.pin_sent_at = timezone.now()
+            guest.save(update_fields=["pin_sent_at"])
+            prop = properties.get(guest.property_id)
+            place = (prop.name or prop.property_name) if prop else None
+            guest_ops._activity(
+                prop, guest, "pin_created", "Check-in PIN sent",
+                f"A PIN for {name} was put on {', '.join(result['locks'])} and emailed to the guest.",
+                status="success",
+            )
+            sent.append({
+                "guestId": str(guest.id),
+                "guestName": name,
+                "firstName": guest.first_name,
+                "email": guest.email,
+                "pin": result["pin"],
+                "locks": result["locks"],
+                "propertyName": place,
+                "bookingReference": guest.booking_reference,
+                "validFrom": result["validFrom"],
+                "validUntil": result["validUntil"],
+                "partialFailures": result["failed"],
+            })
+
+        return Response({"success": True, "pins": sent, "problems": problems})

@@ -527,6 +527,8 @@ class Channel {
 
 export const api = {
   auth,
+  // Signed-in POST to a server action, e.g. api.post('/api/guests/checkout/', {...}).
+  post: (path, body) => wrap(() => authed(path, { method: 'POST', body: body ?? {} })),
   from: (table) => new Query(table),
   channel: (name) => new Channel(name),
   removeChannel: (channel) => channel?.unsubscribe?.(),

@@ -13,6 +13,8 @@
  *      Optional:
  *        PROPERTY_NAME      shown on the forms, e.g. "Casa Verde Villas" (default "SecurTap")
  *        SEND_GUEST_EMAIL   "false" to stop emailing guests their reference number
+ *        AUTO_SEND_PINS     "false" to stop emailing guests their door PIN on check-in day
+ *        PIN_SEND_HOUR      hour (0-23, local time) the PIN email goes out on check-in day, default 8
  *        TIMEZONE_OFFSET    default +08:00
  *        CHECK_IN_TIME      default 14:00:00
  *        CHECK_OUT_TIME     default 11:00:00
@@ -31,6 +33,8 @@
 var DEFAULTS = {
   PROPERTY_NAME: 'SecurTap',
   SEND_GUEST_EMAIL: 'true',
+  AUTO_SEND_PINS: 'true',
+  PIN_SEND_HOUR: '8',
   TIMEZONE_OFFSET: '+08:00', // Philippines / Singapore
   CHECK_IN_TIME: '14:00:00',
   CHECK_OUT_TIME: '11:00:00',
@@ -110,16 +114,22 @@ function setupForms() {
 
   var guestForm = getOrCreateForm_('GUEST_FORM_ID', buildGuestForm_);
   var complaintForm = getOrCreateForm_('COMPLAINT_FORM_ID', buildComplaintForm_);
+  upgradeStayQuestions_(guestForm); // older forms asked for a date only; now date + time
 
   // Remove old triggers for these handlers, then add fresh ones.
   ScriptApp.getProjectTriggers().forEach(function (t) {
     var fn = t.getHandlerFunction();
-    if (fn === 'onGuestSubmit' || fn === 'onComplaintSubmit' || fn === 'onFormSubmit') {
+    if (fn === 'onGuestSubmit' || fn === 'onComplaintSubmit' || fn === 'onFormSubmit' || fn === 'sendDuePins') {
       ScriptApp.deleteTrigger(t);
     }
   });
   ScriptApp.newTrigger('onGuestSubmit').forForm(guestForm).onFormSubmit().create();
   ScriptApp.newTrigger('onComplaintSubmit').forForm(complaintForm).onFormSubmit().create();
+  if (setting_('AUTO_SEND_PINS') !== 'false') {
+    // Every hour: email the door PIN to guests whose check-in day has come.
+    ScriptApp.newTrigger('sendDuePins').timeBased().everyHours(1).create();
+    Logger.log('Check-in PIN emails: ON (hourly, from ' + setting_('PIN_SEND_HOUR') + ':00 on check-in day)');
+  }
 
   Logger.log('Guest registration form (share this): ' + guestForm.getPublishedUrl());
   Logger.log('Guest registration form (edit):       ' + guestForm.getEditUrl());
@@ -138,7 +148,7 @@ function checkSetup() {
 
   // Triggers: without them, form submissions never reach this script.
   var handlers = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-  ['onGuestSubmit', 'onComplaintSubmit'].forEach(function (fn) {
+  ['onGuestSubmit', 'onComplaintSubmit', 'sendDuePins'].forEach(function (fn) {
     Logger.log((handlers.indexOf(fn) >= 0 ? 'OK      ' : 'MISSING ') + 'trigger ' + fn +
       (handlers.indexOf(fn) >= 0 ? '' : '  -> run setupForms'));
   });
@@ -229,10 +239,7 @@ function buildGuestForm_() {
   form.addTextItem().setTitle(GUEST_Q.address).setRequired(false);
 
   form.addSectionHeaderItem().setTitle('Your stay');
-  form.addDateItem().setTitle(GUEST_Q.checkIn).setRequired(true)
-    .setHelpText('Check-in time is ' + setting_('CHECK_IN_TIME').slice(0, 5) + '.');
-  form.addDateItem().setTitle(GUEST_Q.checkOut).setRequired(true)
-    .setHelpText('Check-out time is ' + setting_('CHECK_OUT_TIME').slice(0, 5) + '. Must be after check-in.');
+  addStayQuestions_(form);
   form.addTextItem().setTitle(GUEST_Q.guests).setRequired(false)
     .setValidation(FormApp.createTextValidation().requireNumberBetween(1, 50).build());
   form.addParagraphTextItem().setTitle(GUEST_Q.notes).setRequired(false);
@@ -240,6 +247,39 @@ function buildGuestForm_() {
   var consent = form.addCheckboxItem().setTitle(GUEST_Q.consent).setRequired(true);
   consent.setChoices([consent.createChoice(consentText_())]);
   return form;
+}
+
+function checkInHelp_() {
+  return 'Choose the date and the time you expect to arrive (standard check-in is ' +
+    setting_('CHECK_IN_TIME').slice(0, 5) + '). Your door PIN works from this time.';
+}
+
+function checkOutHelp_() {
+  return 'Choose the date and time you will leave (standard check-out is ' +
+    setting_('CHECK_OUT_TIME').slice(0, 5) + '). Must be after check-in. Your PIN stops working then.';
+}
+
+function addStayQuestions_(form) {
+  form.addDateTimeItem().setTitle(GUEST_Q.checkIn).setRequired(true).setHelpText(checkInHelp_());
+  form.addDateTimeItem().setTitle(GUEST_Q.checkOut).setRequired(true).setHelpText(checkOutHelp_());
+}
+
+// Replaces old date-only check-in/out questions with date + time ones, in the same place,
+// so the form keeps its link. Does nothing if the form is already up to date.
+function upgradeStayQuestions_(form) {
+  [[GUEST_Q.checkIn, checkInHelp_()], [GUEST_Q.checkOut, checkOutHelp_()]].forEach(function (pair) {
+    var items = form.getItems();
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].getTitle() === pair[0] && items[i].getType() === FormApp.ItemType.DATE) {
+        var index = items[i].getIndex();
+        form.deleteItem(items[i]);
+        var replacement = form.addDateTimeItem().setTitle(pair[0]).setRequired(true).setHelpText(pair[1]);
+        form.moveItem(replacement.getIndex(), index);
+        Logger.log('Upgraded "' + pair[0] + '" to ask for date and time.');
+        return;
+      }
+    }
+  });
 }
 
 function buildComplaintForm_() {
@@ -316,9 +356,10 @@ function onGuestSubmit(e) {
     'Your booking at ' + setting_('PROPERTY_NAME') + ' - ' + result.bookingReference,
     'Hi ' + payload.firstName + ',\n\n' +
     'Thank you for registering. Your booking reference is:\n\n    ' + result.bookingReference + '\n\n' +
-    'Check-in: ' + a[GUEST_Q.checkIn] + ' at ' + setting_('CHECK_IN_TIME').slice(0, 5) + '\n' +
-    'Check-out: ' + a[GUEST_Q.checkOut] + ' at ' + setting_('CHECK_OUT_TIME').slice(0, 5) + '\n\n' +
-    'The host will review your booking and send your door PIN before check-in.\n\n' +
+    'Check-in: ' + formatLocal_(payload.checkIn) + '\n' +
+    'Check-out: ' + formatLocal_(payload.checkOut) + '\n\n' +
+    'Your door PIN will be emailed to you on the day of check-in. It works from your check-in ' +
+    'time until your check-out time.\n\n' +
     setting_('PROPERTY_NAME')
   );
 }
@@ -400,6 +441,87 @@ function post_(path, payload, what) {
   return null;
 }
 
+// Runs every hour (installed by setupForms). The server creates the PIN on the
+// guest's door locks, valid from check-in to check-out, and this script emails it
+// from your Gmail. Each guest gets their PIN once.
+function sendDuePins() {
+  if (setting_('AUTO_SEND_PINS') === 'false') return;
+  var result = post_('/api/internal/guest-pins/', {
+    sendFromHour: parseInt(setting_('PIN_SEND_HOUR'), 10),
+    timezoneOffset: setting_('TIMEZONE_OFFSET')
+  }, 'check-in PINs');
+  if (!result) return;
+
+  (result.pins || []).forEach(function (p) {
+    var place = p.propertyName || setting_('PROPERTY_NAME');
+    var doors = (p.locks || []).join(', ');
+    var from = formatLocal_(p.validFrom);
+    var until = formatLocal_(p.validUntil);
+    var text =
+      'Hi ' + (p.firstName || p.guestName) + ',\n\n' +
+      'Welcome to ' + place + '! Your door PIN is:\n\n    ' + p.pin + '\n\n' +
+      'Door(s): ' + doors + '\n' +
+      'Works from: ' + from + '\n' +
+      'Until: ' + until + '\n\n' +
+      'Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits).\n' +
+      'Please do not share this PIN. It stops working automatically when you check out.\n\n' +
+      (p.bookingReference ? 'Booking reference: ' + p.bookingReference + '\n\n' : '') +
+      place;
+    var html =
+      '<p>Hi ' + escape_(p.firstName || p.guestName) + ',</p>' +
+      '<p>Welcome to <b>' + escape_(place) + '</b>! Your door PIN is:</p>' +
+      '<p style="font-size:34px;font-weight:800;letter-spacing:8px;margin:12px 0">' + escape_(p.pin) + '</p>' +
+      '<p><b>Door(s):</b> ' + escape_(doors) + '<br><b>Works from:</b> ' + escape_(from) +
+      '<br><b>Until:</b> ' + escape_(until) + '</p>' +
+      '<p>Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits). ' +
+      'Please do not share it. It stops working automatically when you check out.</p>' +
+      (p.bookingReference ? '<p style="color:#666">Booking reference: ' + escape_(p.bookingReference) + '</p>' : '');
+    try {
+      MailApp.sendEmail({
+        to: p.email,
+        subject: 'Your door PIN for ' + place,
+        body: text,
+        htmlBody: html,
+        name: setting_('PROPERTY_NAME')
+      });
+    } catch (err) {
+      notifyOwner_('Could not email the door PIN to ' + p.guestName,
+        'The PIN was created on the lock but the email to ' + p.email + ' failed: ' + err +
+        '\n\nPIN: ' + p.pin + ' (valid ' + from + ' to ' + until + ')\nPlease send it to the guest yourself.');
+    }
+  });
+
+  if ((result.problems || []).length) {
+    notifyOwner_('Some check-in PINs could not be created',
+      result.problems.map(function (x) {
+        return x.guest + ' (' + x.email + '): ' + (x.errors || []).map(function (e) {
+          return (e.lock ? e.lock + ': ' : '') + e.error;
+        }).join('; ');
+      }).join('\n') + '\n\nOpen the SecurTap app to create the PIN manually. The script tries again every hour.');
+  }
+}
+
+function notifyOwner_(subject, body) {
+  try {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'SecurTap: ' + subject, body);
+  } catch (err) {
+    console.error('Could not email the owner: ' + err);
+  }
+}
+
+function escape_(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// "2026-12-01T14:00:00+08:00" -> "Dec 1, 2026 2:00 PM" in the property's time zone.
+function formatLocal_(iso) {
+  if (!iso) return '';
+  var date = new Date(iso);
+  if (isNaN(date.getTime())) return String(iso);
+  return Utilities.formatDate(date, 'GMT' + setting_('TIMEZONE_OFFSET'), 'MMM d, yyyy h:mm a');
+}
+
 function emailGuest_(to, subject, body) {
   if (setting_('SEND_GUEST_EMAIL') === 'false') return;
   try {
@@ -409,8 +531,13 @@ function emailGuest_(to, subject, body) {
   }
 }
 
-// Form date answers look like "2026-12-01". Returns an ISO timestamp with the local offset.
-function toIso_(dateText, time) {
-  if (!dateText) return null;
-  return dateText + 'T' + time + setting_('TIMEZONE_OFFSET');
+// Date + time answers look like "2026-12-01 14:30"; older date-only answers like "2026-12-01"
+// use the default time. Returns an ISO timestamp with the property's offset.
+function toIso_(answer, defaultTime) {
+  if (!answer) return null;
+  var text = String(answer).trim();
+  var m = text.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if (!m) return null;
+  var time = m[2] ? ('0' + m[2]).slice(-2) + ':' + m[3] + ':00' : defaultTime;
+  return m[1] + 'T' + time + setting_('TIMEZONE_OFFSET');
 }

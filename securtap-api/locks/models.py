@@ -153,7 +153,8 @@ class AdminPushToken(models.Model):
 class AdminSettings(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4)
     admin_id = models.UUIDField(unique=True)
-    guest_data_retention_months = models.IntegerField(default=6)
+    # Checked-out guest records are deleted after this many months (3 years by default).
+    guest_data_retention_months = models.IntegerField(default=36)
     # Recent Activities only shows entries newer than this ("Clear" button).
     activities_cleared_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(default=timezone.now)
@@ -182,6 +183,8 @@ class Guest(models.Model):
     check_out_date = models.DateTimeField(null=True, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
     deletion_scheduled_at = models.DateTimeField(null=True, blank=True)
+    # When the check-in PIN was created and handed to the email script.
+    pin_sent_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 

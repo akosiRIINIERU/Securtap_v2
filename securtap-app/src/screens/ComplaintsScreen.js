@@ -169,6 +169,58 @@ export function ComplaintsList({ horizontalPadding = 18 }) {
       status === 'resolved' ? 'Marked as resolved' : null
     );
 
+  // Deletes complaints only (never guests), 50 at a time.
+  const deleteComplaints = async (ids) => {
+    for (let i = 0; i < ids.length; i += 50) {
+      const { error } = await api.from('complaints').delete().in('id', ids.slice(i, i + 50));
+      if (error) return error;
+    }
+    setComplaints((current) => current.filter((c) => !ids.includes(c.id)));
+    return null;
+  };
+
+  const deleteOne = () => {
+    if (!selected) return;
+    Alert.alert('Delete this complaint?', 'It is removed permanently. The guest record is not affected.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          setSaving(true);
+          const error = await deleteComplaints([selected.id]);
+          setSaving(false);
+          if (error) {
+            Alert.alert('Could not delete', getErrorMessage(error));
+            return;
+          }
+          setSelected(null);
+        },
+      },
+    ]);
+  };
+
+  const clearList = () => {
+    const ids = shown.map((c) => c.id);
+    if (!ids.length) return;
+    const which = filter === 'active' ? 'open' : filter === 'resolved' ? 'resolved' : '';
+    Alert.alert(
+      `Clear ${ids.length} ${which} complaint${ids.length === 1 ? '' : 's'}?`.replace('  ', ' '),
+      'They are deleted permanently. Guests and their records are not affected.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear',
+          style: 'destructive',
+          onPress: async () => {
+            const error = await deleteComplaints(ids);
+            if (error) Alert.alert('Could not clear', getErrorMessage(error));
+          },
+        },
+      ]
+    );
+  };
+
   const contact = (url) =>
     Linking.openURL(url).catch(() => Alert.alert('Could not open', 'No app on this phone can open that link.'));
 
@@ -237,6 +289,12 @@ export function ComplaintsList({ horizontalPadding = 18 }) {
             </Text>
           </TouchableOpacity>
         ))}
+        {shown.length > 0 ? (
+          <TouchableOpacity onPress={clearList} style={styles.clearChip} accessibilityLabel="Clear complaints list">
+            <Ionicons name="trash-outline" size={15} color="#b42318" />
+            <Text style={styles.clearText}>Clear</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {loading ? (
@@ -392,6 +450,11 @@ export function ComplaintsList({ horizontalPadding = 18 }) {
                       </TouchableOpacity>
                     )}
                   </View>
+
+                  <TouchableOpacity style={styles.deleteButton} onPress={deleteOne} disabled={saving}>
+                    <Ionicons name="trash-outline" size={17} color="#b42318" />
+                    <Text style={styles.deleteText}>Delete complaint</Text>
+                  </TouchableOpacity>
                 </ScrollView>
               </>
             ) : null}
@@ -423,6 +486,16 @@ const styles = StyleSheet.create({
   filterChipActive: { backgroundColor: '#111' },
   filterText: { fontSize: 14, fontWeight: '700', color: '#333' },
   filterTextActive: { color: '#fff' },
+  clearChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 'auto',
+    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#b42318',
+  },
+  clearText: { fontSize: 14, fontWeight: '700', color: '#b42318' },
+  deleteButton: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    marginTop: 14, paddingVertical: 13, borderRadius: 13, borderWidth: 1, borderColor: '#b42318',
+  },
+  deleteText: { fontSize: 15, fontWeight: '800', color: '#b42318' },
 
   card: { borderRadius: 18, padding: 16, marginBottom: 12 },
   cardTop: { flexDirection: 'row', alignItems: 'center' },

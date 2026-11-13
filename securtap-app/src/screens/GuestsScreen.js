@@ -31,13 +31,13 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { ComplaintsList } from './ComplaintsScreen';
 
+// Months to keep a checked-out guest's record before it is deleted.
+// 36 months (3 years) is the default.
 const RETENTION_OPTIONS = [
-  1,
-  2,
-  3,
   6,
   12,
   24,
+  36,
 ];
 
 const SORT_OPTIONS = [
@@ -248,7 +248,7 @@ export default function GuestsScreen() {
   const [
     retentionMonths,
     setRetentionMonths,
-  ] = useState(1);
+  ] = useState(36);
 
   const [
     savingRetention,
@@ -901,102 +901,58 @@ export default function GuestsScreen() {
     }
   }
 
+  function isEarlyCheckout(guest) {
+    return guest.check_out && new Date(guest.check_out).getTime() > Date.now();
+  }
+
   function checkoutGuest(guest) {
+    const early = isEarlyCheckout(guest);
     Alert.alert(
-      'Check Out Guest',
-      `Check out ${getGuestName(
-        guest
-      )}?`,
+      early ? 'Check out early?' : 'Check Out Guest',
+      early
+        ? `${getGuestName(guest)} is booked until ${formatDateTime(guest.check_out)}.\n\nChecking out now deletes their door PIN from the lock right away.`
+        : `Check out ${getGuestName(guest)}? Their door PIN is deleted from the lock.`,
       [
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Check Out',
-          onPress: () =>
-            performCheckout(guest),
+          text: early ? 'Check out now' : 'Check Out',
+          style: early ? 'destructive' : 'default',
+          onPress: () => performCheckout(guest, early),
         },
       ]
     );
   }
 
-  async function performCheckout(
-    guest
-  ) {
-    try {
-      const checkoutDate =
-        new Date();
+  async function performCheckout(guest, early = false) {
+    const { data, error } = await api.post('/api/guests/checkout/', {
+      guestId: guest.id,
+      early,
+    });
 
-      const deletionDate =
-        addMonths(
-          checkoutDate,
-          Math.max(
-            1,
-            retentionMonths
-          )
-        );
+    if (error) {
+      Alert.alert('Checkout Failed', getErrorMessage(error));
+      return;
+    }
 
-      const {
-        data,
-        error,
-      } = await api
-        .from('guests')
-        .update({
-          status:
-            'checked_out',
-
-          check_out_date:
-            checkoutDate.toISOString(),
-
-          archived_at:
-            checkoutDate.toISOString(),
-
-          deletion_scheduled_at:
-            deletionDate.toISOString(),
-
-          updated_at:
-            checkoutDate.toISOString(),
-        })
-        .eq('id', guest.id)
-        .select()
-        .single();
-
-      if (error) {
-        throw error;
-      }
-
+    if (data?.guest) {
       setGuests((current) =>
-        current.map((item) =>
-          item.id === guest.id
-            ? data
-            : item
-        )
-      );
-
-      Alert.alert(
-        'Guest Checked Out',
-        `${getGuestName(
-          guest
-        )} has been checked out.\n\nRecord retention: ${retentionMonths} month${
-          retentionMonths === 1
-            ? ''
-            : 's'
-        }.`
-      );
-    } catch (error) {
-      console.error(
-        'Checkout guest error:',
-        error
-      );
-
-      Alert.alert(
-        'Checkout Failed',
-        getErrorMessage(
-          error
-        )
+        current.map((item) => (item.id === guest.id ? data.guest : item))
       );
     }
+
+    const months = data?.retentionMonths || retentionMonths;
+    const years = months % 12 === 0 ? `${months / 12} year${months === 12 ? '' : 's'}` : `${months} months`;
+    const pinText = data?.revoked
+      ? `\n\n${data.revoked} door PIN${data.revoked === 1 ? '' : 's'} deleted from the lock.`
+      : '';
+    const failText = data?.failed
+      ? `\n\n${data.failed} PIN(s) could not be removed now (lock offline?). They stop working at the booked check-out time.`
+      : '';
+
+    Alert.alert(
+      early ? 'Checked Out Early' : 'Guest Checked Out',
+      `${getGuestName(guest)} has been checked out.${pinText}${failText}\n\nTheir record is kept for ${years}, then deleted automatically.`
+    );
   }
 
   const checkedInGuests =
@@ -1189,6 +1145,23 @@ export default function GuestsScreen() {
               {item.address ? <InfoRow icon="home-outline" text={item.address} /> : null}
             </View>
 
+            {!isCheckedOut ? (
+              <View style={styles.pinInfo}>
+                <Ionicons
+                  name={item.pin_sent_at ? 'mail-open-outline' : 'mail-outline'}
+                  size={16}
+                  color={item.pin_sent_at ? '#2e7d32' : colors.secondaryText}
+                />
+                <Text style={[styles.pinInfoText, item.pin_sent_at && { color: '#2e7d32' }]}>
+                  {item.pin_sent_at
+                    ? `Door PIN emailed ${formatDateTime(item.pin_sent_at)}`
+                    : item.email
+                      ? 'Door PIN will be emailed automatically on check-in day'
+                      : 'No email: create the PIN in the Lock tab and send it yourself'}
+                </Text>
+              </View>
+            ) : null}
+
             {item.notes ? (
               <View style={styles.notesBox}>
                 <Text style={styles.notesLabel}>Notes</Text>
@@ -1227,9 +1200,18 @@ export default function GuestsScreen() {
             ) : null}
 
             {item.status === 'checked_in' ? (
-              <Pressable style={styles.checkoutButton} onPress={() => checkoutGuest(item)}>
-                <Ionicons name="log-out-outline" size={18} color={colors.primary} />
-                <Text style={styles.checkoutText}>Check Out</Text>
+              <Pressable
+                style={[styles.checkoutButton, isEarlyCheckout(item) && styles.earlyCheckoutButton]}
+                onPress={() => checkoutGuest(item)}
+              >
+                <Ionicons
+                  name="log-out-outline"
+                  size={18}
+                  color={isEarlyCheckout(item) ? '#b42318' : colors.primary}
+                />
+                <Text style={[styles.checkoutText, isEarlyCheckout(item) && { color: '#b42318' }]}>
+                  {isEarlyCheckout(item) ? 'Check Out Early' : 'Check Out'}
+                </Text>
               </Pressable>
             ) : null}
 
@@ -2694,6 +2676,24 @@ function createStyles(
 
     guestCardOpen: {
       borderColor: colors.primary,
+    },
+
+    earlyCheckoutButton: {
+      borderColor: '#b42318',
+    },
+
+    pinInfo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      marginTop: 10,
+    },
+
+    pinInfoText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.secondaryText,
     },
 
     formBadge: {

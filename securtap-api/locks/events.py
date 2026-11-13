@@ -317,6 +317,15 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
 
 
 def sync_all(debug=False):
+    # Guest housekeeping first, so it still runs if Tuya is unreachable.
+    try:
+        from .guest_ops import auto_checkout_overdue
+        checked_out = auto_checkout_overdue()
+    except Exception:
+        logger.exception("Auto check-out failed")
+        checked_out = 0
+    purged = purge_expired_guests()
+
     locks = list(SmartLock.objects.exclude(device_id__isnull=True).exclude(device_id=""))
 
     property_ids = {l.property_id for l in locks if l.property_id}
@@ -324,8 +333,8 @@ def sync_all(debug=False):
     for prop in Property.objects.filter(id__in=property_ids):
         recipients_by_property[prop.id] = list(dict.fromkeys(a for a in (prop.created_by, prop.admin_id) if a))
 
-    token = tuya.get_access_token()
     reports = []
+    token = tuya.get_access_token() if locks else None
 
     for lock in locks:
         recipients = recipients_by_property.get(lock.property_id, [])
@@ -337,9 +346,7 @@ def sync_all(debug=False):
             logger.exception("Lock sync failed for %s", lock.id)
             reports.append({"lock": lock.lock_name, "error": _err(error).get("message")})
 
-    purged = purge_expired_guests()
-
-    return {"success": True, "locks": len(reports), "guestsPurged": purged, **({"reports": reports} if debug else {})}
+    return {"success": True, "locks": len(reports), "guestsPurged": purged, "guestsCheckedOut": checked_out, **({"reports": reports} if debug else {})}
 
 
 def purge_expired_guests():

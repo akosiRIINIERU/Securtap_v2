@@ -71,6 +71,17 @@ What happens:
   generates the PIN in the app.
 - **Complaints** -> the complaint appears in the app under More > Complaints, admins get a push ("Urgent complaint" for
   high urgency), it shows in Recent Activities, and the guest gets an email with a reference number.
+- **Check-in day PIN email:** every hour the script asks the server which guests check in today (from `PIN_SEND_HOUR`,
+  default 8:00, or within 3 hours of check-in for late bookings). The server creates one PIN on the guest's lock(s),
+  valid only from their check-in to check-out time, and the script emails it **from your Gmail**. Each guest gets it
+  once. If a PIN can't be created (no lock, lock offline), you get an email. Set `AUTO_SEND_PINS=false` to turn this off.
+- **Check-out:** checking a guest out in the app (including **Check Out Early**) deletes their PIN from the lock right
+  away. Guests still checked in 30 minutes after their booked check-out are checked out automatically (needs the
+  cron-job.org job from step 3). Checked-out guest records are deleted after 3 years.
+- Guests choose a check-in/check-out **date and time**. Running **setupForms** again upgrades an older form in place
+  (same link).
+- Gmail can send about 100 emails a day from a free account, which covers registrations, PINs and complaint replies for
+  a small property.
 - If the server rejects a response (for example check-out before check-in), you get an email with the reason. Every
   response also stays in each form's Responses tab.
 
