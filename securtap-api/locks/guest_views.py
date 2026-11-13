@@ -35,6 +35,27 @@ def _guest_json(guest):
     return {f.name: getattr(guest, f.name) for f in Guest._meta.concrete_fields}
 
 
+class GuestRefreshView(APIView):
+    """POST /api/guests/refresh/  (signed in)
+
+    Runs the guest automation for this owner's properties right away: check in guests
+    whose check-in time came, check out guests past check-out (which resets their door
+    PINs). The every-minute server check does the same; this makes the Guests and Home
+    screens correct even if that check is not running. At most once every 30 s per user."""
+
+    def post(self, request):
+        from django.core.cache import cache
+
+        key = f"guest-refresh:{request.user.id}"
+        if cache.get(key):
+            return Response({"success": True, "skipped": True})
+        cache.set(key, True, 30)
+        props = list(owned_property_ids(request.user))
+        checked_in = guest_ops.auto_checkin_due(props)
+        checked_out = guest_ops.auto_checkout_overdue(props)
+        return Response({"success": True, "checkedIn": checked_in, "checkedOut": checked_out})
+
+
 class GuestCancelView(APIView):
     """POST /api/guests/cancel/  {"guestId": "...", "reason": "optional"}
 

@@ -120,6 +120,9 @@ export default function DashboardScreen() {
   // `silent`: background refreshes (every few seconds) never show error popups.
   const loadDashboardData = useCallback(async ({ silent = false } = {}) => {
     try {
+      // Same guest check-in/out refresh as the Guests screen (the server allows it every 30 s).
+      await api.post('/api/guests/refresh/');
+
       const [
         propertiesResult,
         unitsResult,

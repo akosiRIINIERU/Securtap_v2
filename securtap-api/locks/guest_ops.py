@@ -289,12 +289,14 @@ def cancel_booking(guest, reason="", token=None):
             "deletionScheduledAt": guest.deletion_scheduled_at.isoformat()}
 
 
-def auto_checkin_due():
+def auto_checkin_due(property_ids=None):
     """Move reserved guests to checked in once their check-in time arrives (run by the sync).
     The Check In button in the app still works for early arrivals."""
     now = _now()
-    due = list(Guest.objects.filter(status="reserved", check_in__isnull=False, check_in__lte=now,
-                                    check_out__gt=now)[:50])
+    qs = Guest.objects.filter(status="reserved", check_in__isnull=False, check_in__lte=now, check_out__gt=now)
+    if property_ids is not None:
+        qs = qs.filter(property_id__in=property_ids)
+    due = list(qs[:50])
     for guest in due:
         try:
             guest.status = "checked_in"
@@ -309,10 +311,13 @@ def auto_checkin_due():
     return len(due)
 
 
-def auto_checkout_overdue():
+def auto_checkout_overdue(property_ids=None):
     """Check out guests whose check-out time passed (plus a grace period). Run every minute by the sync."""
     cutoff = _now() - timedelta(minutes=settings.AUTO_CHECKOUT_GRACE_MINUTES)
-    overdue = list(Guest.objects.filter(status__in=ACTIVE, check_out__isnull=False, check_out__lt=cutoff)[:50])
+    qs = Guest.objects.filter(status__in=ACTIVE, check_out__isnull=False, check_out__lt=cutoff)
+    if property_ids is not None:
+        qs = qs.filter(property_id__in=property_ids)
+    overdue = list(qs[:50])
     token = None
     for guest in overdue:
         try:

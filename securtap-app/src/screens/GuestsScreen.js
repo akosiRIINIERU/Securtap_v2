@@ -336,6 +336,10 @@ export default function GuestsScreen() {
 
   async function loadGuests() {
     try {
+      // Let the server check guests in/out now (normally done every minute by the server
+      // check), so overdue guests never stay "checked in" here. Errors are ignored.
+      await api.post('/api/guests/refresh/');
+
       const {
         data,
         error,

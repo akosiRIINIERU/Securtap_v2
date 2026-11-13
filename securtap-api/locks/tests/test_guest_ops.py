@@ -250,6 +250,18 @@ class GuestAutomationTests(TransactionTestCase):
         self.assertEqual(log_views.purge_deleted_entry_logs(), 3)
         self.assertTrue(EntryLog.objects.filter(id=other.id).exists())
 
+    def test_opening_guests_screen_checks_out_overdue_guests(self):
+        now = datetime.now(PH)
+        late = self.guest(now - timedelta(days=2), now - timedelta(hours=3), status="checked_in")
+        arrived = self.guest(now - timedelta(minutes=10), now + timedelta(days=1), first_name="Ana")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.admin)}")
+        r = self.client.post("/api/guests/refresh/", {}, format="json")
+        self.assertEqual((r.json()["checkedIn"], r.json()["checkedOut"]), (1, 1))
+        late.refresh_from_db()
+        arrived.refresh_from_db()
+        self.assertEqual((late.status, arrived.status), ("checked_out", "checked_in"))
+        self.assertTrue(self.client.post("/api/guests/refresh/", {}, format="json").json()["skipped"])  # throttled
+
     def test_retention_follows_admin_setting(self):
         AdminSettings.objects.create(admin_id=self.admin.id, guest_data_retention_months=12)
         now = datetime.now(PH)
