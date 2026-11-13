@@ -43,6 +43,7 @@ function setting_(name) {
     throw new Error('Run "setupForms" (choose it in the dropdown next to Run), not this helper.');
   }
   var value = PropertiesService.getScriptProperties().getProperty(name);
+  if (value !== null) value = value.trim(); // ignore spaces/newlines from copy-paste
   if (value !== null && value !== '') return value;
   if (DEFAULTS.hasOwnProperty(name)) return DEFAULTS[name];
   throw new Error('Missing script property: ' + name + ' (Project Settings > Script properties)');
