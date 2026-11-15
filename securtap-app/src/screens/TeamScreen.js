@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -39,6 +42,33 @@ export default function TeamScreen({ navigation }) {
   const [team, setTeam] = useState({ members: [], invites: [], you: null });
   const [inviteRole, setInviteRole] = useState('staff');
   const isOwner = team.you?.role === 'owner';
+  // "Confirm with your password" window for sensitive changes (the server checks it).
+  const [confirm, setConfirm] = useState(null); // { title, message, action, destructive, run(password) }
+  const [password, setPassword] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+
+  function askPassword(options) {
+    setPassword('');
+    setConfirmError('');
+    setConfirm(options);
+  }
+
+  async function submitPassword() {
+    if (!password) {
+      setConfirmError('Enter your password.');
+      return;
+    }
+    setConfirming(true);
+    const message = await confirm.run(password);
+    setConfirming(false);
+    if (message) {
+      setConfirmError(message); // wrong password etc.: keep the window open
+    } else {
+      setConfirm(null);
+      setPassword('');
+    }
+  }
   const apply = useCallback((data) => {
     setTeam(data);
     if (data?.you) setCachedRole(data.you.id, data.you.role);
@@ -69,13 +99,30 @@ export default function TeamScreen({ navigation }) {
       Alert.alert('Invite admin', 'Enter a valid email address.');
       return;
     }
-    setBusy(true);
-    const { data, error } = await api.post('/api/auth/team/', { email: clean, role: inviteRole });
-    setBusy(false);
-    if (error) {
-      Alert.alert('Could not invite', getErrorMessage(error));
+    if (inviteRole === 'owner') {
+      askPassword({
+        title: 'Invite as Owner?',
+        message: `${clean} will be able to do everything, including removing accounts. Confirm with your password.`,
+        action: 'Send invitation',
+        run: (pw) => sendInvite(clean, pw),
+      });
       return;
     }
+    const problem = await sendInvite(clean);
+    if (problem) Alert.alert('Could not invite', problem);
+  }
+
+  // Returns an error message, or null when done.
+  async function sendInvite(clean, pw) {
+    setBusy(true);
+    const { data, error } = await api.post('/api/auth/team/', { email: clean, role: inviteRole, password: pw });
+    setBusy(false);
+    if (error) return getErrorMessage(error);
+    finishInvite(clean, data);
+    return null;
+  }
+
+  function finishInvite(clean, data) {
     apply(data);
     setEmail('');
     setInviteRole('staff');
@@ -92,22 +139,18 @@ export default function TeamScreen({ navigation }) {
   }
 
   function removeMember(member) {
-    Alert.alert(
-      'Remove admin?',
-      `${member.email} will be signed out and can no longer open ${ORGANIZATION_NAME}'s properties, locks or guests. You can invite them again later.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            const { data, error } = await api.del('/api/auth/team/', { userId: member.id });
-            if (error) Alert.alert('Could not remove', getErrorMessage(error));
-            else apply(data);
-          },
-        },
-      ]
-    );
+    askPassword({
+      title: 'Remove account?',
+      message: `${member.full_name || member.email}${member.role === 'owner' ? ' (Owner)' : ''} will be signed out and can no longer open ${ORGANIZATION_NAME}'s properties, locks or guests. You can invite them again later.`,
+      action: 'Remove',
+      destructive: true,
+      run: async (pw) => {
+        const { data, error } = await api.del('/api/auth/team/', { userId: member.id, password: pw });
+        if (error) return getErrorMessage(error);
+        apply(data);
+        return null;
+      },
+    });
   }
 
   async function cancelInvite(invite) {
@@ -116,24 +159,23 @@ export default function TeamScreen({ navigation }) {
     else apply(data);
   }
 
-  async function setRole(member, role) {
-    const { data, error } = await api.patch('/api/auth/team/', { userId: member.id, role });
-    if (error) Alert.alert('Could not change the role', getErrorMessage(error));
-    else apply(data);
+  function confirmRole(member, role) {
+    const name = member.is_you ? 'You' : member.full_name || member.email;
+    askPassword({
+      title: role === 'owner' ? 'Make Owner?' : 'Make Staff?',
+      message: role === 'owner'
+        ? `${name} will be able to do everything, including removing accounts.`
+        : `${name} will only do day-to-day work (no removing, deleting or managing admins).`,
+      action: role === 'owner' ? 'Make Owner' : 'Make Staff',
+      run: async (pw) => {
+        const { data, error } = await api.patch('/api/auth/team/', { userId: member.id, role, password: pw });
+        if (error) return getErrorMessage(error);
+        apply(data);
+        return null;
+      },
+    });
   }
 
-  // Owner taps an admin: change their role or remove them.
-  function manageMember(member) {
-    const toOwner = member.role !== 'owner';
-    Alert.alert(member.full_name || member.email, `${member.role === 'owner' ? 'Owner' : 'Staff'}. What do you want to do?`, [
-      {
-        text: toOwner ? 'Make Owner' : 'Make Staff',
-        onPress: () => setRole(member, toOwner ? 'owner' : 'staff'),
-      },
-      ...(!member.is_you ? [{ text: 'Remove admin', style: 'destructive', onPress: () => removeMember(member) }] : []),
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  }
 
   return (
     <SafeAreaView style={s.screen} edges={['top']}>
@@ -226,22 +268,37 @@ export default function TeamScreen({ navigation }) {
                   <Text style={s.rowSubtitle} numberOfLines={1}>
                     {m.full_name ? `${m.email} · ` : ''}since {formatDate(m.created_at)}
                   </Text>
+                  {isOwner ? (
+                    // Owners only: change the role or remove this account (owners included).
+                    <View style={s.memberActions}>
+                      <Pressable
+                        style={s.memberAction}
+                        onPress={() => confirmRole(m, m.role === 'owner' ? 'staff' : 'owner')}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${m.role === 'owner' ? 'Make staff' : 'Make owner'}: ${m.email}`}
+                      >
+                        <Ionicons name="swap-horizontal" size={14} color={colors.text} />
+                        <Text style={s.memberActionText}>{m.role === 'owner' ? 'Make Staff' : 'Make Owner'}</Text>
+                      </Pressable>
+                      {!m.is_you ? (
+                        <Pressable
+                          style={[s.memberAction, s.removeAction]}
+                          onPress={() => removeMember(m)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove account ${m.email}`}
+                        >
+                          <Ionicons name="trash-outline" size={14} color="#b42318" />
+                          <Text style={[s.memberActionText, { color: '#b42318' }]}>Remove</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
-                <View style={[s.roleBadge, m.role === 'owner' && s.roleOwner]}>
+                <View style={[s.roleBadge, m.role === 'owner' && s.roleOwner, { alignSelf: 'flex-start', marginTop: 4 }]}>
                   <Text style={[s.roleText, m.role === 'owner' && s.roleOwnerText]}>
                     {m.role === 'owner' ? 'OWNER' : 'STAFF'}
                   </Text>
                 </View>
-                {isOwner ? (
-                  <Pressable
-                    onPress={() => manageMember(m)}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Manage ${m.email}`}
-                  >
-                    <Ionicons name="ellipsis-vertical" size={20} color={colors.secondaryText} />
-                  </Pressable>
-                ) : null}
               </View>
             ))}
           </View>
@@ -276,6 +333,49 @@ export default function TeamScreen({ navigation }) {
           </>
         ) : null}
       </ScrollView>
+
+      <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => !confirming && setConfirm(null)}>
+        <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={s.dialog}>
+            <View style={s.dialogIcon}>
+              <Ionicons name="shield-checkmark-outline" size={26} color={confirm?.destructive ? '#b42318' : colors.text} />
+            </View>
+            <Text style={s.dialogTitle}>{confirm?.title}</Text>
+            <Text style={s.dialogText}>{confirm?.message}</Text>
+            <Text style={s.dialogLabel}>Your password</Text>
+            <TextInput
+              style={s.input}
+              value={password}
+              onChangeText={(t) => { setPassword(t); setConfirmError(''); }}
+              placeholder="Enter your password to confirm"
+              placeholderTextColor={colors.secondaryText}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoFocus
+              editable={!confirming}
+              returnKeyType="done"
+              onSubmitEditing={submitPassword}
+            />
+            {confirmError ? <Text style={s.dialogError}>{confirmError}</Text> : null}
+            <View style={s.dialogButtons}>
+              <Pressable style={s.dialogCancel} onPress={() => setConfirm(null)} disabled={confirming}>
+                <Text style={s.dialogCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[s.dialogConfirm, confirm?.destructive && { backgroundColor: '#b42318' }, confirming && { opacity: 0.7 }]}
+                onPress={submitPassword}
+                disabled={confirming}
+                accessibilityRole="button"
+              >
+                {confirming ? <ActivityIndicator color="#fff" /> : (
+                  <Text style={[s.dialogConfirmText, confirm?.destructive && { color: '#fff' }]}>{confirm?.action}</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -308,6 +408,31 @@ const makeStyles = (c) =>
     avatarText: { color: c.onPrimary, fontSize: 16, fontWeight: '800' },
     rowTitle: { fontSize: 15.5, fontWeight: '700', color: c.text },
     rowSubtitle: { fontSize: 13, color: c.secondaryText, marginTop: 2 },
+    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+    dialog: { backgroundColor: c.card, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: c.border },
+    dialogIcon: {
+      width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: c.secondaryBackground, marginBottom: 12,
+    },
+    dialogTitle: { fontSize: 20, fontWeight: '800', color: c.text },
+    dialogText: { fontSize: 14.5, color: c.secondaryText, marginTop: 6, lineHeight: 20 },
+    dialogLabel: { fontSize: 13, fontWeight: '700', color: c.text, marginTop: 16, marginBottom: 6 },
+    dialogError: { color: '#b42318', fontSize: 13.5, fontWeight: '600', marginTop: 8 },
+    dialogButtons: { flexDirection: 'row', gap: 10, marginTop: 18 },
+    dialogCancel: {
+      flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+      borderWidth: 1, borderColor: c.border,
+    },
+    dialogCancelText: { fontSize: 15, fontWeight: '700', color: c.text },
+    dialogConfirm: { flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary },
+    dialogConfirmText: { fontSize: 15, fontWeight: '800', color: c.onPrimary },
+    memberActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 9 },
+    memberAction: {
+      flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6,
+      borderRadius: 9, borderWidth: 1, borderColor: c.border,
+    },
+    removeAction: { borderColor: '#b42318', backgroundColor: 'rgba(180,35,24,0.07)' },
+    memberActionText: { fontSize: 13, fontWeight: '700', color: c.text },
     roleBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, backgroundColor: c.secondaryBackground },
     roleOwner: { backgroundColor: c.primary },
     roleText: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5, color: c.secondaryText },

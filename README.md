@@ -24,7 +24,8 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
   APK cannot create an account. Admins can cancel invitations and remove (or restore) other admins
 - **Owner and Staff roles**: owners can do everything; staff do the daily work (guests, check-in / out, PINs, lock /
   unlock, complaints) but cannot remove properties or locks, delete records or entry logs, change data retention or
-  manage admins. Enforced by the server, and the buttons are hidden in the app
+  manage admins. Enforced by the server, and the buttons are hidden in the app. Changing a role, removing an account or
+  inviting an Owner asks for the owner's **password** first (checked by the server; 5 wrong tries lock it for 5 minutes)
 - **Who did what**: every action from the app is stamped with the admin's name ("Unlocked from the app · by Juan",
   "PIN created · by Maria") in Recent Activities, push notifications and, for app unlocks, the Entry Logs
 - **Property status** on the PROPERTY page and the Dashboard: **AVAILABLE**, **RESERVED** (next guest and check-in) or

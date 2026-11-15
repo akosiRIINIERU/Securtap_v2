@@ -471,11 +471,33 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Change a role or remove an admin (owners):"
+        "text": "Change a role or remove an account (owners only):"
       },
       {
         "type": "text",
-        "text": "Tap the three dots next to their name > \"Make Owner\" / \"Make Staff\", or \"Remove admin\". They are signed out at once, stop getting alerts and can no longer sign in. Invite the same email again to give access back (they keep their old password). You cannot remove yourself, and at least one Owner always remains."
+        "text": "Under each account there are two buttons:"
+      },
+      {
+        "type": "row",
+        "term": "\"Make Owner\" / \"Make Staff\"",
+        "desc": "change their role."
+      },
+      {
+        "type": "row",
+        "term": "\"Remove\" (red)",
+        "desc": "remove the account, Staff or Owner."
+      },
+      {
+        "type": "text",
+        "text": "Staff do not see these buttons."
+      },
+      {
+        "type": "text",
+        "text": "PASSWORD CHECK: changing a role, removing an account and inviting someone as an Owner ask for YOUR password first (\"Confirm with your password\"). A wrong password changes nothing. After 5 wrong tries, wait 5 minutes. This way nobody can take over the account with a phone that was left unlocked. Inviting Staff and cancelling an invitation need no password. They are signed out at"
+      },
+      {
+        "type": "text",
+        "text": "once, stop getting alerts and can no longer sign in. Invite the same email again to give access back (they keep their old password). You cannot remove yourself, and at least one Owner always remains."
       },
       {
         "type": "text",
@@ -2293,7 +2315,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Change role / remove",
-        "desc": "SETTINGS > Admin accounts > three dots (owners)"
+        "desc": "SETTINGS > Admin accounts > Make Owner / Remove (owners)"
       },
       {
         "type": "row",

@@ -196,9 +196,17 @@ F. ADMIN ACCOUNTS (ONE SHARED MESA VERDE ACCOUNT)
        exact email address. Until then they are listed under "Waiting to sign
        up" (tap the X to cancel the invitation).
 
-  Change a role or remove an admin (owners):
-    Tap the three dots next to their name > "Make Owner" / "Make Staff", or
-    "Remove admin". They are signed out at
+  Change a role or remove an account (owners only):
+    Under each account there are two buttons:
+      "Make Owner" / "Make Staff"   change their role.
+      "Remove" (red)                remove the account, Staff or Owner.
+    Staff do not see these buttons.
+
+  PASSWORD CHECK: changing a role, removing an account and inviting someone
+  as an Owner ask for YOUR password first ("Confirm with your password").
+  A wrong password changes nothing. After 5 wrong tries, wait 5 minutes.
+  This way nobody can take over the account with a phone that was left
+  unlocked. Inviting Staff and cancelling an invitation need no password. They are signed out at
     once, stop getting alerts and can no longer sign in. Invite the same email
     again to give access back (they keep their old password).
     You cannot remove yourself, and at least one Owner always remains.
@@ -1079,7 +1087,7 @@ NOTIFICATIONS
   Property status ........... PROPERTIES (card chip) or HOME > Property Status
   Assign a form guest ....... GUESTS > guest > Assign Property
   Invite an admin ........... SETTINGS > Admin accounts > Send invitation (owners)
-  Change role / remove ...... SETTINGS > Admin accounts > three dots (owners)
+  Change role / remove ...... SETTINGS > Admin accounts > Make Owner / Remove (owners)
   Remove a property ......... PROPERTIES > trash icon (or Remove Property)
   Pair a lock ............... Smart Life > + > Add Device (section 7-A)
   Lock on a new Wi-Fi ....... Re-pair, then Remove + Add Lock (section 7-F)

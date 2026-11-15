@@ -10,6 +10,10 @@ locks, deleting guest records, complaints and entry logs, and the data retention
 STAFF do the day-to-day work (guests, check-in / out, PINs, lock / unlock, complaints).
 Every admin can see the list; only owners can change it. At least one owner always remains.
 
+Sensitive changes need the owner's own password in the request ("password"): changing a
+role, removing an account, and inviting someone as an owner. A stolen, unlocked phone is
+then not enough to take over the account. 5 wrong passwords block it for 5 minutes.
+
 Only invited emails can sign up (see may_join). The very first account, and emails in
 ADMIN_EMAILS (Render environment), never need an invitation and become owners.
 """
@@ -93,6 +97,27 @@ def _error(message, status=400):
     return Response({"error": message}, status=status)
 
 
+MAX_PASSWORD_TRIES = 5
+
+
+def confirm_password(request, body):
+    """None if the signed-in owner typed their password correctly, otherwise an error Response."""
+    from django.core.cache import cache
+
+    key = f"team-password-fail:{request.user.id}"
+    if (cache.get(key) or 0) >= MAX_PASSWORD_TRIES:
+        return Response({"error": "Too many wrong passwords. Try again in 5 minutes.", "code": "too_many_tries"},
+                        status=429)
+    password = body.get("password") if isinstance(body.get("password"), str) else ""
+    if not password:
+        return Response({"error": "Enter your password to confirm.", "code": "password_required"}, status=400)
+    if not request.user.check_password(password):
+        cache.set(key, (cache.get(key) or 0) + 1, 300)
+        return Response({"error": "Wrong password. Nothing was changed.", "code": "wrong_password"}, status=403)
+    cache.delete(key)
+    return None
+
+
 class TeamView(APIView):
     def get(self, request):
         return Response(_payload(request))
@@ -108,6 +133,10 @@ class TeamView(APIView):
         if not EMAIL.match(email):
             return _error("Enter a valid email address.")
         role = body.get("role") if body.get("role") in ROLES else User.STAFF
+        if role == User.OWNER:
+            wrong = confirm_password(request, body)  # inviting an owner hands over everything
+            if wrong:
+                return wrong
 
         user = User.objects.filter(email__iexact=email).first()
         if user and user.is_active and user.email_verified:
@@ -138,6 +167,9 @@ class TeamView(APIView):
         role = body.get("role")
         if role not in ROLES:
             return _error("Role must be owner or staff.")
+        wrong = confirm_password(request, body)
+        if wrong:
+            return wrong
         try:
             user = members().filter(id=uuid.UUID(str(body.get("userId")))).first()
         except ValueError:
@@ -165,6 +197,9 @@ class TeamView(APIView):
                 return _error("Unknown admin.")
             if uid == request.user.id:
                 return _error("You cannot remove your own account. Ask another admin to do it.")
+            wrong = confirm_password(request, body)
+            if wrong:
+                return wrong
             user = members().filter(id=uid).first()
             if user is None:
                 return _error("Unknown admin.", 404)
