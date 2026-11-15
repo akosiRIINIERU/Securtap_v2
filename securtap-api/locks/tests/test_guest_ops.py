@@ -233,7 +233,7 @@ class GuestAutomationTests(TransactionTestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.admin)}")
 
         r = self.client.post("/api/entry-logs/delete/", {"ids": [str(mine[0].id), str(other.id)]}, format="json")
-        self.assertEqual(r.json()["deleted"], 1)                       # never another owner's rows
+        self.assertEqual(r.json()["deleted"], 2)                       # shared: any admin's rows
         listed = self.client.get("/api/data/entry_logs/?select=id").json()
         self.assertEqual(len(listed), 2)                               # hidden from the app at once
 

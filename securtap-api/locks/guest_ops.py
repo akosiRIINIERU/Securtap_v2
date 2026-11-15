@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from django.conf import settings
 from django.db.models import Q
 
-from . import pins, tuya
+from . import pins, tuya, workspace
 from .models import ActivityLog, AdminSettings, Guest, LockPasscode, Property, SmartLock
 from .notify import Notice, send_notices
 
@@ -29,7 +29,9 @@ def guest_name(guest):
 
 def guest_locks(guest):
     """Locks the guest needs: their unit's lock plus shared doors (locks without a unit).
-    A property with a single lock always uses it."""
+    A property with a single lock always uses it. A guest without a property has no locks."""
+    if not guest.property_id:
+        return []
     locks = list(
         SmartLock.objects.filter(property_id=guest.property_id).exclude(device_id__isnull=True).exclude(device_id="")
     )
@@ -43,17 +45,15 @@ def guest_locks(guest):
     return chosen
 
 
-def retention_months(property_obj):
-    owner = (property_obj.created_by or property_obj.admin_id) if property_obj else None
-    row = AdminSettings.objects.filter(admin_id=owner).first() if owner else None
+def retention_months(property_obj=None):
+    """One shared workspace: the retention period most recently saved by any admin."""
+    row = AdminSettings.objects.filter(guest_data_retention_months__isnull=False).order_by("-updated_at").first()
     months = row.guest_data_retention_months if row and row.guest_data_retention_months else None
     return max(1, months or settings.GUEST_RETENTION_MONTHS)
 
 
 def _recipients(property_obj):
-    if not property_obj:
-        return []
-    return list(dict.fromkeys(a for a in (property_obj.created_by, property_obj.admin_id) if a))
+    return workspace.recipients(property_obj)
 
 
 def _activity(property_obj, guest, kind, title, text, status=None):
@@ -335,7 +335,9 @@ def auto_checkin_due(property_ids=None):
     """Move reserved guests to checked in once their check-in time arrives (run by the sync).
     The Check In button in the app still works for early arrivals."""
     now = _now()
-    qs = Guest.objects.filter(status="reserved", check_in__isnull=False, check_in__lte=now, check_out__gt=now)
+    # Guests from the form who are not assigned to a property yet wait for the owner.
+    qs = Guest.objects.filter(status="reserved", check_in__isnull=False, check_in__lte=now, check_out__gt=now,
+                              property_id__isnull=False)
     if property_ids is not None:
         qs = qs.filter(property_id__in=property_ids)
     due = list(qs[:50])
@@ -392,7 +394,7 @@ def guests_due_for_pin(minutes_before=0):
     return list(
         Guest.objects.filter(
             Q(status="checked_in") | Q(status="reserved", check_in__lte=now + timedelta(minutes=minutes_before)),
-            pin_sent_at__isnull=True, check_in__isnull=False, check_out__gt=now,
+            pin_sent_at__isnull=True, check_in__isnull=False, check_out__gt=now, property_id__isnull=False,
         ).exclude(email__isnull=True).exclude(email="")[:200]
     )
 
@@ -416,7 +418,7 @@ def warn_offline_checkins():
     now = _now()
     upcoming = Guest.objects.filter(
         status="reserved", pin_sent_at__isnull=True, offline_warning_sent_at__isnull=True,
-        check_in__gt=now, check_in__lte=now + timedelta(hours=hours),
+        check_in__gt=now, check_in__lte=now + timedelta(hours=hours), property_id__isnull=False,
     )[:200]
 
     warned = 0

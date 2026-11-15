@@ -74,3 +74,16 @@ class EmailCode(models.Model):
 
     class Meta:
         db_table = "auth_email_codes"
+
+
+class AdminInvite(models.Model):
+    """An email allowed to create an admin account (SecurTap is for Mesa Verde staff only).
+    Removed once that person verifies their email."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    email = models.EmailField(unique=True)
+    invited_by = models.UUIDField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "auth_admin_invites"

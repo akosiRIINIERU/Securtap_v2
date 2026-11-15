@@ -2,6 +2,8 @@
 
 **Smart-lock management for short-term rentals, boarding houses and small properties.**
 
+> **Made exclusively for Mesa Verde.** All admin accounts share one workspace, and new admins join by invitation only.
+
 SecurTap is an Android app built with **React Native (Expo)** and a Django cloud backend that connects to **Tuya smart locks**. Guests book through a Google Form. Their door PIN is created and emailed automatically just before check-in, and the locks are cleaned up automatically after check-out. The owner manages all of it from their phone.
 
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)
@@ -15,6 +17,14 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 
 ## Features
 
+### 🏢 One shared Mesa Verde account
+- **Every admin account shares everything**: properties, locks, guests, complaints, entry logs and activity. A change
+  by one admin shows up for the others within seconds, and every admin gets the alerts
+- **Invite-only sign-up**: an admin invites an email in **Settings › Admin accounts**; anyone else who installs the
+  APK cannot create an account. Admins can cancel invitations and remove (or restore) other admins
+- **Property status** on the PROPERTY page and the Dashboard: **AVAILABLE**, **RESERVED** (next guest and check-in) or
+  **OCCUPIED** (who and until when), with totals on the Dashboard
+
 ### 🔐 Locks
 - Live lock status, battery level and a clear **Online / Offline** indicator for each door (with when it was last online)
 - "Locked" shows again a few seconds after the door relocks (faster checks while a lock is unlocked)
@@ -26,6 +36,9 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 
 ### 🧳 Guests and bookings
 - Guests register with a **Google Form**; bookings appear in the app automatically
+- The form's **"Which property" dropdown lists every property in the app** and updates itself every 5 minutes, so
+  adding a property needs no script change. Guests who pick "Not sure yet" are saved with a **NEEDS PROPERTY** badge,
+  and an admin taps **Assign Property**; the PIN is then made for that property's lock
 - **Automatic check-in** when the check-in time arrives
 - **PIN emailed 5 minutes before check-in** from the owner's Gmail
 - **Automatic check-out** after the check-out time; every PIN on the door is reset so old codes stop working
@@ -117,7 +130,7 @@ Share these links with guests (booking messages, a QR code at the door, etc.). G
 
 | Form | What guests use it for | Link |
 |---|---|---|
-| 📝 **Guest Registration** | Book a stay: name, contact details, check-in / check-out, payment method | [Open form](https://docs.google.com/forms/d/e/1FAIpQLSdJ3kvO912p5F17nhWurqZHizMDV_NGLynNHHYj1MBEINGfMg/viewform) |
+| 📝 **Guest Registration** | Book a stay: property, name, contact details, check-in / check-out, payment method | [Open form](https://docs.google.com/forms/d/e/1FAIpQLSdJ3kvO912p5F17nhWurqZHizMDV_NGLynNHHYj1MBEINGfMg/viewform) |
 | 💬 **Complaints** | Report a problem during their stay | [Open form](https://docs.google.com/forms/d/e/1FAIpQLScs3le2WzFNXi4uswRgorWGfyPrpsjrwhD0M_lg4OoD1rnjuA/viewform) |
 | 💳 **GCash Proof of Payment** | Send the GCash reference number and receipt screenshot | [Open form](https://docs.google.com/forms/d/e/1FAIpQLSeEIMCRc4IxjCfGReXBeLnAgQ0GDVfH0D-1_M1AXGXJ81Ihsw/viewform) |
 
@@ -171,6 +184,14 @@ DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 ---
 
 ## Security notes
+- **Exclusive to Mesa Verde: strangers cannot get in.** Suppose someone signs up with their own Gmail to reach the
+  locks. Two things stop them:
+  1. **The app is not public.** SecurTap is not on the Play Store or any public download site. The APK is handed only
+     to Mesa Verde's owner and admins, so outsiders normally never get a copy.
+  2. **Sign-up is invite-only on the server**, and this is the real protection. Even if the APK leaks, an email that
+     an admin has not invited (**Settings › Admin accounts**) is refused with "Mesa Verde staff only". No account
+     means no access to any property, lock, PIN or guest. A password-reset code cannot get around it either, and a
+     removed admin is signed out at once and cannot sign in again.
 - Secrets (Tuya keys, `SYNC_SECRET`, `FORM_SECRET`, Django secret key) live only in Render environment variables. **No `.env` file is committed.**
 - The app never talks to Tuya directly. Every lock action goes through the API, which checks that the signed-in owner owns the property.
 - Short-lived access tokens with rotating refresh tokens; optional biometric app lock.

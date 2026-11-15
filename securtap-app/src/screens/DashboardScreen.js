@@ -21,6 +21,7 @@ import {
   getErrorMessage,
 } from '../lib/api';
 import { PageTitle } from '../components/PageTitle';
+import { propertyStatus, statusCounts } from '../lib/propertyStatus';
 import { useTheme } from '../context/ThemeContext';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 
@@ -490,6 +491,61 @@ export default function DashboardScreen() {
         </View>
 
         <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Property Status</Text>
+          </View>
+
+          {properties.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>No properties yet.</Text>
+            </View>
+          ) : (
+            <>
+              {(() => {
+                const counts = statusCounts(properties, guests);
+                return (
+                  <View style={styles.statusSummary}>
+                    <Text style={[styles.statusSummaryText, { color: '#2e7d32' }]}>{counts.available} available</Text>
+                    <Text style={styles.statusSummaryDot}>·</Text>
+                    <Text style={[styles.statusSummaryText, { color: '#b26a00' }]}>{counts.reserved} reserved</Text>
+                    <Text style={styles.statusSummaryDot}>·</Text>
+                    <Text style={[styles.statusSummaryText, { color: '#b42318' }]}>{counts.occupied} occupied</Text>
+                  </View>
+                );
+              })()}
+              {properties.map((property) => {
+                const { status, detail } = propertyStatus(property.id, guests);
+                return (
+                  <View key={property.id} style={styles.activityCard}>
+                    <View style={[styles.activityIcon, { backgroundColor: status.bg }]}>
+                      <Ionicons name="business-outline" size={20} color={status.color} />
+                    </View>
+                    <View style={styles.activityInfo}>
+                      <Text style={styles.activityTitle} numberOfLines={1}>
+                        {property.name || property.property_name || 'Property'}
+                      </Text>
+                      <Text style={styles.activityDescription} numberOfLines={1}>{detail}</Text>
+                    </View>
+                    <View style={[styles.statusPill, { backgroundColor: status.bg }]}>
+                      <Text style={[styles.statusPillText, { color: status.color }]}>{status.label}</Text>
+                    </View>
+                  </View>
+                );
+              })}
+              {(() => {
+                const waiting = guests.filter((g) => !g.property_id && ['reserved', 'checked_in'].includes(g.status));
+                return waiting.length ? (
+                  <Text style={styles.unassignedNote}>
+                    {waiting.length} guest{waiting.length === 1 ? '' : 's'} from the form need{waiting.length === 1 ? 's' : ''} a
+                    property. Open Guests to assign.
+                  </Text>
+                ) : null;
+              })()}
+            </>
+          )}
+        </View>
+
+        <View style={styles.section}>
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
@@ -813,6 +869,13 @@ const makeStyles = (c) => StyleSheet.create({
   section: {
     marginTop: 28,
   },
+
+  statusSummary: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
+  statusSummaryText: { fontSize: 13, fontWeight: '800' },
+  statusSummaryDot: { color: c.secondaryText },
+  statusPill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, marginLeft: 8, alignSelf: 'center' },
+  statusPillText: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.6 },
+  unassignedNote: { color: '#b26a00', fontSize: 13, fontWeight: '600', marginTop: 2 },
 
   sectionHeader: {
     flexDirection: 'row',

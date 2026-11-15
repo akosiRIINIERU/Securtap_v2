@@ -21,7 +21,7 @@ MAX_IDS = 1000
 class EntryLogDeleteView(APIView):
     def post(self, request):
         body = request.data if isinstance(request.data, dict) else {}
-        rows = EntryLog.objects.filter(admin_id=request.user.id, deleted_at__isnull=True)
+        rows = EntryLog.objects.filter(deleted_at__isnull=True)  # shared by every admin
         if body.get("all") is True:
             pass
         else:

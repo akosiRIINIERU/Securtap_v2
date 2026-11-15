@@ -52,7 +52,19 @@ check-in (`OFFLINE_CHECKIN_WARN_HOURS`, default 3, `0` = off), deletes guest rec
 Add `{"debug": true}` as the JSON body once to see what Tuya returns for your lock.
 
 ## API
-Auth (`/api/auth/`): `signup/`, `verify/`, `resend/`, `recover/`, `login/`, `refresh/`, `logout/`, `user/` (GET, PATCH).
+Auth (`/api/auth/`): `signup/`, `verify/`, `resend/`, `recover/`, `login/`, `refresh/`, `logout/`, `user/` (GET, PATCH),
+`team/` (GET list admins + invitations, POST `{email}` invite, DELETE `{email}` cancel invite / `{userId}` remove admin).
+
+**One shared workspace (Mesa Verde).** Every active, verified admin sees every property, lock, guest, complaint,
+entry log and activity, and every admin is notified (`locks/workspace.py`). Only invited emails can sign up
+(`accounts/team.py`); the first account and emails in `ADMIN_EMAILS` need no invitation. Removing an admin
+deactivates the account, signs it out and deletes its push tokens. Per-admin rows stay private: notifications,
+settings and push tokens. Set the organization name with `ORGANIZATION_NAME` (default "Mesa Verde").
+
+**Forms.** `GET /api/form/properties/` (header `X-Form-Secret`) returns the property names for the forms' dropdown.
+`/api/guest-registration/` and `/api/complaint/` take `propertyName` (the chosen name) or the older `propertyId`;
+an unknown or missing property saves the guest without one (`property_id` null) for an admin to assign. Such guests
+are never auto-checked-in and get no PIN until assigned. `/api/payment-proof/` finds the booking by reference alone.
 
 Data (`/api/data/<table>/`, header `Authorization: Bearer <access token>`):
 ```

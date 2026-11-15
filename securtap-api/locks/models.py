@@ -211,7 +211,8 @@ class Complaint(models.Model):
     STATUSES = ["open", "in_progress", "resolved"]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4)
-    property_id = models.UUIDField(db_index=True)
+    # Empty when the guest did not say which property and no booking matched.
+    property_id = models.UUIDField(null=True, blank=True, db_index=True)
     guest_id = models.UUIDField(null=True, blank=True)
     reference = models.TextField(unique=True)
     full_name = models.TextField()

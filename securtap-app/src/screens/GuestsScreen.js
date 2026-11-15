@@ -234,6 +234,9 @@ export default function GuestsScreen() {
     setUnitPickerVisible,
   ] = useState(false);
 
+  // Guest whose property is being assigned or changed (form guests who chose "Not sure").
+  const [assignGuest, setAssignGuest] = useState(null);
+
   const [
     paymentPickerVisible,
     setPaymentPickerVisible,
@@ -882,7 +885,36 @@ export default function GuestsScreen() {
     }
   }
 
+  async function assignProperty(property) {
+    const guest = assignGuest;
+    setAssignGuest(null);
+    if (!guest || !property) return;
+    const { data, error } = await api
+      .from('guests')
+      .update({ property_id: property.id, unit_id: null, updated_at: new Date().toISOString() })
+      .eq('id', guest.id)
+      .select()
+      .single();
+    if (error) {
+      Alert.alert('Could not assign the property', getErrorMessage(error));
+      return;
+    }
+    setGuests((current) => current.map((item) => (item.id === guest.id ? data : item)));
+    Alert.alert(
+      'Property assigned',
+      `${getGuestName(guest)} is now booked at ${property.name || property.address || 'this property'}. ` +
+        'Their door PIN for this property is created and emailed automatically before check-in.'
+    );
+  }
+
   async function performCheckIn(guest) {
+    if (!guest.property_id) {
+      Alert.alert(
+        'Assign a property first',
+        'This guest did not choose a property in the form. Tap Assign property, then check them in.'
+      );
+      return;
+    }
     try {
       const now = new Date().toISOString();
 
@@ -1150,6 +1182,7 @@ export default function GuestsScreen() {
           item.id === propertyId
       );
 
+    if (!propertyId) return 'No property yet';
     return (
       property?.name ||
       property?.address ||
@@ -1248,6 +1281,12 @@ export default function GuestsScreen() {
             </Text>
             <View style={styles.statusRow}>
               {statusBadge}
+              {!item.property_id && !isCheckedOut ? (
+                <View style={styles.needsPropertyBadge}>
+                  <Ionicons name="alert-circle" size={11} color="#b26a00" />
+                  <Text style={styles.needsPropertyText}>NEEDS PROPERTY</Text>
+                </View>
+              ) : null}
               {(item.notes || '').includes('Registered via Google Form') ? (
                 <View style={styles.formBadge}>
                   <Ionicons name="document-text-outline" size={11} color="#1565c0" />
@@ -1334,6 +1373,19 @@ export default function GuestsScreen() {
                 </View>
               );
             })()}
+
+            {!isCheckedOut && (!item.property_id || (item.status === 'reserved' && !item.pin_sent_at)) ? (
+              <Pressable
+                style={[styles.checkoutButton, !item.property_id && styles.assignButton]}
+                onPress={() => setAssignGuest(item)}
+                accessibilityLabel={`${item.property_id ? 'Change' : 'Assign'} property for ${getGuestName(item)}`}
+              >
+                <Ionicons name="business-outline" size={18} color={item.property_id ? colors.primary : '#fff'} />
+                <Text style={[styles.checkoutText, !item.property_id && { color: '#fff' }]}>
+                  {item.property_id ? 'Change Property' : 'Assign Property'}
+                </Text>
+              </Pressable>
+            ) : null}
 
             <View style={styles.infoBlock}>
               <InfoRow icon="business-outline" text={getPropertyName(item.property_id)} />
@@ -2503,6 +2555,15 @@ export default function GuestsScreen() {
       )}
 
       {renderSelectionModal(
+        !!assignGuest,
+        assignGuest?.property_id ? 'Change Property' : 'Assign Property',
+        properties,
+        () => setAssignGuest(null),
+        assignProperty,
+        'No properties yet. Add one in the Property tab.'
+      )}
+
+      {renderSelectionModal(
         unitPickerVisible,
         'Select Room / Unit',
         availableUnits,
@@ -3293,8 +3354,30 @@ function createStyles(
       marginTop: 3,
     },
 
+    needsPropertyBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingHorizontal: 7,
+      paddingVertical: 4,
+      borderRadius: 7,
+      backgroundColor: 'rgba(178,106,0,0.14)',
+    },
+
+    needsPropertyText: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: '#b26a00',
+    },
+
+    assignButton: {
+      backgroundColor: '#b26a00',
+      borderColor: '#b26a00',
+    },
+
     statusRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       marginTop: 8,
       gap: 7,
     },

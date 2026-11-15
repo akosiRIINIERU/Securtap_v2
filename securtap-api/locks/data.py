@@ -6,8 +6,10 @@
     DELETE /api/data/<table>/?id=eq.<uuid>
     GET    /api/data/changes/?tables=a,b  -> a cheap "has anything changed" stamp per table
 
-Every request is limited to rows the signed-in admin may see (see TABLES).
-Owner columns are always set by the server, never trusted from the app.
+SecurTap is one shared workspace (Mesa Verde, see locks/workspace.py): every admin sees
+the same properties, locks, guests and logs. Per-admin rows (notifications, settings,
+push tokens) stay private. Owner columns are always set by the server, never trusted
+from the app.
 """
 import uuid as uuidlib
 
@@ -27,11 +29,11 @@ ALL_OPS = {"select", "insert", "update", "delete"}
 
 
 def owned_property_ids(user):
-    return list(Property.objects.filter(Q(created_by=user.id) | Q(admin_id=user.id)).values_list("id", flat=True))
+    """Properties this admin may manage: all of them (one shared workspace)."""
+    return list(Property.objects.values_list("id", flat=True))
 
 
-def owned_lock_ids(user):
-    return list(SmartLock.objects.filter(property_id__in=owned_property_ids(user)).values_list("id", flat=True))
+SHARED = lambda u: Q()  # noqa: E731  every admin sees every row
 
 
 def _require_owned_property(user, property_id, required=True):
@@ -39,8 +41,8 @@ def _require_owned_property(user, property_id, required=True):
         if required:
             raise ApiError("Select a property.", 400)
         return
-    if property_id not in set(owned_property_ids(user)):
-        raise ApiError("You do not have access to this property.", 403)
+    if not Property.objects.filter(id=property_id).exists():
+        raise ApiError("That property no longer exists.", 400)
 
 
 class Table:
@@ -68,6 +70,14 @@ def _check_property(user, row):
 
 def _check_guest(user, row):
     _require_owned_property(user, row.property_id, required=False)
+    if row.status == "checked_in" and not row.property_id:
+        raise ApiError("Assign a property to this guest first, so SecurTap knows which door PIN to make.", 400)
+    if row.pk and row.property_id:
+        # Moving a guest who already has door PINs would leave working PINs on the old door.
+        moved = LockPasscode.objects.filter(guest_id=row.pk, status="active").exclude(property_id=row.property_id)
+        if moved.exists():
+            raise ApiError("This guest already has a door PIN on another property. Check them out or cancel "
+                           "the booking first, then register them again for the new property.", 400)
 
 
 def _check_complaint(user, row):
@@ -103,19 +113,19 @@ def _delete_lock_children(queryset):
 TABLES = {
     "properties": Table(
         Property, {"select", "insert", "update", "delete"},
-        scope=lambda u: Q(created_by=u.id) | Q(admin_id=u.id),
+        scope=SHARED,
         forced=lambda u: {"created_by": u.id, "admin_id": u.id},
         protected={"created_by", "admin_id"},
         on_delete=_delete_property_children,
     ),
     "property_units": Table(
         PropertyUnit, ALL_OPS,
-        scope=lambda u: Q(property_id__in=owned_property_ids(u)),
+        scope=SHARED,
         check=_check_property,
     ),
     "smart_locks": Table(
         SmartLock, ALL_OPS,
-        scope=lambda u: Q(property_id__in=owned_property_ids(u)),
+        scope=SHARED,
         protected={"low_battery_notified_at", "offline_notified"},
         check=_check_property,
         on_delete=_delete_lock_children,
@@ -123,11 +133,11 @@ TABLES = {
     "lock_passcodes": Table(
         # PINs are created and revoked only through /api/tuya-lock/.
         LockPasscode, {"select"},
-        scope=lambda u: Q(lock_id__in=owned_lock_ids(u)),
+        scope=SHARED,
     ),
     "guests": Table(
         Guest, ALL_OPS,
-        scope=lambda u: Q(property_id__in=owned_property_ids(u)) | Q(created_by=u.id),
+        scope=SHARED,
         forced=lambda u: {"created_by": u.id},
         protected={"created_by", "payment_receipt_type"},
         check=_check_guest,
@@ -136,16 +146,16 @@ TABLES = {
     "complaints": Table(
         # Created only by the complaints form; admins update the status and notes.
         Complaint, {"select", "update", "delete"},
-        scope=lambda u: Q(property_id__in=owned_property_ids(u)),
+        scope=SHARED,
         writable={"status", "admin_notes", "resolved_at"},
         check=_check_complaint,
     ),
     "activity_logs": Table(
         ActivityLog, {"select"},
-        scope=lambda u: Q(admin_id=u.id) | Q(property_id__in=owned_property_ids(u)),
+        scope=SHARED,
     ),
     # Deleted from the app through /api/entry-logs/delete/ (hidden, then purged).
-    "entry_logs": Table(EntryLog, {"select"}, scope=lambda u: Q(admin_id=u.id, deleted_at__isnull=True)),
+    "entry_logs": Table(EntryLog, {"select"}, scope=lambda u: Q(deleted_at__isnull=True)),
     "app_notifications": Table(
         AppNotification, {"select", "update", "delete"},
         scope=lambda u: Q(admin_id=u.id),

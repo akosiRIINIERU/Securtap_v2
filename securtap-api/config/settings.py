@@ -69,6 +69,11 @@ REST_FRAMEWORK = {
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 APP_NAME = os.environ.get("APP_NAME", "SecurTap")
+# SecurTap runs as one shared workspace for this organization (see locks/workspace.py).
+ORGANIZATION_NAME = os.environ.get("ORGANIZATION_NAME", "Mesa Verde")
+# Emails that may always create an admin account, even without an invitation (comma
+# separated). A safety net in case nobody can sign in to invite a new admin.
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
 
 # ---- Sign-in ----
 ACCESS_TOKEN_SECONDS = env_int("ACCESS_TOKEN_SECONDS", 3600)   # app refreshes it automatically

@@ -23,7 +23,7 @@ import Constants from 'expo-constants';
 import { registerForPush, unregisterPush } from '../lib/notifications';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
-import { APP_NAME, SUPPORT_EMAIL, SUPPORT_PHONE } from '../constants';
+import { APP_NAME, SUPPORT_EMAIL, SUPPORT_PHONE, ORGANIZATION_NAME } from '../constants';
 import { APP_LOCK_KEY } from '../components/AppLock';
 import { PageTitle } from '../components/PageTitle';
 import { openContact } from './AboutUsScreen';
@@ -373,6 +373,19 @@ export default function SettingsScreen({ navigation, onLogout }) {
             title="Complaints"
             subtitle="Guest concerns from the complaints form"
             onPress={() => navigation?.navigate('Complaints')}
+            last
+          />
+        </View>
+
+        {/* Team */}
+        <Text style={s.section}>TEAM</Text>
+        <View style={s.card}>
+          <Row
+            icon="people-outline"
+            tint={colors.success}
+            title="Admin accounts"
+            subtitle={`${ORGANIZATION_NAME} staff who share everything in this app. Invite or remove`}
+            onPress={() => navigation?.navigate('Team')}
             last
           />
         </View>

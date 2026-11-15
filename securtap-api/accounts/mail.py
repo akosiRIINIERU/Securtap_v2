@@ -44,6 +44,23 @@ def _content(code, purpose):
 
 def send_code(email, code, purpose):
     subject, text, html = _content(code, purpose)
+    send_email(email, subject, text, html)
+
+
+def send_invite(email, invited_by_email=None):
+    app, org = settings.APP_NAME, settings.ORGANIZATION_NAME
+    who = f"{invited_by_email} invited you" if invited_by_email else "You were invited"
+    subject = f"You are invited to manage {org} in {app}"
+    text = (f"{who} to manage {org} in the {app} app (properties, smart locks and guests).\n\n"
+            f"Install the {app} app, tap Sign Up and use this email address ({email}).\n\n"
+            "If you did not expect this, you can ignore this email.")
+    html = (f"<p>{who} to manage <b>{org}</b> in the {app} app (properties, smart locks and guests).</p>"
+            f"<p>Install the {app} app, tap <b>Sign Up</b> and use this email address (<b>{email}</b>).</p>"
+            '<p style="color:#666">If you did not expect this, you can ignore this email.</p>')
+    send_email(email, subject, text, html)
+
+
+def send_email(email, subject, text, html):
     provider = settings.EMAIL_PROVIDER
 
     if provider == "brevo":

@@ -3,7 +3,7 @@
 export const MANUAL_META = {
   "title": "SECURTAP - USER MANUAL",
   "subtitle": "Smart lock and guest management for property owners",
-  "version": "Version 1.3 (November 2026)"
+  "version": "Version 1.4 (November 2026)"
 };
 
 export const MANUAL = [
@@ -242,6 +242,10 @@ export const MANUAL = [
         "text": "A. CREATE AN ACCOUNT"
       },
       {
+        "type": "text",
+        "text": "SecurTap is for Mesa Verde staff only. Before you sign up, an existing admin must invite your email (SETTINGS > Admin accounts, section 4-F). The very first account needs no invitation."
+      },
+      {
         "type": "item",
         "marker": "1.",
         "level": 0,
@@ -279,7 +283,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Did not get the code? Wait about a minute and tap \"Resend\"."
+        "text": "Did not get the code? Wait about a minute and tap \"Resend\". \"Invitation Needed\"? Your email was not invited yet. Ask an admin to invite the exact email you typed."
       },
       {
         "type": "heading",
@@ -398,6 +402,48 @@ export const MANUAL = [
       {
         "type": "text",
         "text": "\"Change password\" (just above it) changes the password without a code."
+      },
+      {
+        "type": "heading",
+        "text": "F. ADMIN ACCOUNTS (ONE SHARED MESA VERDE ACCOUNT)"
+      },
+      {
+        "type": "text",
+        "text": "Every admin account shares the same properties, locks, guests, complaints, entry logs and activities. What one admin adds or changes, every admin sees within a few seconds, and every admin gets the alerts. Each person still signs in with their own email and password."
+      },
+      {
+        "type": "text",
+        "text": "Invite an admin:"
+      },
+      {
+        "type": "item",
+        "marker": "1.",
+        "level": 0,
+        "text": "SETTINGS > Team > \"Admin accounts\"."
+      },
+      {
+        "type": "item",
+        "marker": "2.",
+        "level": 0,
+        "text": "Type their email and tap \"Send invitation\"."
+      },
+      {
+        "type": "item",
+        "marker": "3.",
+        "level": 0,
+        "text": "They get an email. They install SecurTap, tap \"Sign Up\" and use that exact email address. Until then they are listed under \"Waiting to sign up\" (tap the X to cancel the invitation)."
+      },
+      {
+        "type": "text",
+        "text": "Remove an admin:"
+      },
+      {
+        "type": "text",
+        "text": "Tap the red icon next to their name > \"Remove\". They are signed out at once, stop getting alerts and can no longer sign in. Invite the same email again to give access back (they keep their old password). You cannot remove yourself, and at least one admin always remains."
+      },
+      {
+        "type": "text",
+        "text": "Personal settings stay per person: name, password, app lock, push notifications on this phone, theme and the \"Clear\" of Recent Activities."
       }
     ]
   },
@@ -412,12 +458,12 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "HOME",
-        "desc": "DASHBOARD page: lock status, battery, current guests, recent activities."
+        "desc": "DASHBOARD page: property status (available / reserved / occupied), lock status, battery, current guests, recent activities."
       },
       {
         "type": "row",
         "term": "PROPERTIES",
-        "desc": "PROPERTY page: your properties, their units / rooms, and each Property ID."
+        "desc": "PROPERTY page: your properties, their status and their units / rooms."
       },
       {
         "type": "row",
@@ -432,7 +478,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "SETTINGS",
-        "desc": "SETTINGS page: your profile, Entry Logs, Complaints, security, notifications, data retention, theme, About Us, this User Manual, and Log Out."
+        "desc": "SETTINGS page: your profile, Entry Logs, Complaints, Admin accounts, security, notifications, data retention, theme, About Us, this User Manual, and Log Out."
       },
       {
         "type": "text",
@@ -488,6 +534,14 @@ export const MANUAL = [
       },
       {
         "type": "heading",
+        "text": "C. PROPERTY ID"
+      },
+      {
+        "type": "text",
+        "text": "Every property has a Property ID (a long code). Tap the property to see it. The Google Forms do NOT need it any more: guests choose the property by its name (section 15), so give every property a clear name, for example \"Mesa Verde Unit 3\". A new or renamed property shows up in the forms within 5 minutes, without changing the script."
+      },
+      {
+        "type": "heading",
         "text": "D. REMOVE A PROPERTY"
       },
       {
@@ -516,15 +570,40 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "If your Google Forms use this property (PROPERTY_ID), new registrations for it will fail. This cannot be undone."
+        "text": "It disappears from the Google Forms' property list within 5 minutes."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "This cannot be undone."
       },
       {
         "type": "heading",
-        "text": "C. PROPERTY ID"
+        "text": "E. PROPERTY STATUS"
       },
       {
         "type": "text",
-        "text": "Every property has a Property ID (a long code). Tap the property to see it, and tap \"Copy Property ID\" to copy it. The Google Forms need this ID (see section 16)."
+        "text": "Every property card (PROPERTIES tab) and the \"Property Status\" list on HOME show one of:"
+      },
+      {
+        "type": "row",
+        "term": "AVAILABLE (green)",
+        "desc": "Nobody is booked or staying. Free for rental."
+      },
+      {
+        "type": "row",
+        "term": "RESERVED (orange)",
+        "desc": "A guest is booked and has not checked in yet. Shows the next guest and their check-in time."
+      },
+      {
+        "type": "row",
+        "term": "OCCUPIED (red)",
+        "desc": "A guest is checked in right now. Shows until when."
+      },
+      {
+        "type": "text",
+        "text": "It changes by itself when guests are registered, checked in, checked out or cancelled. HOME also shows the totals, and warns when guests from the form still need a property."
       }
     ]
   },
@@ -1204,6 +1283,34 @@ export const MANUAL = [
       },
       {
         "type": "heading",
+        "text": "I. GUESTS WHO DID NOT CHOOSE A PROPERTY"
+      },
+      {
+        "type": "text",
+        "text": "In the registration form, guests pick the property from a list. A guest who picks \"Not sure yet (the host will assign it)\" is still saved, with an orange \"NEEDS PROPERTY\" badge, and every admin gets a \"New guest: assign a property\" notification."
+      },
+      {
+        "type": "item",
+        "marker": "1.",
+        "level": 0,
+        "text": "GUESTS > open the guest > \"Assign Property\"."
+      },
+      {
+        "type": "item",
+        "marker": "2.",
+        "level": 0,
+        "text": "Choose the property."
+      },
+      {
+        "type": "text",
+        "text": "SecurTap then creates and emails their door PIN for that property's lock before check-in, and resets it at check-out, as usual. Until a property is assigned, no PIN is sent and the guest cannot be checked in."
+      },
+      {
+        "type": "text",
+        "text": "\"Change Property\" moves a reserved guest whose PIN was not sent yet. Once a PIN was sent, check the guest out (or cancel) and register them again."
+      },
+      {
+        "type": "heading",
         "text": "H. DATA RETENTION"
       },
       {
@@ -1503,6 +1610,15 @@ export const MANUAL = [
       },
       {
         "type": "heading",
+        "text": "TEAM"
+      },
+      {
+        "type": "row",
+        "term": "Admin accounts",
+        "desc": "Everyone who shares this Mesa Verde account. Invite a new admin by email, cancel an invitation, or remove an admin (section 4-F)."
+      },
+      {
+        "type": "heading",
         "text": "SECURITY"
       },
       {
@@ -1550,7 +1666,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "About Us",
-        "desc": "The SecurTap logo, what the app does, privacy and data, how to contact us, server status (online / offline and how fast it answers; tap it to check again) and the app version."
+        "desc": "The SecurTap logo, \"Exclusive to Mesa Verde\", what the app does, privacy and data, how to contact us, server status (online / offline and how fast it answers; tap it to check again) and the app version."
       },
       {
         "type": "row",
@@ -1583,7 +1699,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Name, email, phone, address, check-in date + time, check-out date + time (times are chosen from a 12-hour list, e.g. 2:00 PM), mode of payment, number of guests, notes, privacy consent. -> Guest receives a confirmation email with their booking reference. -> GCash guests also receive the QR code email."
+        "text": "Which property (a list of every property in the app, plus \"Not sure yet\"), name, email, phone, address, check-in date + time, check-out date + time (times are chosen from a 12-hour list, e.g. 2:00 PM), mode of payment, number of guests, notes, privacy consent. -> Guest receives a confirmation email with their booking reference. -> GCash guests also receive the QR code email."
       },
       {
         "type": "heading",
@@ -1607,7 +1723,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Name, email, booking reference, room, category, urgency, date, description. -> Guest receives a reference number by email."
+        "text": "Which property, name, email, booking reference, room, category, urgency, date, description. (No property chosen: the booking reference tells SecurTap which property it is.) -> Guest receives a reference number by email."
       },
       {
         "type": "text",
@@ -1645,7 +1761,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "4.",
         "level": 0,
-        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render), PROPERTY_ID (from the app). Optional: PROPERTY_NAME, GCASH_QR (Drive link of the QR image), GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK). Optional: add a \"File upload\" question titled \"Upload the proof of payment receipt\" to the payment form (section 10), so receipts show in the app."
+        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not needed: the forms list the properties from the app by themselves. Optional: PROPERTY_NAME (default \"Mesa Verde\"), GCASH_QR (Drive link of the QR image), GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK). Optional: add a \"File upload\" question titled \"Upload the proof of payment receipt\" to the payment form (section 10), so receipts show in the app."
       },
       {
         "type": "item",
@@ -2036,7 +2152,22 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Form answers not in the app",
-        "desc": "Owner: run checkSetup in Apps Script. \"WRONG FORM_SECRET\": copy it again from Render. \"WRONG PROPERTY_ID\": copy it again from the app."
+        "desc": "Owner: run checkSetup in Apps Script. \"WRONG FORM_SECRET\": copy it again from Render. Also look for guests with the \"NEEDS PROPERTY\" badge (section 9-I)."
+      },
+      {
+        "type": "row",
+        "term": "New property not in the form",
+        "desc": "Wait 5 minutes, or run refreshPropertyChoices in Apps Script."
+      },
+      {
+        "type": "row",
+        "term": "Cannot sign up",
+        "desc": "Ask an admin to invite your email (SETTINGS > Admin accounts)."
+      },
+      {
+        "type": "row",
+        "term": "\"No longer has access\"",
+        "desc": "An admin removed your account. Ask to be invited again."
       },
       {
         "type": "text",
@@ -2089,6 +2220,12 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
+        "text": "SecurTap is exclusive to Mesa Verde. It is not on the Play Store or any public site: only Mesa Verde's owner and admins get a copy of the app. Even if someone outside gets the app and signs up with their own Gmail, they are refused, because only emails invited by an admin (SETTINGS > Admin accounts) can create an account. Without an account they cannot see or open any lock, PIN or guest."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
         "text": "Do not share your SecurTap password. Use \"Log Out\" (bottom of SETTINGS) on shared phones."
       }
     ]
@@ -2104,8 +2241,23 @@ export const MANUAL = [
       },
       {
         "type": "row",
-        "term": "Copy Property ID",
-        "desc": "PROPERTIES > tap property > Copy Property ID"
+        "term": "Property status",
+        "desc": "PROPERTIES (card chip) or HOME > Property Status"
+      },
+      {
+        "type": "row",
+        "term": "Assign a form guest",
+        "desc": "GUESTS > guest > Assign Property"
+      },
+      {
+        "type": "row",
+        "term": "Invite an admin",
+        "desc": "SETTINGS > Admin accounts > Send invitation"
+      },
+      {
+        "type": "row",
+        "term": "Remove an admin",
+        "desc": "SETTINGS > Admin accounts > red icon > Remove"
       },
       {
         "type": "row",
@@ -2235,7 +2387,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Registers (form) -> confirmation email (+ GCash QR email)"
+        "text": "Registers (form) -> confirmation email (+ GCash QR email) (\"Not sure\" property -> an admin assigns it in GUESTS)"
       },
       {
         "type": "item",

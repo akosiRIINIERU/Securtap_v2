@@ -1,5 +1,8 @@
 /**
  * SecurTap Google Forms: builds and runs three forms.
+ * SecurTap is set up for Mesa Verde: one shared workspace, so every admin account sees the
+ * same properties and guests.
+ *
  *   1. Guest registration  -> creates a "reserved" guest in the SecurTap app
  *                             (guests choose face-to-face cash or GCash; GCash guests get your QR by email)
  *   2. Complaints          -> creates a complaint in the app and notifies admins
@@ -11,9 +14,13 @@
  *   3. Project Settings (gear) > Script properties > add:
  *        API_URL       https://securtap-api.onrender.com
  *        FORM_SECRET   same value as FORM_SECRET on Render (securtap-api > Environment)
- *        PROPERTY_ID   the property's id: in the SecurTap app, Properties > tap "ID ... Copy"
  *      Optional:
- *        PROPERTY_NAME      shown on the forms, e.g. "Casa Verde Villas" (default "SecurTap")
+ *        PROPERTY_NAME      shown on the forms and in emails (default "Mesa Verde")
+ *        PROPERTY_ID        not needed any more. The guest and complaint forms have a
+ *                           "Which property" dropdown that lists every property in the app and
+ *                           updates itself every 5 minutes (no script changes when you add one).
+ *                           Guests who choose "Not sure yet" appear in the app as
+ *                           "Needs property"; assign it there (Guests > guest > Assign property).
  *        SEND_GUEST_EMAIL   "false" to stop emailing guests their reference number
  *        AUTO_SEND_PINS     "false" to stop emailing guests their door PIN at check-in time
  *        PIN_SEND_MINUTES_BEFORE  email the PIN at least this many minutes before the check-in time
@@ -46,7 +53,7 @@
 // ---------------------------------------------------------------------------
 
 var DEFAULTS = {
-  PROPERTY_NAME: 'SecurTap',
+  PROPERTY_NAME: 'Mesa Verde',
   SEND_GUEST_EMAIL: 'true',
   AUTO_SEND_PINS: 'true',
   PIN_SEND_MINUTES_BEFORE: '5',
@@ -76,7 +83,13 @@ function apiUrl_(path) {
 }
 
 // Question titles. Responses are read by title, so keep these in sync with the forms.
+// The "Which property" dropdown on the guest and complaint forms. Its choices are the
+// property names in the SecurTap app (refreshPropertyChoices, every 5 minutes) plus this one.
+var PROPERTY_Q = 'Which property are you staying at?';
+var NOT_SURE_CHOICE = 'Not sure yet (the host will assign it)';
+
 var GUEST_Q = {
+  property: PROPERTY_Q,
   firstName: 'First name',
   lastName: 'Last name',
   email: 'Email',
@@ -93,6 +106,7 @@ var GUEST_Q = {
 };
 
 var COMPLAINT_Q = {
+  property: PROPERTY_Q,
   fullName: 'Full name',
   email: 'Email',
   phone: 'Phone number',
@@ -141,8 +155,7 @@ var URGENCIES = [
 
 function setupForms() {
   setting_('API_URL');
-  setting_('FORM_SECRET');
-  setting_('PROPERTY_ID'); // fail early if anything is missing
+  setting_('FORM_SECRET'); // fail early if anything is missing
 
   var guestForm = getOrCreateForm_('GUEST_FORM_ID', buildGuestForm_);
   var complaintForm = getOrCreateForm_('COMPLAINT_FORM_ID', buildComplaintForm_);
@@ -154,13 +167,22 @@ function setupForms() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     var fn = t.getHandlerFunction();
     if (fn === 'onGuestSubmit' || fn === 'onComplaintSubmit' || fn === 'onFormSubmit' ||
-        fn === 'sendDuePins' || fn === 'runSync' || fn === 'onPaymentSubmit') {
+        fn === 'sendDuePins' || fn === 'runSync' || fn === 'onPaymentSubmit' || fn === 'refreshPropertyChoices') {
       ScriptApp.deleteTrigger(t);
     }
   });
   ScriptApp.newTrigger('onGuestSubmit').forForm(guestForm).onFormSubmit().create();
   ScriptApp.newTrigger('onComplaintSubmit').forForm(complaintForm).onFormSubmit().create();
   ScriptApp.newTrigger('onPaymentSubmit').forForm(paymentForm).onFormSubmit().create();
+  // Every 5 minutes: copy the property names from the app into the forms' dropdown.
+  ScriptApp.newTrigger('refreshPropertyChoices').timeBased().everyMinutes(5).create();
+  PropertiesService.getScriptProperties().deleteProperty('PROPERTY_CHOICES'); // force a fresh copy
+  var names = refreshPropertyChoices();
+  Logger.log(names
+    ? 'Property dropdown: ' + (names.length ? names.join(', ') : 'no properties in the app yet') +
+      ' (+ "' + NOT_SURE_CHOICE + '"). Updates every 5 minutes.'
+    : 'Property dropdown: could not read the properties from the server yet (it may be waking up). ' +
+      'It is filled in automatically within 5 minutes.');
   if (setting_('AUTO_SEND_PINS') !== 'false') {
     // Every 5 minutes: create and email the door PIN for guests whose check-in time has come.
     ScriptApp.newTrigger('sendDuePins').timeBased().everyMinutes(PIN_CHECK_EVERY_MINUTES_).create();
@@ -197,14 +219,14 @@ function setupForms() {
 // against the server without creating anything, and prints what is wrong.
 function checkSetup() {
   var props = PropertiesService.getScriptProperties();
-  ['API_URL', 'FORM_SECRET', 'PROPERTY_ID'].forEach(function (key) {
+  ['API_URL', 'FORM_SECRET'].forEach(function (key) {
     var v = props.getProperty(key);
     Logger.log((v ? 'OK      ' : 'MISSING ') + key + (v && key !== 'FORM_SECRET' ? ' = ' + v : ''));
   });
 
   // Triggers: without them, form submissions never reach this script.
   var handlers = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-  ['onGuestSubmit', 'onComplaintSubmit', 'onPaymentSubmit', 'sendDuePins', 'runSync'].forEach(function (fn) {
+  ['onGuestSubmit', 'onComplaintSubmit', 'onPaymentSubmit', 'sendDuePins', 'runSync', 'refreshPropertyChoices'].forEach(function (fn) {
     Logger.log((handlers.indexOf(fn) >= 0 ? 'OK      ' : 'MISSING ') + 'trigger ' + fn +
       (handlers.indexOf(fn) >= 0 ? '' : '  -> run setupForms'));
   });
@@ -248,8 +270,14 @@ function checkSetup() {
     Logger.log('INFO    SYNC_SECRET not set: door alerts with the app closed and auto check-out need it (or cron-job.org)');
   }
 
-  // An almost-empty request: a correct secret and property give HTTP 400 ("name required"),
-  // so nothing is saved. 401 = wrong FORM_SECRET, 404 = wrong PROPERTY_ID.
+  var names = fetchPropertyNames_();
+  Logger.log(names
+    ? 'OK      properties in the app (form dropdown): ' + (names.length ? names.join(', ') :
+      'none yet - add a property in the app')
+    : 'FAIL    could not read the properties from the server (see the HTTP error above)');
+
+  // An almost-empty request: a correct secret gives HTTP 400 ("name required"), so nothing
+  // is saved. 401 = wrong FORM_SECRET.
   [['/api/guest-registration/', 'Guest form'], ['/api/complaint/', 'Complaints form']].forEach(function (pair) {
     var res;
     try {
@@ -257,7 +285,7 @@ function checkSetup() {
         method: 'post',
         contentType: 'application/json',
         headers: { 'X-Form-Secret': setting_('FORM_SECRET') },
-        payload: JSON.stringify({ propertyId: setting_('PROPERTY_ID') }),
+        payload: JSON.stringify({}),
         muteHttpExceptions: true
       });
     } catch (err) {
@@ -266,14 +294,86 @@ function checkSetup() {
     }
     var code = res.getResponseCode();
     var meaning = {
-      400: 'OK - secret and property are correct',
+      400: 'OK - the secret is correct',
       401: 'WRONG FORM_SECRET - copy it again from Render > securtap-api > Environment',
-      404: 'WRONG PROPERTY_ID (or API_URL) - copy the ID again from the app (Properties)',
+      404: 'WRONG API_URL - it should be https://securtap-api.onrender.com',
       502: 'Server is waking up - wait a minute and run checkSetup again',
       503: 'Server is waking up - wait a minute and run checkSetup again'
     }[code] || ('Unexpected reply: ' + res.getContentText().slice(0, 200));
     Logger.log((code === 400 ? 'OK      ' : 'FAIL    ') + pair[1] + ' -> HTTP ' + code + ': ' + meaning);
   });
+}
+
+// ---------------------------------------------------------------------------
+// "Which property" dropdown: filled from the app, so new properties need no script change
+// ---------------------------------------------------------------------------
+
+// The property names in the SecurTap app, or null if the server could not be reached.
+function fetchPropertyNames_() {
+  try {
+    var res = UrlFetchApp.fetch(apiUrl_('/api/form/properties/'), {
+      method: 'get',
+      headers: { 'X-Form-Secret': setting_('FORM_SECRET') },
+      muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    if (code !== 200) {
+      console.error('Property list: HTTP ' + code + (code === 401 ? ' (wrong FORM_SECRET)' : '') + ' ' +
+        res.getContentText().slice(0, 150));
+      return null;
+    }
+    return (JSON.parse(res.getContentText()).properties || []).map(function (p) { return p.label; });
+  } catch (err) {
+    console.error('Property list: server not reachable (' + err + ')');
+    return null;
+  }
+}
+
+// Runs every 5 minutes (installed by setupForms); you can also run it yourself after adding
+// a property. Updates the dropdown on the guest and complaint forms only when the list changed.
+function refreshPropertyChoices() {
+  var names = fetchPropertyNames_();
+  if (!names) return null;
+  var props = PropertiesService.getScriptProperties();
+  var choices = names.concat([NOT_SURE_CHOICE]);
+  var key = JSON.stringify(choices);
+  if (props.getProperty('PROPERTY_CHOICES') === key) return names;
+
+  [['GUEST_FORM_ID', GUEST_Q.checkIn], ['COMPLAINT_FORM_ID', COMPLAINT_Q.room]].forEach(function (pair) {
+    var id = optional_(pair[0]);
+    if (!id) return;
+    try {
+      var form = FormApp.openById(id);
+      ensurePropertyQuestion_(form, pair[1]).setChoiceValues(choices);
+    } catch (err) {
+      console.error('Could not update the property dropdown on ' + pair[0] + ': ' + err);
+      key = null; // try again next time
+    }
+  });
+  if (key) props.setProperty('PROPERTY_CHOICES', key);
+  return names;
+}
+
+// The dropdown on this form, created just before the question titled `beforeTitle` if missing.
+function ensurePropertyQuestion_(form, beforeTitle) {
+  var item = findItem_(form, PROPERTY_Q);
+  if (item && item.getType() === FormApp.ItemType.LIST) return item.asListItem();
+  if (item) form.deleteItem(item);
+  var list = form.addListItem().setTitle(PROPERTY_Q).setRequired(true)
+    .setHelpText('Choose the place you booked. If you are not sure, choose "' + NOT_SURE_CHOICE + '".');
+  var before = findItem_(form, beforeTitle);
+  if (before) form.moveItem(list.getIndex(), before.getIndex());
+  Logger.log('Added "' + PROPERTY_Q + '" to ' + form.getTitle());
+  return list;
+}
+
+// What to send for the dropdown answer: the property name, or nothing for "Not sure".
+// Forms without the dropdown (older setups) still use PROPERTY_ID if it is set.
+function chosenProperty_(answer) {
+  if (answer === undefined || answer === null || answer === '') {
+    return { propertyName: null, propertyId: optional_('PROPERTY_ID') };
+  }
+  return { propertyName: answer === NOT_SURE_CHOICE ? null : String(answer), propertyId: null };
 }
 
 function getOrCreateForm_(propertyKey, builder) {
@@ -634,8 +734,10 @@ function onGuestSubmit(e) {
   if (a[GUEST_Q.guests]) notes.push('Guests: ' + a[GUEST_Q.guests]);
   if (a[GUEST_Q.notes]) notes.push(a[GUEST_Q.notes]);
 
+  var property = chosenProperty_(a[GUEST_Q.property]);
   var payload = {
-    propertyId: setting_('PROPERTY_ID'),
+    propertyId: property.propertyId,
+    propertyName: property.propertyName,
     firstName: a[GUEST_Q.firstName],
     lastName: a[GUEST_Q.lastName],
     email: a[GUEST_Q.email],
@@ -664,11 +766,13 @@ function onGuestSubmit(e) {
   }
   if (!result || !result.bookingReference || !payload.email) return;
 
+  var place = result.propertyName || setting_('PROPERTY_NAME');
   emailGuest_(
     payload.email,
-    'Your booking at ' + setting_('PROPERTY_NAME') + ' - ' + result.bookingReference,
+    'Your booking at ' + place + ' - ' + result.bookingReference,
     'Hi ' + payload.firstName + ',\n\n' +
-    'Thank you for registering. Your booking reference is:\n\n    ' + result.bookingReference + '\n\n' +
+    'Thank you for registering' + (result.propertyName ? ' for ' + result.propertyName : '') +
+    '. Your booking reference is:\n\n    ' + result.bookingReference + '\n\n' +
     'Check-in: ' + formatLocal_(payload.checkIn) + '\n' +
     'Check-out: ' + formatLocal_(payload.checkOut) + '\n' +
     (movedCheckout ? '(Your check-out time was earlier than check-in on the same day, so we set it to the ' +
@@ -723,7 +827,6 @@ function onPaymentSubmit(e) {
     receipt = receiptForApp_(fileId);
   }
   var payload = {
-    propertyId: setting_('PROPERTY_ID'),
     bookingReference: String(a[PAYMENT_Q.bookingReference] || '').trim(),
     email: String(a[PAYMENT_Q.email] || '').trim(),
     referenceNumber: String(a[PAYMENT_Q.reference] || '').trim(),
@@ -779,8 +882,10 @@ function receiptForApp_(fileId) {
 
 function onComplaintSubmit(e) {
   var a = answersOf_(e);
+  var property = chosenProperty_(a[COMPLAINT_Q.property]);
   var payload = {
-    propertyId: setting_('PROPERTY_ID'),
+    propertyId: property.propertyId,
+    propertyName: property.propertyName,
     fullName: a[COMPLAINT_Q.fullName],
     email: a[COMPLAINT_Q.email],
     phone: a[COMPLAINT_Q.phone],

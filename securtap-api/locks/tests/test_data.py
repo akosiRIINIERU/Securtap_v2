@@ -27,11 +27,18 @@ class DataApiTests(TestCase):
     def test_requires_login(self):
         self.assertEqual(APIClient().get("/api/data/properties/").status_code, 401)
 
-    def test_select_only_sees_own_rows(self):
+    def test_every_admin_sees_every_property(self):
         r = self.client.get("/api/data/properties/?select=id,name&order=name.asc")
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual([p["name"] for p in r.json()], ["Mine"])
+        self.assertEqual([p["name"] for p in r.json()], ["Mine", "Theirs"])   # one shared workspace
         self.assertEqual(set(r.json()[0]), {"id", "name"})
+
+    def test_removed_admin_has_no_access(self):
+        self.them.is_active = False
+        self.them.save()
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.them)}")
+        self.assertEqual(client.get("/api/data/properties/").status_code, 401)
 
     def test_unknown_table_and_column(self):
         self.assertEqual(self.client.get("/api/data/users/").status_code, 404)
@@ -44,29 +51,28 @@ class DataApiTests(TestCase):
         row = Property.objects.get(name="New")
         self.assertEqual((row.created_by, row.admin_id), (self.me.id, self.me.id))
 
-    def test_cannot_add_lock_or_unit_to_someone_elses_property(self):
+    def test_locks_and_units_need_an_existing_property(self):
         r = self.client.post("/api/data/smart_locks/", {"property_id": str(self.theirs.id), "lock_name": "x",
                                                         "device_id": "d"}, format="json")
-        self.assertEqual(r.status_code, 403)
-        r = self.client.post("/api/data/property_units/", {"property_id": str(self.theirs.id), "unit_name": "1"},
+        self.assertEqual(r.status_code, 201, r.content)                 # another admin's property is fine
+        r = self.client.post("/api/data/property_units/", {"property_id": str(uuid.uuid4()), "unit_name": "1"},
                              format="json")
-        self.assertEqual(r.status_code, 403)
-        self.assertEqual(SmartLock.objects.count() + PropertyUnit.objects.count(), 0)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual((SmartLock.objects.count(), PropertyUnit.objects.count()), (1, 0))
 
-    def test_update_and_delete_are_scoped(self):
+    def test_any_admin_can_update_and_delete(self):
         lock = SmartLock.objects.create(property_id=self.theirs.id, lock_name="Their door")
         r = self.client.patch(f"/api/data/smart_locks/?id=eq.{lock.id}", {"status": "locked"}, format="json")
-        self.assertEqual(r.json(), [])
+        self.assertEqual(r.json()[0]["status"], "locked")
         r = self.client.delete(f"/api/data/smart_locks/?id=eq.{lock.id}")
-        self.assertEqual(r.json()["deleted"], 0)
-        self.assertTrue(SmartLock.objects.filter(id=lock.id).exists())
+        self.assertEqual(r.json()["deleted"], 1)
 
     def test_update_needs_filter_and_moving_lock_away_is_blocked(self):
         lock = SmartLock.objects.create(property_id=self.mine.id, lock_name="Door")
         self.assertEqual(self.client.patch("/api/data/smart_locks/", {"status": "x"}, format="json").status_code, 400)
-        r = self.client.patch(f"/api/data/smart_locks/?id=eq.{lock.id}", {"property_id": str(self.theirs.id)},
+        r = self.client.patch(f"/api/data/smart_locks/?id=eq.{lock.id}", {"property_id": str(uuid.uuid4())},
                               format="json")
-        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.status_code, 400)                            # a property that does not exist
 
     def test_delete_lock_removes_its_pins(self):
         lock = SmartLock.objects.create(property_id=self.mine.id, lock_name="Door")
@@ -128,6 +134,23 @@ class DataApiTests(TestCase):
         after = self.client.get("/api/data/changes/?tables=properties,guests").json()
         self.assertNotEqual(before["properties"], after["properties"])
         self.assertEqual(before["guests"], after["guests"])
-        # Someone else's change does not wake this admin's screens.
-        Property.objects.create(name="Elsewhere", created_by=uuid.uuid4())
-        self.assertEqual(after, self.client.get("/api/data/changes/?tables=properties,guests").json())
+        # Another admin's change refreshes this admin's screens too (shared workspace).
+        Property.objects.create(name="Elsewhere", created_by=self.them.id)
+        self.assertNotEqual(after, self.client.get("/api/data/changes/?tables=properties,guests").json())
+
+    def test_unassigned_guest_can_be_assigned_but_not_checked_in(self):
+        g = Guest.objects.create(first_name="Ana", last_name="Reyes", status="reserved")
+        r = self.client.patch(f"/api/data/guests/?id=eq.{g.id}", {"status": "checked_in"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Assign a property", r.json()["error"])
+        r = self.client.patch(f"/api/data/guests/?id=eq.{g.id}", {"property_id": str(self.theirs.id)}, format="json")
+        self.assertEqual(r.json()[0]["property_id"], str(self.theirs.id))
+
+    def test_guest_with_a_pin_cannot_move_to_another_property(self):
+        lock = SmartLock.objects.create(property_id=self.mine.id, lock_name="Door")
+        g = Guest.objects.create(property_id=self.mine.id, first_name="Ana", last_name="Reyes", status="reserved")
+        LockPasscode.objects.create(lock_id=lock.id, property_id=self.mine.id, guest_id=g.id, label="a",
+                                    passcode="1", status="active")
+        r = self.client.patch(f"/api/data/guests/?id=eq.{g.id}", {"property_id": str(self.theirs.id)}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("already has a door PIN", r.json()["error"])

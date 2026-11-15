@@ -109,9 +109,15 @@ class ApiTests(TransactionTestCase):
         response = self.client.post("/api/tuya-lock/", {"deviceId": "dev123"}, format="json", HTTP_AUTHORIZATION="Bearer nope")
         self.assertEqual(response.status_code, 401)
 
-    def test_other_admin_gets_403(self):
-        response = self.call({"action": "status", "deviceId": "dev123"}, user=OTHER)
-        self.assertEqual(response.status_code, 403)
+    def test_every_admin_can_use_every_lock_but_a_removed_admin_cannot(self):
+        self.assertEqual(self.call({"action": "status", "deviceId": "dev123"}, user=OTHER).status_code, 200)
+        self.users[OTHER].is_active = False
+        self.users[OTHER].save()
+        self.assertEqual(self.call({"action": "status", "deviceId": "dev123"}, user=OTHER).status_code, 401)
+
+    def test_lock_without_a_property_is_refused(self):
+        SmartLock.objects.create(property_id=None, lock_name="Loose", device_id="loose1")
+        self.assertEqual(self.call({"action": "status", "deviceId": "loose1"}).status_code, 403)
 
     def test_unknown_device_404_and_bad_action_400(self):
         self.assertEqual(self.call({"action": "status", "deviceId": "nope"}).status_code, 404)
@@ -337,9 +343,12 @@ class ApiTests(TransactionTestCase):
         entry = EntryLog.objects.get()
         self.assertEqual((entry.event_type, entry.access_method, entry.result), ("unlock", "unlock_password", "success"))
         self.assertEqual(ActivityLog.objects.filter(activity_type="door_unlocked").count(), 1)
-        titles = [n.title for batch in captured for n in batch]
-        self.assertEqual(titles.count("Door unlocked"), 1)          # not repeated on the second run
-        self.assertEqual(titles.count("Battery critically low"), 1)  # 8% -> one alert, then cooldown
+        unlocks = [n for batch in captured for n in batch if n.title == "Door unlocked"]
+        # Every admin is told once (shared workspace); not repeated on the second run.
+        self.assertEqual(sorted(str(n.admin_id) for n in unlocks), sorted([str(ADMIN), str(OTHER)]))
+        self.assertTrue(all(n.entry_log_id == entry.id for n in unlocks))
+        lows = [n for batch in captured for n in batch if n.title == "Battery critically low"]
+        self.assertEqual(len(lows), 2)                               # 8% -> one alert each, then cooldown
         self.lock.refresh_from_db()
         self.assertEqual(self.lock.battery_level, 8)
 
@@ -469,6 +478,7 @@ from locks.models import Guest  # noqa: E402
 @override_settings(FORM_SECRET="form-secret")
 class GuestFormTests(TransactionTestCase):
     def setUp(self):
+        make_user(ADMIN, "admin@example.com")
         self.prop = Property.objects.create(name="Villa", created_by=ADMIN)
         self.client = APIClient()
         patcher = mock.patch.object(notify, "requests")
@@ -500,7 +510,47 @@ class GuestFormTests(TransactionTestCase):
     def test_validation(self):
         self.assertEqual(self.post(self.good(checkOut="2026-11-01T00:00:00Z")).status_code, 400)
         self.assertEqual(self.post(self.good(email="nope")).status_code, 400)
-        self.assertEqual(self.post(self.good(propertyId=str(uuid.uuid4()))).status_code, 404)
+
+    def test_property_chosen_by_name_in_the_form(self):
+        r = self.post(self.good(propertyId=None, propertyName="  villa "))
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual((r.json()["propertyAssigned"], r.json()["propertyName"]), (True, "Villa"))
+        self.assertEqual(Guest.objects.get().property_id, self.prop.id)
+
+    def test_unknown_or_no_property_is_saved_for_the_owner_to_assign(self):
+        for i, extra in enumerate([{"propertyId": str(uuid.uuid4())},
+                                   {"propertyId": None, "propertyName": "Not sure yet (the host will assign it)"}]):
+            r = self.post(self.good(firstName=f"Guest{i}", **extra))
+            self.assertEqual(r.status_code, 201, r.content)
+            self.assertFalse(r.json()["propertyAssigned"])
+        self.assertEqual(Guest.objects.filter(property_id__isnull=True).count(), 2)
+        self.assertEqual(Guest.objects.first().created_by, ADMIN)
+        self.assertEqual(AppNotification.objects.filter(title="New guest: assign a property").count(), 2)
+
+    def test_form_property_list(self):
+        Property.objects.create(name="Villa", address="Lot 2", created_by=ADMIN)   # same name
+        Property.objects.create(name="Casa", created_by=ADMIN)
+        r = self.client.get("/api/form/properties/", HTTP_X_FORM_SECRET="form-secret")
+        self.assertEqual(r.status_code, 200, r.content)
+        labels = [p["label"] for p in r.json()["properties"]]
+        self.assertEqual(sorted(labels), ["Casa", "Villa", "Villa - Lot 2"])
+        self.assertEqual(self.client.get("/api/form/properties/", HTTP_X_FORM_SECRET="bad").status_code, 401)
+        # Every label maps back to its property.
+        self.post(self.good(propertyId=None, propertyName="Villa - Lot 2"))
+        self.assertEqual(Property.objects.get(id=Guest.objects.get().property_id).address, "Lot 2")
+
+    def test_unassigned_guest_waits_for_the_owner(self):
+        from datetime import timedelta
+        from locks import guest_ops
+        now = datetime.now(timezone.utc)
+        SmartLock.objects.create(property_id=None, lock_name="Loose", device_id="loose1")   # must never be used
+        g = Guest.objects.create(first_name="Ana", last_name="Reyes", email="a@x.com", status="reserved",
+                                 check_in=now - timedelta(minutes=5), check_out=now + timedelta(days=1))
+        self.assertEqual(guest_ops.guest_locks(g), [])
+        self.assertEqual(guest_ops.auto_checkin_due(), 0)
+        self.assertEqual(guest_ops.guests_due_for_pin(10), [])
+        g.refresh_from_db()
+        self.assertEqual(g.status, "reserved")
 
 
 from django.test import SimpleTestCase  # noqa: E402

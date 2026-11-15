@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from django.conf import settings
 from django.core.cache import cache
 
-from . import tuya
+from . import tuya, workspace
 from .models import ActivityLog, EntryLog, Guest, Property, SmartLock
 from .notify import Notice, send_notices
 from .tuya import TuyaApiError, encode_id
@@ -231,7 +231,7 @@ class _Skip(Exception):
 def check_events_now(lock, token):
     """Look for new door events on one lock right away (used by the app's live status check)."""
     prop = Property.objects.filter(id=lock.property_id).first()
-    recipients = list(dict.fromkeys(a for a in (prop.created_by, prop.admin_id) if a)) if prop else []
+    recipients = workspace.recipients(prop) if prop else []
     if not recipients:
         return None
     return _sync_lock(lock, recipients, token, debug=False, device_checks=False)
@@ -362,7 +362,13 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
 
     report["eventsInWindow"] = len(events)
 
+    # One shared workspace: each door event is stored once and every admin is notified.
+    seen = set(EntryLog.objects.filter(
+        lock_device_id=lock.id, tuya_record_id__in=[ev["record_id"] for ev in events]
+    ).values_list("tuya_record_id", flat=True)) if events else set()
     for ev in events:
+        if ev["record_id"] in seen:
+            continue
         rows = [
             EntryLog(
                 admin_id=a, lock_device_id=lock.id, property_id=lock.property_id, guest_name=ev["guest"],
@@ -371,7 +377,7 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
                 event_time=datetime.fromtimestamp(ev["time_ms"] / 1000, tz=timezone.utc),
                 tuya_record_id=ev["record_id"], raw_event=ev["raw"],
             )
-            for a in recipients
+            for a in recipients[:1]
         ]
         try:
             # Rows that already exist are skipped (unique index), so only new events are notified.
@@ -385,7 +391,7 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
         if not inserted:
             continue
 
-        notices += [Notice(r["admin_id"], ev["title"], ev["body"], ev["notif"], r["id"]) for r in inserted]
+        notices += [Notice(a, ev["title"], ev["body"], ev["notif"], r["id"]) for r in inserted for a in recipients]
 
         _activity(
             lock, recipients[0], ev["kind"], ev["title"], ev["body"], method=ev["method"], status=ev["result"],
@@ -436,9 +442,8 @@ def sync_all(debug=False):
     locks = list(SmartLock.objects.exclude(device_id__isnull=True).exclude(device_id=""))
 
     property_ids = {l.property_id for l in locks if l.property_id}
-    recipients_by_property = {}
-    for prop in Property.objects.filter(id__in=property_ids):
-        recipients_by_property[prop.id] = list(dict.fromkeys(a for a in (prop.created_by, prop.admin_id) if a))
+    admins = workspace.admin_ids()
+    recipients_by_property = {pid: admins for pid in Property.objects.filter(id__in=property_ids).values_list("id", flat=True)}
 
     reports = []
     token = tuya.get_access_token() if locks else None

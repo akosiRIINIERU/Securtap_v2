@@ -4,7 +4,6 @@ import logging
 import uuid
 
 from django.conf import settings
-from django.db.models import Q
 from django.utils import timezone
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -23,8 +22,7 @@ def _owned_guest(request, body):
     except ValueError:
         return None, Response({"error": "Invalid guest."}, status=400)
     guest = Guest.objects.filter(
-        Q(property_id__in=owned_property_ids(request.user)) | Q(created_by=request.user.id), id=guest_id
-    ).first()
+id=guest_id).first()  # one shared workspace
     if guest is None:
         return None, Response({"error": "Guest not found."}, status=404)
     return guest, None

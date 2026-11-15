@@ -7,6 +7,7 @@ urlpatterns = [
     path("tuya-lock/", views.TuyaLockView.as_view()),
     path("guest-registration/", guests.GuestRegistrationView.as_view()),
     path("complaint/", complaints.ComplaintView.as_view()),
+    path("form/properties/", guests.FormPropertiesView.as_view()),
     path("guests/checkout/", guest_views.GuestCheckoutView.as_view()),
     path("guests/cancel/", guest_views.GuestCancelView.as_view()),
     path("guests/refresh/", guest_views.GuestRefreshView.as_view()),

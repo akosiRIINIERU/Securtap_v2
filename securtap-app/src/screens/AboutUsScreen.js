@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 
 import { useTheme } from '../context/ThemeContext';
-import { APP_NAME, API_BASE_URL, SUPPORT_EMAIL, SUPPORT_PHONE } from '../constants';
+import { APP_NAME, API_BASE_URL, ORGANIZATION_NAME, SUPPORT_EMAIL, SUPPORT_PHONE } from '../constants';
 import { LogoMark, TitleLogo } from '../components/BrandLogo';
 import { PageTitleRow } from '../components/PageTitle';
 
@@ -79,6 +79,10 @@ export default function AboutUsScreen({ navigation }) {
           </View>
           <TitleLogo width={240} style={{ marginTop: 22 }} />
           <Text style={s.tagline}>Smart lock & guest access</Text>
+          <View style={s.exclusivePill} accessibilityLabel={`Exclusive to ${ORGANIZATION_NAME}`}>
+            <Ionicons name="ribbon-outline" size={15} color={colors.onPrimary} />
+            <Text style={s.exclusiveText}>Exclusive to {ORGANIZATION_NAME}</Text>
+          </View>
           <View style={s.versionPill}>
             <Text style={s.versionText}>Version {APP_VERSION}</Text>
           </View>
@@ -87,6 +91,10 @@ export default function AboutUsScreen({ navigation }) {
         {/* Who we are */}
         <Text style={s.section}>WHO WE ARE</Text>
         <View style={[s.card, s.cardPad]}>
+          <Text style={[s.body, { fontWeight: '700', marginBottom: 8 }]}>
+            This app is made exclusively for {ORGANIZATION_NAME}. Every {ORGANIZATION_NAME} admin account shares the
+            same properties, locks and guests, and new admins join by invitation only.
+          </Text>
           <Text style={s.body}>
             {APP_NAME} helps property owners manage smart door locks, guests and access from one app.
             Hand out temporary PINs, see who entered and when, and get alerted the moment something
@@ -190,6 +198,11 @@ export default function AboutUsScreen({ navigation }) {
 
 const makeStyles = (c) =>
   StyleSheet.create({
+    exclusivePill: {
+      flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12,
+      paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: c.primary,
+    },
+    exclusiveText: { color: c.onPrimary, fontSize: 13, fontWeight: '800', letterSpacing: 0.3 },
     screen: { flex: 1, backgroundColor: c.background },
     content: { padding: 20, paddingBottom: 110 },
 

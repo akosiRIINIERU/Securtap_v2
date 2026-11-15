@@ -5,7 +5,6 @@ import os
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
 from rest_framework.exceptions import ParseError, UnsupportedMediaType
@@ -13,7 +12,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import events, pins, tuya
+from . import events, pins, tuya, workspace
 from .errors import ApiError
 from .models import Property, SmartLock
 from .tuya import TuyaApiError
@@ -28,7 +27,7 @@ def health(request):
 
 
 def _authorized_lock(user_id, device_id):
-    """The signed-in admin must own the property the lock belongs to (same rule as before)."""
+    """Any admin may use a lock that belongs to a property (one shared workspace)."""
     locks = list(SmartLock.objects.filter(device_id=device_id))
     if not locks:
         raise ApiError("Smart lock not found.", 404)
@@ -37,9 +36,7 @@ def _authorized_lock(user_id, device_id):
     if not property_ids:
         raise ApiError("Smart lock has no associated property.", 403)
 
-    owned = {
-        p.id: p for p in Property.objects.filter(id__in=property_ids).filter(Q(created_by=user_id) | Q(admin_id=user_id))
-    }
+    owned = {p.id: p for p in Property.objects.filter(id__in=property_ids)}
     for lock in locks:
         if lock.property_id in owned:
             return lock, owned[lock.property_id]
@@ -162,7 +159,7 @@ class TuyaLockView(APIView):
         if action in pins.PIN_ACTIONS:
             result = pins.handle_pin_action(action, body, lock, verified_device_id, token)
             try:
-                recipients = list(dict.fromkeys(a for a in (owner.created_by, owner.admin_id, request.user.id) if a))
+                recipients = list(dict.fromkeys([*workspace.recipients(owner), request.user.id]))
                 pins.record_pin_activity(action, body, lock, request.user.id, recipients)
             except Exception:
                 logger.exception("Recording PIN activity failed")

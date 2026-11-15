@@ -1,4 +1,10 @@
-"""Guest registration from a Google Form (via Apps Script)."""
+"""Guest registration from a Google Form (via Apps Script).
+
+The form has a "Which property" dropdown that the script fills with the property names
+from the app (GET /api/form/properties/). The script sends the chosen name; a guest who
+picks "Not sure" (or a name that no longer exists) is saved without a property, and an
+admin assigns one in the app (Guests > guest > Assign property). Nothing is ever lost.
+"""
 import hmac
 import logging
 import re
@@ -12,6 +18,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import workspace
 from .models import ActivityLog, Guest, Property
 from .notify import Notice, send_notices
 
@@ -34,6 +41,42 @@ def _text(body, key, limit):
     return v.strip()[:limit] if isinstance(v, str) and v.strip() else None
 
 
+def _secret_ok(request):
+    secret = settings.FORM_SECRET
+    provided = request.headers.get("X-Form-Secret", "")
+    return bool(secret) and hmac.compare_digest(provided.encode(), secret.encode())
+
+
+def resolve_property(body):
+    """The property a form response is for: by id (older scripts with PROPERTY_ID), else by
+    the name chosen in the dropdown. None when not chosen or not found."""
+    raw = body.get("propertyId")
+    if raw:
+        try:
+            prop = Property.objects.filter(id=uuid.UUID(str(raw))).first()
+        except ValueError:
+            prop = None
+        if prop:
+            return prop
+    return workspace.property_from_label(body.get("propertyName"))
+
+
+class FormPropertiesView(APIView):
+    """GET /api/form/properties/  header X-Form-Secret
+
+    The property names for the forms' "Which property" dropdown, so a property added in the
+    app shows up in the forms without editing the script."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        if not _secret_ok(request):
+            return Response({"error": "Unauthorized."}, status=401)
+        labels = workspace.property_label_map()
+        return Response({"properties": [{"id": str(pid), "label": label} for label, pid in labels.items()]})
+
+
 def _reference():
     now = datetime.now(timezone.utc)
     rnd = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(4))
@@ -47,21 +90,12 @@ class GuestRegistrationView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        secret = settings.FORM_SECRET
-        provided = request.headers.get("X-Form-Secret", "")
-        if not secret or not hmac.compare_digest(provided.encode(), secret.encode()):
+        if not _secret_ok(request):
             return Response({"error": "Unauthorized."}, status=401)
 
         body = request.data if isinstance(request.data, dict) else {}
-
-        try:
-            property_id = uuid.UUID(str(body.get("propertyId")))
-        except ValueError:
-            return Response({"error": "Invalid property."}, status=400)
-
-        prop = Property.objects.filter(id=property_id).first()
-        if prop is None:
-            return Response({"error": "Property not found."}, status=404)
+        prop = resolve_property(body)
+        property_id = prop.id if prop else None
 
         first = _text(body, "firstName", 80)
         last = _text(body, "lastName", 80)
@@ -82,7 +116,7 @@ class GuestRegistrationView(APIView):
         if duplicate:
             return Response({"success": True, "duplicate": True, "bookingReference": duplicate.booking_reference})
 
-        owner = prop.created_by or prop.admin_id
+        owner = (prop.created_by or prop.admin_id) if prop else workspace.primary_admin_id()
         reference = _reference()
         now = datetime.now(timezone.utc)
 
@@ -98,8 +132,15 @@ class GuestRegistrationView(APIView):
             check_in_date=check_in, check_out_date=check_out,
         )
 
-        title, text = "New guest registration", f"{first} {last} registered for {prop.name or 'your property'}. Review and approve."
-        recipients = list(dict.fromkeys(a for a in (prop.created_by, prop.admin_id) if a))
+        place = (prop.name or prop.property_name or "a property") if prop else None
+        if prop:
+            title, text = "New guest registration", f"{first} {last} registered for {place}. Review and approve."
+        else:
+            chose = _text(body, "propertyName", 120)
+            title = "New guest: assign a property"
+            text = (f"{first} {last} registered" + (f" for \"{chose}\", which is not in SecurTap," if chose else
+                    " without choosing a property") + ". Open Guests and tap Assign property.")
+        recipients = workspace.recipients(prop)
         try:
             ActivityLog.objects.create(
                 admin_id=owner, property_id=property_id, activity_type="guest_registered",
@@ -109,4 +150,5 @@ class GuestRegistrationView(APIView):
         except Exception:
             logger.exception("Guest registration notification failed")
 
-        return Response({"success": True, "bookingReference": reference, "paymentMethod": method}, status=201)
+        return Response({"success": True, "bookingReference": reference, "paymentMethod": method,
+                         "propertyAssigned": prop is not None, "propertyName": place}, status=201)

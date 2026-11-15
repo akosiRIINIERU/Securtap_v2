@@ -76,6 +76,9 @@ Optional check: `npx expo-doctor` should report no issues.
 3. Scan the QR code: on Android with Expo Go's **Scan QR code**, on iPhone with the Camera app.
 4. If the phone cannot connect (guest Wi-Fi, office network, firewall), use `npx expo start --tunnel`.
 5. Create your admin account in the app: **Sign Up** -> enter the 6-digit code from your email.
+   The first account needs no invitation. Everyone after that must be invited by an admin in
+   **Settings › Admin accounts** (SecurTap is one shared workspace for Mesa Verde: every admin sees the same
+   properties, locks and guests). If nobody can sign in any more, add the email to `ADMIN_EMAILS` in Render.
 
 Push notifications do not work in Expo Go. Everything else works. Use a build (4.4) to test push.
 
@@ -99,16 +102,20 @@ One Apps Script builds **both** forms in your Google account and sends their ans
 3. **Project Settings** (gear) > **Script properties** > add:
    - `API_URL` = `https://securtap-api.onrender.com`
    - `FORM_SECRET` = same value as `FORM_SECRET` in Render > securtap-api > Environment
-   - `PROPERTY_ID` = the property's id: in the app open **Properties** and tap **ID … · Copy** on the property
-   - optional `PROPERTY_NAME` (shown on the forms and in guest emails), `SEND_GUEST_EMAIL=false` to turn off guest emails
+   - optional `PROPERTY_NAME` (shown on the forms and in guest emails, default "Mesa Verde"), `SEND_GUEST_EMAIL=false`
+     to turn off guest emails
+   - `PROPERTY_ID` is **not needed** any more. The guest and complaint forms get a **"Which property are you staying
+     at?"** dropdown that lists every property in the app. The `refreshPropertyChoices` trigger updates it every
+     5 minutes, so adding, renaming or removing a property in the app needs no script change. Guests who choose
+     "Not sure yet" appear in the app with a **NEEDS PROPERTY** badge, and an admin assigns the property there.
 4. In the toolbar choose **setupForms** > **Run**. Approve the permissions (Google warns because it is your own
    unverified script: Advanced > Go to SecurTap Forms).
 5. Open **Execution log**: it prints each form's link. Share the "share this" links with guests
    (booking messages, QR code at the door, etc.).
 
 What happens:
-- **Guest registration** -> the guest appears in the app's Guests tab as "reserved", admins get a push, and the guest
-  gets an email with their booking reference. No PIN is created automatically: an admin approves the guest and
+- **Guest registration** -> the guest appears in the app's Guests tab as "reserved" at the property they chose (or
+  "NEEDS PROPERTY"), every admin gets a push, and the guest gets an email with their booking reference. No PIN is created automatically: an admin approves the guest and
   generates the PIN in the app.
 - **Complaints** -> the complaint appears in the app under Settings › Complaints (and Guests › Complaints), admins get a push ("Urgent complaint" for
   high urgency), it shows in Recent Activities, and the guest gets an email with a reference number.

@@ -5,7 +5,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from accounts.models import EmailCode, RefreshToken, User
+from accounts.models import AdminInvite, EmailCode, RefreshToken, User
 
 
 @override_settings(EMAIL_PROVIDER="console", EMAIL_RESEND_SECONDS=0)
@@ -55,6 +55,7 @@ class AuthFlowTests(TestCase):
         r = self.post("login", {"email": "ana@example.com", "password": "nope-nope"})
         self.assertEqual(r.json()["code"], "invalid_credentials")
 
+        AdminInvite.objects.create(email="c@example.com")
         self.post("signup", {"email": "c@example.com", "password": "password123"})
         r = self.post("verify", {"email": "c@example.com", "token": "000000" if self.sent[-1][1] != "000000" else "111111"})
         self.assertEqual(r.status_code, 400)
@@ -115,3 +116,81 @@ class AuthFlowTests(TestCase):
         r = self.post("signup", {"email": "e@example.com", "password": "short"})
         self.assertEqual(r.json()["code"], "weak_password")
         self.assertEqual(EmailCode.objects.count(), 0)
+
+
+@override_settings(EMAIL_PROVIDER="console", EMAIL_RESEND_SECONDS=0)
+class TeamTests(TestCase):
+    """Mesa Verde only: invited emails can sign up, admins can remove each other."""
+
+    def setUp(self):
+        from accounts.tokens import make_access_token
+        self.sent = []
+        patcher = mock.patch("accounts.views.send_code", lambda email, code, purpose: self.sent.append((email, code)))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        invites = mock.patch("accounts.team.send_invite", lambda email, by=None: self.sent.append((email, "invite")))
+        invites.start()
+        self.addCleanup(invites.stop)
+        self.owner = User(email="owner@example.com", email_verified=True)
+        self.owner.set_password("password123")
+        self.owner.save()
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.owner)}")
+
+    def signup(self, email):
+        return self.client.post("/api/auth/signup/", {"email": email, "password": "password123"},
+                                content_type="application/json")
+
+    def test_uninvited_email_cannot_sign_up(self):
+        r = self.signup("stranger@example.com")
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json()["code"], "not_invited")
+        self.assertIn("Mesa Verde", r.json()["error"])
+
+    def test_invited_email_signs_up_and_the_invite_is_used(self):
+        r = self.api.post("/api/auth/team/", {"email": "Staff@Example.com"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual([i["email"] for i in r.json()["invites"]], ["staff@example.com"])
+        self.assertIn(("staff@example.com", "invite"), self.sent)
+
+        self.assertEqual(self.signup("staff@example.com").status_code, 201)
+        code = self.sent[-1][1]
+        r = self.client.post("/api/auth/verify/", {"email": "staff@example.com", "token": code},
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(AdminInvite.objects.exists())
+        members = self.api.get("/api/auth/team/").json()["members"]
+        self.assertEqual([m["email"] for m in members], ["owner@example.com", "staff@example.com"])
+
+    def test_recovery_code_does_not_bypass_the_invitation(self):
+        User.objects.create(email="sneaky@example.com", password="x")           # unverified leftover
+        self.client.post("/api/auth/recover/", {"email": "sneaky@example.com"}, content_type="application/json")
+        r = self.client.post("/api/auth/verify/", {"email": "sneaky@example.com", "token": self.sent[-1][1],
+                                                   "type": "recovery"}, content_type="application/json")
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(User.objects.get(email="sneaky@example.com").email_verified)
+
+    def test_remove_and_restore_an_admin(self):
+        staff = User(email="staff@example.com", email_verified=True)
+        staff.set_password("password123")
+        staff.save()
+        r = self.api.delete("/api/auth/team/", {"userId": str(self.owner.id)}, format="json")
+        self.assertEqual(r.status_code, 400)                                   # not yourself
+        r = self.api.delete("/api/auth/team/", {"userId": str(staff.id)}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        staff.refresh_from_db()
+        self.assertFalse(staff.is_active)
+        r = self.client.post("/api/auth/login/", {"email": "staff@example.com", "password": "password123"},
+                             content_type="application/json")
+        self.assertEqual(r.json()["code"], "access_removed")
+
+        r = self.api.post("/api/auth/team/", {"email": "staff@example.com"}, format="json")
+        self.assertEqual(r.json()["restored"], "staff@example.com")
+        r = self.client.post("/api/auth/login/", {"email": "staff@example.com", "password": "password123"},
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+
+    def test_last_admin_and_existing_members(self):
+        r = self.api.post("/api/auth/team/", {"email": "owner@example.com"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.api.delete("/api/auth/team/", {"email": "none@example.com"}, format="json").status_code, 404)

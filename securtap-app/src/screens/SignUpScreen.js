@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert } from 'react-native';
 import { api, getErrorMessage } from '../lib/api';
-import { APP_NAME } from '../constants';
+import { APP_NAME, ORGANIZATION_NAME } from '../constants';
 import OtpVerificationScreen from './OtpVerificationScreen';
 import {
   AuthField,
@@ -108,7 +108,7 @@ export default function SignUpScreen({
         }
 
         Alert.alert(
-          'Sign Up Failed',
+          error.code === 'not_invited' ? 'Invitation Needed' : 'Sign Up Failed',
           getErrorMessage(error)
         );
         return;
@@ -150,7 +150,7 @@ export default function SignUpScreen({
     <AuthScreen
       compactHero
       title="Create account"
-      subtitle={`Set up your ${APP_NAME} admin account.`}
+      subtitle={`${ORGANIZATION_NAME} staff only. Use the email an admin invited (Settings › Admin accounts).`}
       footer={
         <SwitchRow
           label="Already have an account?"

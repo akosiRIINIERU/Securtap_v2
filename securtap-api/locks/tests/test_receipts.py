@@ -63,7 +63,7 @@ class ReceiptTests(TransactionTestCase):
         self.assertEqual(r.content, PNG)
         self.assertIn("private", r["Cache-Control"])
 
-        self.assertEqual(self.view(self.other).status_code, 404)    # another owner
+        self.assertEqual(self.view(self.other).status_code, 200)    # every admin (shared workspace)
         self.assertEqual(self.view(None).status_code, 401)          # not signed in
 
     def test_receipt_is_never_listed_through_the_data_api(self):
@@ -128,7 +128,9 @@ class PropertyDeleteTests(TransactionTestCase):
         now = datetime.now(PH)
         past = Guest.objects.create(property_id=self.prop.id, created_by=self.admin.id, first_name="A", last_name="B",
                                     status="checked_out", check_in=now - timedelta(days=3), check_out=now - timedelta(days=1))
-        self.assertEqual(self.delete(self.other).json()["deleted"], 0)   # not theirs
+        self.other.is_active = False                                       # a removed admin
+        self.other.save()
+        self.assertEqual(self.delete(self.other).status_code, 401)
         r = self.delete(self.admin)
         self.assertEqual(r.status_code, 200, r.content)
         self.assertFalse(Property.objects.filter(id=self.prop.id).exists())

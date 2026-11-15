@@ -54,3 +54,6 @@ export const DEFAULT_PIN_HOURS = PIN_DURATIONS.some((d) => d.hours === 24)
 // Contact details shown in Settings > Contact Us and on the About Us page.
 export const SUPPORT_PHONE = process.env.EXPO_PUBLIC_SUPPORT_PHONE || '099716891197';
 export const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || 'securtap.capstone@gmail.com';
+
+// SecurTap is run for this organization only: one shared workspace for all admin accounts.
+export const ORGANIZATION_NAME = process.env.EXPO_PUBLIC_ORGANIZATION_NAME || 'Mesa Verde';

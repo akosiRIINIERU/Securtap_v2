@@ -53,13 +53,27 @@ class ComplaintFormTests(TestCase):
     def test_validation_and_defaults(self):
         self.assertEqual(self.post(self.good(description="")).status_code, 400)
         self.assertEqual(self.post(self.good(email="nope")).status_code, 400)
-        self.assertEqual(self.post(self.good(propertyId=str(uuid.uuid4()))).status_code, 404)
         r = self.post(self.good(category="Something odd", urgency="", bookingReference="", email=""))
         self.assertEqual(r.status_code, 201)
         c = Complaint.objects.get()
         self.assertEqual((c.category, c.urgency, c.guest_id), ("other", "medium", None))
 
-    def test_admin_can_list_and_resolve_only_own_complaints(self):
+    def test_property_comes_from_the_dropdown_or_the_booking(self):
+        # Unknown property id: the booking reference tells which property it is.
+        r = self.post(self.good(propertyId=str(uuid.uuid4())))
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(Complaint.objects.get().property_id, self.prop.id)
+        Complaint.objects.all().delete()
+        # The name chosen in the form's dropdown.
+        r = self.post(self.good(propertyId=None, propertyName="villa", bookingReference="", email=""))
+        self.assertEqual(Complaint.objects.get().property_id, self.prop.id)
+        Complaint.objects.all().delete()
+        # Nothing to go on: saved anyway, without a property.
+        r = self.post(self.good(propertyId=None, propertyName="Not sure", bookingReference="", email=""))
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertIsNone(Complaint.objects.get().property_id)
+
+    def test_every_admin_can_list_and_resolve_complaints(self):
         self.post(self.good())
         other = Property.objects.create(name="Elsewhere", created_by=uuid.uuid4())
         Complaint.objects.create(property_id=other.id, reference="CMP-X", full_name="X", category="other",
@@ -68,9 +82,9 @@ class ComplaintFormTests(TestCase):
         api.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.admin)}")
 
         rows = api.get("/api/data/complaints/?order=created_at.desc").json()
-        self.assertEqual([r["full_name"] for r in rows], ["Maria Cruz"])
+        self.assertEqual(sorted(r["full_name"] for r in rows), ["Maria Cruz", "X"])   # one shared workspace
 
-        cid = rows[0]["id"]
+        cid = next(r["id"] for r in rows if r["full_name"] == "Maria Cruz")
         r = api.patch(f"/api/data/complaints/?id=eq.{cid}",
                       {"status": "resolved", "admin_notes": "New PIN sent", "description": "edited"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)

@@ -18,7 +18,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import tokens
+from . import team, tokens
 from .mail import EmailError, send_code
 from .models import EmailCode, User, sha256
 
@@ -100,6 +100,8 @@ class SignUpView(_Public):
         user = User.objects.filter(email=email).first()
         if user and user.email_verified:
             return error("An account with this email already exists. Sign in instead.", code="user_already_exists")
+        if not team.may_join(email):
+            return error(team.not_invited_message(), status=403, code="not_invited")
 
         if user is None:
             user = User(email=email)
@@ -138,7 +140,11 @@ class VerifyCodeView(_Public):
             EmailCode.objects.filter(id=row.id).update(attempts=row.attempts + 1)
             return invalid
 
+        if not user.email_verified and not team.may_join(user.email):
+            return error(team.not_invited_message(), status=403, code="not_invited")
+
         EmailCode.objects.filter(user=user, purpose=purpose).delete()
+        team.joined(user)
         if not user.email_verified:
             # Receiving either code proves the person controls this inbox.
             user.email_verified = True
@@ -200,10 +206,13 @@ class LoginView(_Public):
             return error("Too many failed attempts. Try again in a few minutes.", status=429,
                          code="over_request_rate_limit")
 
-        user = User.objects.filter(email=email, is_active=True).first()
+        user = User.objects.filter(email=email).first()
         if user is None or not user.check_password(password):
             _record_login_failure(email)
             return error("The email or password is incorrect.", code="invalid_credentials")
+        if not user.is_active:
+            return error(f"This account no longer has access to {settings.ORGANIZATION_NAME}. Ask an admin to "
+                         "invite you again.", status=403, code="access_removed")
 
         if not user.email_verified:
             if not _cooling_down(user, EmailCode.SIGNUP):

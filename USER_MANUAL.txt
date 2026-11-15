@@ -3,7 +3,8 @@
               Smart lock and guest management for property owners
 ===============================================================================
 
-Version 1.3 (November 2026)                                    For Android only
+Version 1.4 (November 2026)                                    For Android only
+Made exclusively for Mesa Verde.
 
 
 CONTENTS
@@ -108,6 +109,10 @@ C. UNINSTALLING
 
 A. CREATE AN ACCOUNT
 --------------------
+  SecurTap is for Mesa Verde staff only. Before you sign up, an existing admin
+  must invite your email (SETTINGS > Admin accounts, section 4-F). The very
+  first account needs no invitation.
+
   1. Open SecurTap and tap "Sign Up".
   2. Enter your full name, email address and a password (at least 8 characters).
      Enter the password again to confirm.
@@ -118,6 +123,8 @@ A. CREATE AN ACCOUNT
   6. You are signed in.
 
   Did not get the code? Wait about a minute and tap "Resend".
+  "Invitation Needed"? Your email was not invited yet. Ask an admin to invite
+  the exact email you typed.
 
 B. SIGN IN
 ----------
@@ -157,6 +164,29 @@ E. RESET YOUR PASSWORD WHILE SIGNED IN (WITH A CODE)
 
   "Change password" (just above it) changes the password without a code.
 
+F. ADMIN ACCOUNTS (ONE SHARED MESA VERDE ACCOUNT)
+--------------------------------------------------
+  Every admin account shares the same properties, locks, guests, complaints,
+  entry logs and activities. What one admin adds or changes, every admin sees
+  within a few seconds, and every admin gets the alerts. Each person still signs
+  in with their own email and password.
+
+  Invite an admin:
+    1. SETTINGS > Team > "Admin accounts".
+    2. Type their email and tap "Send invitation".
+    3. They get an email. They install SecurTap, tap "Sign Up" and use that
+       exact email address. Until then they are listed under "Waiting to sign
+       up" (tap the X to cancel the invitation).
+
+  Remove an admin:
+    Tap the red icon next to their name > "Remove". They are signed out at
+    once, stop getting alerts and can no longer sign in. Invite the same email
+    again to give access back (they keep their old password).
+    You cannot remove yourself, and at least one admin always remains.
+
+  Personal settings stay per person: name, password, app lock, push
+  notifications on this phone, theme and the "Clear" of Recent Activities.
+
 
 ===============================================================================
 5. THE MAIN SCREENS
@@ -165,13 +195,15 @@ E. RESET YOUR PASSWORD WHILE SIGNED IN (WITH A CODE)
 The bar at the bottom has five tabs. Each page shows its name in capital
 letters at the top:
 
-  HOME         DASHBOARD page: lock status, battery, current guests, recent
+  HOME         DASHBOARD page: property status (available / reserved /
+               occupied), lock status, battery, current guests, recent
                activities.
-  PROPERTIES   PROPERTY page: your properties, their units / rooms, and each
-               Property ID.
+  PROPERTIES   PROPERTY page: your properties, their status and their
+               units / rooms.
   GUESTS       GUESTS page: current guests, past guests and complaints.
   LOCK         LOCK page: your smart locks and their PINs.
-  SETTINGS     SETTINGS page: your profile, Entry Logs, Complaints, security,
+  SETTINGS     SETTINGS page: your profile, Entry Logs, Complaints, Admin
+               accounts, security,
                notifications, data retention, theme, About Us, this User
                Manual, and Log Out.
 
@@ -196,6 +228,14 @@ B. EDIT A PROPERTY
 ------------------
   Tap the property > "Edit Property" > change the details > "Save Changes".
 
+C. PROPERTY ID
+--------------
+  Every property has a Property ID (a long code). Tap the property to see it.
+  The Google Forms do NOT need it any more: guests choose the property by its
+  name (section 15), so give every property a clear name, for example
+  "Mesa Verde Unit 3". A new or renamed property shows up in the forms within
+  5 minutes, without changing the script.
+
 D. REMOVE A PROPERTY
 --------------------
   Tap the red trash icon on the property card, or open the property and tap
@@ -205,14 +245,20 @@ D. REMOVE A PROPERTY
     - Past guest records are kept until their retention date.
     - Not possible while the property has guests who are reserved or checked
       in: check them out or cancel their bookings first.
-    - If your Google Forms use this property (PROPERTY_ID), new registrations
-      for it will fail. This cannot be undone.
+    - It disappears from the Google Forms' property list within 5 minutes.
+    - This cannot be undone.
 
-C. PROPERTY ID
---------------
-  Every property has a Property ID (a long code). Tap the property to see it,
-  and tap "Copy Property ID" to copy it. The Google Forms need this ID
-  (see section 16).
+E. PROPERTY STATUS
+------------------
+  Every property card (PROPERTIES tab) and the "Property Status" list on HOME
+  show one of:
+    AVAILABLE (green)   Nobody is booked or staying. Free for rental.
+    RESERVED (orange)   A guest is booked and has not checked in yet. Shows the
+                        next guest and their check-in time.
+    OCCUPIED (red)      A guest is checked in right now. Shows until when.
+  It changes by itself when guests are registered, checked in, checked out or
+  cancelled. HOME also shows the totals, and warns when guests from the form
+  still need a property.
 
 
 ===============================================================================
@@ -525,6 +571,21 @@ G. CANCEL A BOOKING
      CANCELLED badge.
   4. Optional: tap "Email guest" to send a ready-made cancellation email.
 
+I. GUESTS WHO DID NOT CHOOSE A PROPERTY
+---------------------------------------
+  In the registration form, guests pick the property from a list. A guest who
+  picks "Not sure yet (the host will assign it)" is still saved, with an orange
+  "NEEDS PROPERTY" badge, and every admin gets a "New guest: assign a property"
+  notification.
+    1. GUESTS > open the guest > "Assign Property".
+    2. Choose the property.
+  SecurTap then creates and emails their door PIN for that property's lock
+  before check-in, and resets it at check-out, as usual. Until a property is
+  assigned, no PIN is sent and the guest cannot be checked in.
+
+  "Change Property" moves a reserved guest whose PIN was not sent yet. Once a
+  PIN was sent, check the guest out (or cancel) and register them again.
+
 H. DATA RETENTION
 -----------------
   Checked-out and cancelled guest records are kept for 3 years (default), then
@@ -663,6 +724,11 @@ from top to bottom:
                     (section 13).
   Complaints        Guest concerns from the complaints form (section 11).
 
+  TEAM
+  Admin accounts    Everyone who shares this Mesa Verde account. Invite a new
+                    admin by email, cancel an invitation, or remove an admin
+                    (section 4-F).
+
   SECURITY
   App lock          Ask for your fingerprint, face or phone PIN every time
                     SecurTap opens or comes back after 30 seconds in the
@@ -686,7 +752,8 @@ from top to bottom:
   APPEARANCE        Light, Dark, or System (follows the phone's setting).
 
   ABOUT
-  About Us          The SecurTap logo, what the app does, privacy and data,
+  About Us          The SecurTap logo, "Exclusive to Mesa Verde", what the app
+                    does, privacy and data,
                     how to contact us, server status (online / offline and how
                     fast it answers; tap it to check again) and the app version.
   Contact Us        Phone 099716891197 and email securtap.capstone@gmail.com.
@@ -706,7 +773,8 @@ from top to bottom:
 Share these links with guests (your administrator gets them from the setup log):
 
   1. GUEST REGISTRATION FORM
-     Name, email, phone, address, check-in date + time, check-out date + time
+     Which property (a list of every property in the app, plus "Not sure
+     yet"), name, email, phone, address, check-in date + time, check-out date + time
      (times are chosen from a 12-hour list, e.g. 2:00 PM), mode of payment,
      number of guests, notes, privacy consent.
      -> Guest receives a confirmation email with their booking reference.
@@ -723,7 +791,9 @@ Share these links with guests (your administrator gets them from the setup log):
      of the receipt (needs a Google sign-in).
 
   4. COMPLAINTS FORM
-     Name, email, booking reference, room, category, urgency, date, description.
+     Which property, name, email, booking reference, room, category, urgency,
+     date, description. (No property chosen: the booking reference tells
+     SecurTap which property it is.)
      -> Guest receives a reference number by email.
 
 Guests do not need to install anything.
@@ -751,8 +821,9 @@ and publishing the app). Summary:
      It keeps the server awake and runs automatic check-in/out, alerts and
      cleanup.
   4. GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs.
-     Script properties: API_URL, FORM_SECRET (from Render), PROPERTY_ID (from the
-     app). Optional: PROPERTY_NAME, GCASH_QR (Drive link of the QR image),
+     Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not
+     needed: the forms list the properties from the app by themselves.
+     Optional: PROPERTY_NAME (default "Mesa Verde"), GCASH_QR (Drive link of the QR image),
      GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE.
      Run "setupForms" (copy the form links from the log), then "checkSetup"
      (all lines should say OK).
@@ -937,8 +1008,14 @@ PINS
 GUESTS / FORMS
   Form answers not in the app      Owner: run checkSetup in Apps Script.
                                    "WRONG FORM_SECRET": copy it again from
-                                   Render. "WRONG PROPERTY_ID": copy it again
-                                   from the app.
+                                   Render. Also look for guests with the
+                                   "NEEDS PROPERTY" badge (section 9-I).
+  New property not in the form     Wait 5 minutes, or run
+                                   refreshPropertyChoices in Apps Script.
+  Cannot sign up                   Ask an admin to invite your email
+                                   (SETTINGS > Admin accounts).
+  "No longer has access"           An admin removed your account. Ask to be
+                                   invited again.
   Guest not checked in/out on time Owner: check the cron-job.org job history
                                    shows 200 OK.
 
@@ -965,6 +1042,12 @@ NOTIFICATIONS
     copy on the SecurTap server, so the owner can view them in the app. Only
     the property owner can open them, and they are deleted with the guest
     record.
+  - SecurTap is exclusive to Mesa Verde. It is not on the Play Store or any
+    public site: only Mesa Verde's owner and admins get a copy of the app.
+    Even if someone outside gets the app and signs up with their own Gmail,
+    they are refused, because only emails invited by an admin
+    (SETTINGS > Admin accounts) can create an account. Without an account
+    they cannot see or open any lock, PIN or guest.
   - Do not share your SecurTap password. Use "Log Out" (bottom of SETTINGS) on shared
     phones.
 
@@ -974,7 +1057,10 @@ NOTIFICATIONS
 ===============================================================================
 
   Add a property ............ PROPERTIES > Add Property > name, address, units > Save
-  Copy Property ID .......... PROPERTIES > tap property > Copy Property ID
+  Property status ........... PROPERTIES (card chip) or HOME > Property Status
+  Assign a form guest ....... GUESTS > guest > Assign Property
+  Invite an admin ........... SETTINGS > Admin accounts > Send invitation
+  Remove an admin ........... SETTINGS > Admin accounts > red icon > Remove
   Remove a property ......... PROPERTIES > trash icon (or Remove Property)
   Pair a lock ............... Smart Life > + > Add Device (section 7-A)
   Lock on a new Wi-Fi ....... Re-pair, then Remove + Add Lock (section 7-F)
@@ -1005,6 +1091,7 @@ NOTIFICATIONS
 
   Automatic timeline for one guest:
     - Registers (form) -> confirmation email (+ GCash QR email)
+      ("Not sure" property -> an admin assigns it in GUESTS)
     - Up to 3 h before check-in -> warning if the lock is offline
     - 5-10 min before check-in -> new PIN emailed, works immediately
       (an offline PIN if the lock has no internet)

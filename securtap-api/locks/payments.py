@@ -1,7 +1,7 @@
 """GCash payment proof from the Google Form (via Apps Script).
 
 POST /api/payment-proof/  header X-Form-Secret
-  {"propertyId", "bookingReference", "email", "referenceNumber", "proofUrl", "amount", "note",
+  {"bookingReference", "email", "referenceNumber", "proofUrl", "amount", "note",
    "receipt": {"contentType": "image/jpeg", "name": "gcash.jpg", "data": "<base64>"}}   (receipt optional)
 
 GET /api/guests/<guest id>/receipt/   (signed-in owner) -> the screenshot itself
@@ -15,11 +15,9 @@ import binascii
 import hmac
 import logging
 import re
-import uuid
 from datetime import datetime, timezone
 
 from django.conf import settings
-from django.db.models import Q
 from django.http import HttpResponse
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -27,7 +25,6 @@ from rest_framework.views import APIView
 
 from . import guest_ops
 from .guests import _text
-from .data import owned_property_ids
 from .models import Guest, PaymentReceipt, Property
 
 logger = logging.getLogger(__name__)
@@ -69,10 +66,6 @@ class PaymentProofView(APIView):
             return Response({"error": "Unauthorized."}, status=401)
 
         body = request.data if isinstance(request.data, dict) else {}
-        try:
-            property_id = uuid.UUID(str(body.get("propertyId")))
-        except ValueError:
-            return Response({"error": "Invalid property."}, status=400)
 
         booking = _text(body, "bookingReference", 40)
         number = _text(body, "referenceNumber", 40)
@@ -81,7 +74,8 @@ class PaymentProofView(APIView):
         if not number or not REFERENCE.match(number):
             return Response({"error": "A valid GCash reference number is required."}, status=400)
 
-        guest = Guest.objects.filter(property_id=property_id, booking_reference__iexact=booking.strip()).first()
+        # Booking references are unique across all properties (one shared workspace).
+        guest = Guest.objects.filter(booking_reference__iexact=booking.strip()).order_by("-created_at").first()
         email = (_text(body, "email", 120) or "").lower()
         # The email must match too, so a guessed booking reference is not enough.
         if guest is None or (guest.email and guest.email.strip().lower() != email):
@@ -119,7 +113,7 @@ class PaymentProofView(APIView):
             fields.append("payment_receipt_type")
         guest.save(update_fields=fields)
 
-        prop = Property.objects.filter(id=property_id).first()
+        prop = Property.objects.filter(id=guest.property_id).first() if guest.property_id else None
         name = guest_ops.guest_name(guest)
         guest_ops._activity(
             prop, guest, "payment_received", "GCash payment received",
@@ -138,8 +132,8 @@ class GuestReceiptView(APIView):
 
     def get(self, request, guest_id):
         guest = Guest.objects.filter(
-            Q(property_id__in=owned_property_ids(request.user)) | Q(created_by=request.user.id), id=guest_id
-        ).first()
+            id=guest_id
+        ).first()  # every admin may see every guest (one shared workspace)
         receipt = PaymentReceipt.objects.filter(guest_id=guest.id).first() if guest else None
         if receipt is None:
             return Response({"error": "No receipt screenshot for this guest."}, status=404)
