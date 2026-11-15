@@ -1,20 +1,14 @@
-
-import React, { useState } from 'react';
-import {
-  StyleSheet,
-  Text,
-  View,
-  TextInput,
-  TouchableOpacity,
-  SafeAreaView,
-  Alert,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useMemo, useState } from 'react';
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api, getErrorMessage } from '../lib/api';
 import { APP_NAME } from '../constants';
+import { useTheme } from '../context/ThemeContext';
+import {
+  AuthScreen,
+  InfoNote,
+  PrimaryButton,
+  TextLink,
+} from '../components/AuthLayout';
 
 // type: 'signup' (confirm a new account) or 'recovery' (forgot password).
 export default function OtpVerificationScreen({
@@ -28,6 +22,8 @@ export default function OtpVerificationScreen({
   const [token, setToken] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const verifyCode = async () => {
     const cleanToken = token.trim();
@@ -143,264 +139,88 @@ export default function OtpVerificationScreen({
     }
   };
 
+  const busy = loading || resending;
+
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.keyboardContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.card}>
-          <View style={styles.logoBox}>
-            <Ionicons
-              name="mail-outline"
-              size={32}
-              color="#ffffff"
-            />
-          </View>
+    <AuthScreen
+      compactHero
+      title={isRecovery ? 'Reset your password' : 'Verify your email'}
+      subtitle={isRecovery
+        ? 'Enter the 6-digit reset code we sent to'
+        : 'Enter the 6-digit verification code we sent to'}
+    >
+      <Text style={styles.email}>{email}</Text>
 
-          <Text style={styles.brandTitle}>
-            {APP_NAME.toUpperCase()}
-          </Text>
+      <TextInput
+        style={styles.otpInput}
+        value={token}
+        onChangeText={(value) =>
+          setToken(value.replace(/\D/g, '').slice(0, 6))
+        }
+        placeholder="••••••"
+        placeholderTextColor={colors.muted}
+        keyboardType="number-pad"
+        maxLength={6}
+        autoFocus
+        autoComplete="one-time-code"
+        textContentType="oneTimeCode"
+        returnKeyType="done"
+        onSubmitEditing={verifyCode}
+        editable={!busy}
+        accessibilityLabel="Six-digit email verification code"
+      />
 
-          <Text style={styles.title}>
-            {isRecovery ? 'Reset Your Password' : 'Verify Your Email'}
-          </Text>
+      <PrimaryButton
+        label={isRecovery ? 'Continue' : 'Verify Account'}
+        onPress={verifyCode}
+        loading={loading}
+        disabled={resending || token.length !== 6}
+      />
 
-          <Text style={styles.subtitle}>
-            {isRecovery
-              ? 'Enter the six-digit reset code sent to:'
-              : 'Enter the six-digit verification code sent to:'}
-          </Text>
+      <View style={styles.row}>
+        <Text style={styles.muted}>Didn't receive the code?</Text>
+        <TextLink label="Resend" onPress={resendCode} loading={resending} disabled={busy} />
+      </View>
 
-          <Text style={styles.email}>
-            {email}
-          </Text>
+      <InfoNote icon="time-outline">
+        Use the latest code. It expires in 15 minutes. Check your spam folder if you can't find it.
+      </InfoNote>
 
-          <Text style={styles.label}>
-            Verification Code
-          </Text>
-
-          <TextInput
-            style={styles.otpInput}
-            value={token}
-            onChangeText={(value) =>
-              setToken(value.replace(/\D/g, '').slice(0, 6))
-            }
-            placeholder="000000"
-            placeholderTextColor="#999999"
-            keyboardType="number-pad"
-            maxLength={6}
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            editable={!loading && !resending}
-            accessibilityLabel="Six-digit email verification code"
-          />
-
-          <TouchableOpacity
-            style={[
-              styles.primaryButton,
-              (loading || resending) && styles.disabledButton,
-            ]}
-            onPress={verifyCode}
-            disabled={loading || resending}
-          >
-            {loading ? (
-              <ActivityIndicator color="#ffffff" />
-            ) : (
-              <Text style={styles.primaryButtonText}>
-                {isRecovery ? 'Continue' : 'Verify Account'}
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          <View style={styles.resendRow}>
-            <Text style={styles.resendLabel}>
-              Didn't receive the code?
-            </Text>
-
-            <TouchableOpacity
-              onPress={resendCode}
-              disabled={loading || resending}
-            >
-              {resending ? (
-                <ActivityIndicator color="#111111" />
-              ) : (
-                <Text style={styles.resendLink}>
-                  Resend
-                </Text>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={onBackToSignUp}
-            disabled={loading || resending}
-          >
-            <Ionicons
-              name="arrow-back-outline"
-              size={17}
-              color="#111111"
-            />
-            <Text style={styles.backButtonText}>
-              {backLabel}
-            </Text>
-          </TouchableOpacity>
-
-          <Text style={styles.infoText}>
-            Use the latest 6-digit code. It expires in 15 minutes.
-            If you cannot find the email, check your spam folder.
-          </Text>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      <TextLink
+        label={backLabel}
+        icon="arrow-back-outline"
+        onPress={onBackToSignUp}
+        disabled={busy}
+      />
+    </AuthScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-
-  keyboardContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    alignSelf: 'center',
-    backgroundColor: '#f5f5f5',
-    borderRadius: 24,
-    padding: 24,
-  },
-
-  logoBox: {
-    width: 65,
-    height: 65,
-    borderRadius: 17,
-    backgroundColor: '#111111',
-    justifyContent: 'center',
-    alignItems: 'center',
-    alignSelf: 'center',
-    marginBottom: 15,
-  },
-
-  brandTitle: {
-    textAlign: 'center',
-    fontSize: 23,
-    fontWeight: '800',
-    letterSpacing: 2,
-    color: '#111111',
-  },
-
-  title: {
-    textAlign: 'center',
-    fontSize: 25,
-    fontWeight: '800',
-    color: '#111111',
-    marginTop: 20,
-  },
-
-  subtitle: {
-    textAlign: 'center',
-    color: '#777777',
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: 10,
-  },
-
+const makeStyles = (c) => StyleSheet.create({
   email: {
-    textAlign: 'center',
-    color: '#111111',
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: 8,
-    marginBottom: 25,
+    fontSize: 15,
+    fontWeight: '800',
+    color: c.text,
+    marginTop: -8,
   },
-
-  label: {
-    color: '#333333',
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-
   otpInput: {
-    height: 58,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#dddddd',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    fontSize: 25,
-    fontWeight: '700',
-    letterSpacing: 10,
+    height: 64,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    backgroundColor: c.secondaryBackground,
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: 14,
     textAlign: 'center',
-    color: '#111111',
-    marginBottom: 18,
+    color: c.text,
   },
-
-  primaryButton: {
-    height: 52,
-    backgroundColor: '#111111',
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  disabledButton: {
-    opacity: 0.6,
-  },
-
-  primaryButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-
-  resendRow: {
+  row: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'center',
     flexWrap: 'wrap',
-    marginTop: 22,
     gap: 6,
   },
-
-  resendLabel: {
-    color: '#666666',
-    fontSize: 13,
-  },
-
-  resendLink: {
-    color: '#111111',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-
-  backButton: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 24,
-    gap: 7,
-  },
-
-  backButtonText: {
-    color: '#111111',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-
-  infoText: {
-    color: '#777777',
-    fontSize: 12,
-    lineHeight: 18,
-    textAlign: 'center',
-    marginTop: 22,
-  },
+  muted: { color: c.secondaryText, fontSize: 14 },
 });

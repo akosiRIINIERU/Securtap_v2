@@ -104,6 +104,11 @@ export function ThemeProvider({ children }) {
   );
 }
 
+// Same as useTheme(), but returns null instead of throwing outside ThemeProvider.
+export function useOptionalTheme() {
+  return useContext(ThemeContext);
+}
+
 export function useTheme() {
   const context = useContext(ThemeContext);
   if (!context) throw new Error('useTheme must be used inside ThemeProvider');

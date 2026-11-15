@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useTheme } from '../context/ThemeContext';
 import { APP_NAME } from '../constants';
+import { LogoMark } from './BrandLogo';
 
 export const APP_LOCK_KEY = '@securtap_biometricLogin';
 const RELOCK_AFTER_MS = 30 * 1000; // ask again after 30 s in the background
@@ -74,7 +75,7 @@ export default function AppLock({ children }) {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.badge, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Ionicons name="lock-closed" size={36} color={colors.text} />
+        <LogoMark size={56} />
       </View>
       <Text style={[styles.title, { color: colors.text }]}>{APP_NAME} is locked</Text>
       <Text style={[styles.text, { color: colors.secondaryText }]}>

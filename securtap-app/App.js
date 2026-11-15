@@ -5,6 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import LoginScreen from './src/screens/LoginScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
@@ -22,6 +23,7 @@ import AppLock from './src/components/AppLock';
 import { api } from './src/lib/api';
 import { registerForPush, unregisterPush } from './src/lib/notifications';
 import { APP_NAME } from './src/constants';
+import { LogoMark, TitleLogo } from './src/components/BrandLogo';
 
 const Tab = createBottomTabNavigator();
 
@@ -44,7 +46,8 @@ function MoreMenuScreen({ navigation, onLogout }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, padding: 20 }}>
-      <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text, marginTop: 8 }}>More</Text>
+      <TitleLogo width={150} style={{ marginTop: 8, marginBottom: 18 }} />
+      <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text }}>More</Text>
       <Text style={{ fontSize: 15, color: colors.secondaryText, marginTop: 4, marginBottom: 20 }}>
         Logs, complaints and account settings
       </Text>
@@ -265,8 +268,9 @@ export default function App() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#111111" />
-        <Text style={styles.loadingText}>{APP_NAME}</Text>
+        <LogoMark size={96} color="#111111" />
+        <TitleLogo width={210} color="#111111" style={{ marginTop: 22 }} />
+        <ActivityIndicator size="small" color="#111111" style={{ marginTop: 28 }} />
       </View>
     );
   }
@@ -301,10 +305,12 @@ export default function App() {
   }
 
   return (
-    <ThemeProvider>
-      <NetworkStatus />
-      <NavigationContainer>{content}</NavigationContainer>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <NetworkStatus />
+        <NavigationContainer>{content}</NavigationContainer>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
 
@@ -314,11 +320,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontWeight: '800',
-    letterSpacing: 2,
-    color: '#111111',
   },
 });
