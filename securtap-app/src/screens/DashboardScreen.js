@@ -203,7 +203,7 @@ export default function DashboardScreen() {
               status: saved.status ?? lock.status,
               battery_level: saved.battery_level ?? lock.battery_level,
               last_unlock: saved.last_unlock ?? lock.last_unlock,
-              online: result?.online,
+              online: typeof result?.online === 'boolean' ? result.online : null,
             }
           : lock
       )
@@ -304,6 +304,15 @@ export default function DashboardScreen() {
           event: '*',
           schema: 'public',
           table: 'activity_logs',
+        },
+        reloadSilently
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'guests',
         },
         reloadSilently
       )

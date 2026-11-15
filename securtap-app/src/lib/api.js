@@ -465,13 +465,19 @@ class Query {
 // Live updates (polling)
 // ---------------------------------------------------------------------------
 
+// Only skip work when the app is really in the background. At launch Android can report
+// "unknown" / "uninitialized" for a moment; that must not count as background.
+export function isAppInBackground() {
+  const state = AppState.currentState;
+  return state === 'background' || state === 'inactive';
+}
+
 class Channel {
   constructor(name) {
     this.name = name;
     this.handlers = [];
     this.timer = null;
     this.stamps = null;
-    this.appState = AppState.currentState;
     this.appStateSub = null;
   }
 
@@ -483,7 +489,9 @@ class Channel {
   }
 
   async check() {
-    if (this.appState !== 'active' || !this.handlers.length) return;
+    // Read the app state live: in a built APK the first screen opens before Android
+    // reports "active", so a value saved at that moment would stop all updates.
+    if (isAppInBackground() || !this.handlers.length) return;
     const tables = [...new Set(this.handlers.map((h) => h.table))];
     try {
       const stamps = await authed(`/api/data/changes/?tables=${encodeURIComponent(tables.join(','))}`);
@@ -513,9 +521,7 @@ class Channel {
     this.check();
     this.timer = setInterval(() => this.check(), CHANGE_POLL_INTERVAL_MS);
     this.appStateSub = AppState.addEventListener('change', (state) => {
-      const resumed = this.appState !== 'active' && state === 'active';
-      this.appState = state;
-      if (resumed) this.check();
+      if (state === 'active') this.check();
     });
     if (typeof statusCallback === 'function') statusCallback('SUBSCRIBED');
     return this;
