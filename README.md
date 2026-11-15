@@ -107,6 +107,22 @@ Securtap_v2/
 
 ---
 
+## Guest forms (live)
+
+Share these links with guests (booking messages, a QR code at the door, etc.). Guests don't need to install anything.
+
+| Form | What guests use it for | Link |
+|---|---|---|
+| 📝 **Guest Registration** | Book a stay: name, contact details, check-in / check-out, payment method | [Open form](https://docs.google.com/forms/d/e/1FAIpQLSdJ3kvO912p5F17nhWurqZHizMDV_NGLynNHHYj1MBEINGfMg/viewform) |
+| 💬 **Complaints** | Report a problem during their stay | [Open form](https://docs.google.com/forms/d/e/1FAIpQLScs3le2WzFNXi4uswRgorWGfyPrpsjrwhD0M_lg4OoD1rnjuA/viewform) |
+| 💳 **GCash Proof of Payment** | Send the GCash reference number and receipt screenshot | [Open form](https://docs.google.com/forms/d/e/1FAIpQLSeEIMCRc4IxjCfGReXBeLnAgQ0GDVfH0D-1_M1AXGXJ81Ihsw/viewform) |
+
+GCash guests normally get a pre-filled payment link in their QR-code email, with the booking reference and email
+already filled in. The direct link above works too. If the forms are ever rebuilt (`setupForms` after deleting a
+form ID), copy the new links from the Apps Script execution log and update this table.
+
+---
+
 ## Getting started
 
 Full step-by-step instructions are in **[SETUP.md](SETUP.md)**. In short:
