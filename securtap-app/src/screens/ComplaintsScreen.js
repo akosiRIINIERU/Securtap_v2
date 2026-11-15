@@ -60,7 +60,7 @@ function formatWhen(value) {
   return `${date} · ${time}`;
 }
 
-// Full-page screen (More > Complaints).
+// Full-page screen (Settings > Complaints).
 export default function ComplaintsScreen({ navigation }) {
   const { colors } = useTheme();
 

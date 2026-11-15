@@ -6,7 +6,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -15,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -25,7 +25,7 @@ import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
 import { APP_NAME } from '../constants';
 import { APP_LOCK_KEY } from '../components/AppLock';
-import { PageTitleRow } from '../components/PageTitle';
+import { PageTitle } from '../components/PageTitle';
 
 const NOTIFICATIONS_KEY = '@securtap_notifications';
 const THEMES = [
@@ -50,7 +50,7 @@ function retentionLabel(months) {
   return months % 12 === 0 ? `${months / 12} years` : `${months} months`;
 }
 
-export default function SettingsScreen({ navigation }) {
+export default function SettingsScreen({ navigation, onLogout }) {
   const { colors, themeMode, setThemeMode } = useTheme();
   const s = styles(colors);
 
@@ -208,6 +208,12 @@ export default function SettingsScreen({ navigation }) {
     }
   };
 
+  const confirmLogout = () =>
+    Alert.alert('Log out?', `You will need your email and password to sign in to ${APP_NAME} again.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log Out', style: 'destructive', onPress: onLogout },
+    ]);
+
   // ---- UI pieces --------------------------------------------------------
 
   const Row = ({ icon, tint, title, subtitle, right, onPress, last }) => (
@@ -230,13 +236,11 @@ export default function SettingsScreen({ navigation }) {
   const initial = (fullName || user?.email || '?').trim().charAt(0).toUpperCase();
 
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView style={s.screen} edges={['top']}>
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <View style={s.titleWrap}>
-          <PageTitleRow
-            title="SETTINGS"
-            onBack={navigation?.canGoBack?.() ? () => navigation.goBack() : undefined}
-          />
+          <PageTitle>SETTINGS</PageTitle>
+          <Text style={s.subtitle}>Account, records, security and app preferences</Text>
         </View>
 
         {/* Profile */}
@@ -358,6 +362,16 @@ export default function SettingsScreen({ navigation }) {
             last
           />
         </View>
+
+        {/* Log out */}
+        <TouchableOpacity
+          style={s.logout}
+          onPress={confirmLogout}
+          accessibilityRole="button"
+        >
+          <Ionicons name="log-out-outline" size={21} color={colors.danger} />
+          <Text style={s.logoutText}>Log Out</Text>
+        </TouchableOpacity>
       </ScrollView>
 
       {/* Profile sheet */}
@@ -473,7 +487,8 @@ const styles = (c) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     content: { padding: 20, paddingBottom: 110 },
-    titleWrap: { marginBottom: 18 },
+    titleWrap: { marginTop: 8, marginBottom: 18 },
+    subtitle: { fontSize: 15, color: c.secondaryText, marginTop: 4 },
 
     profile: {
       flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18,

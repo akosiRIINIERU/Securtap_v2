@@ -2542,7 +2542,7 @@ export default function GuestsScreen() {
           )
       )}
 
-      {/* Data retention is set in More > Settings. */}
+      {/* Data retention is set in Settings > Data retention. */}
 
 
 
