@@ -186,7 +186,7 @@ DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 https://gitdiagram.com/akosiriinieru/securtap_v2
 
 ## APP
-If you want to download the App: [
+If you want to download the App: [APP
 ](https://drive.google.com/drive/folders/1VghMRNTyu9zQcT02csPNC9S8XEl-hucr?fbclid=IwY2xjawVmefxleHRuA2FlbQIxMABwZG9mBWJyaWQRMWVDUjRvY0hsUXlYOGowcWtzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfweNyeFCVim8uOhrSY-ToATfemP21qWnjlCYUK6_OsbovWsyUzExR9gCyArs_aem_YenEPCX7QLNydMUMjX7ihQ)
 
 ## Credits
