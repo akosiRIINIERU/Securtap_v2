@@ -17,6 +17,9 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 
 ### 🔐 Locks
 - Live lock status, battery level and a clear **Online / Offline** indicator for each door (with when it was last online)
+- "Locked" shows again a few seconds after the door relocks (faster checks while a lock is unlocked)
+- Battery for every common Tuya format: exact percentages, or an estimate for locks that only report bars (high / medium / low)
+- **Technical details** in each lock, showing exactly what the lock reports, for troubleshooting
 - Lock and unlock from the app
 - Create, share and reset door PINs (one-tap **Reset all PINs**)
 - Supports Tuya Wi-Fi and gateway smart locks through the Tuya Cloud API
@@ -34,7 +37,8 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 ### 📋 Activity and alerts
 - **Entry Logs**: every unlock (PIN, fingerprint, card, app), grouped by day, with filters for period, type and door
 - Detailed failed-attempt alerts: *Wrong PIN*, *Wrong fingerprint*, *Wrong NFC / card*
-- Push notifications for door events, low battery and tamper alarms, even while the app is closed
+- Push notifications for door events, low battery and tamper alarms, even while the app is closed (Firebase Cloud Messaging, set up for the APK)
+- Properties can be added, edited and **removed** (blocked while guests are booked or staying)
 - Complaints form for guests, managed in the app
 
 ### 📱 App
@@ -185,9 +189,13 @@ DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 ## Overview of System Architecture
 https://gitdiagram.com/akosiriinieru/securtap_v2
 
-## APP
-If you want to download the App: [SecurTap
-](https://drive.google.com/drive/folders/1VghMRNTyu9zQcT02csPNC9S8XEl-hucr?fbclid=IwY2xjawVmefxleHRuA2FlbQIxMABwZG9mBWJyaWQRMWVDUjRvY0hsUXlYOGowcWtzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfweNyeFCVim8uOhrSY-ToATfemP21qWnjlCYUK6_OsbovWsyUzExR9gCyArs_aem_YenEPCX7QLNydMUMjX7ihQ)
+## Download the app (Android APK)
+SecurTap is installed as an **APK** (not from Google Play):
+[**Download SecurTap**](https://drive.google.com/drive/folders/1VghMRNTyu9zQcT02csPNC9S8XEl-hucr)
+
+On the phone: download the `.apk` › tap it › allow **Install unknown apps** › **Install** (tap **More details › Install
+anyway** if Play Protect warns). To update, install the new APK over the old one; your data stays on the server. After
+installing or updating, log out and sign in once so the phone registers for notifications.
 
 ## Credits
 SecurTap was designed and built by **LockTech@USTP**.

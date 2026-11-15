@@ -3,7 +3,7 @@
 export const MANUAL_META = {
   "title": "SECURTAP - USER MANUAL",
   "subtitle": "Smart lock and guest management for property owners",
-  "version": "Version 1.2 (November 2026)"
+  "version": "Version 1.3 (November 2026)"
 };
 
 export const MANUAL = [
@@ -488,6 +488,38 @@ export const MANUAL = [
       },
       {
         "type": "heading",
+        "text": "D. REMOVE A PROPERTY"
+      },
+      {
+        "type": "text",
+        "text": "Tap the red trash icon on the property card, or open the property and tap \"Remove Property\", then confirm."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Its rooms and its smart locks (with their PINs) are removed from SecurTap too. The locks stay paired in the Smart Life app."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Past guest records are kept until their retention date."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Not possible while the property has guests who are reserved or checked in: check them out or cancel their bookings first."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "If your Google Forms use this property (PROPERTY_ID), new registrations for it will fail. This cannot be undone."
+      },
+      {
+        "type": "heading",
         "text": "C. PROPERTY ID"
       },
       {
@@ -736,13 +768,19 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Lock: Locked / Unlocked. \"Unlocked\" shows for about 30 seconds after the door is opened. While the lock is offline this shows the last known state in grey, for example \"Last: Locked\"."
+        "text": "Lock: Locked / Unlocked. \"Unlocked\" shows for about 8 seconds after the door is opened, then the lock's own state. While a lock is unlocked the app checks it every 2 seconds, so \"Locked\" appears soon after it relocks (how fast the door relocks is the lock's Auto-lock setting in Smart Life). While the lock is offline this shows the last known state in grey, for example \"Last: Locked\"."
       },
       {
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Battery: percentage, red when low."
+        "text": "Battery: percentage, red when low. Locks that only show battery bars in Smart Life (high / medium / low) are shown as an estimate: about 90%, 50% or 15%. A lock that was just reset may show \"--\" until it sends its first battery reading (unlock it once or wait a while, then Refresh)."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Technical details (inside the lock): everything the lock reports, for troubleshooting battery or Locked / Unlocked problems."
       },
       {
         "type": "item",
@@ -1893,7 +1931,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Door takes long to relock",
-        "desc": "That is the lock's Auto-lock time (Smart Life > lock > Settings). The app shows \"Unlocked\" for about 30 seconds after an unlock, then the lock's own state."
+        "desc": "That is the lock's Auto-lock time (Smart Life > lock > Settings). The app shows \"Unlocked\" for about 8 seconds after an unlock, then the lock's own state."
       },
       {
         "type": "row",
@@ -1933,12 +1971,12 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Status always \"Locked\"",
-        "desc": "Normal for door-sensor locks: \"Unlocked\" shows for 30 seconds after an unlock event."
+        "desc": "Normal for door-sensor locks: \"Unlocked\" shows for about 8 seconds after an unlock."
       },
       {
         "type": "row",
         "term": "Battery blank",
-        "desc": "Tap Refresh with the lock awake."
+        "desc": "Touch the keypad, then tap Refresh. After a factory reset the lock may need to report its battery first (unlock it once)."
       },
       {
         "type": "heading",
@@ -2015,7 +2053,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "No push notifications",
-        "desc": "Allow notifications for SecurTap in the phone settings; sign in once after installing; check SETTINGS > Notifications. Built APKs need the Firebase setup (BUILD.md step 3)."
+        "desc": "Allow notifications for SecurTap in the phone settings; log out and sign in once after installing or updating; check SETTINGS > Notifications. (Owner: the APK needs the Firebase setup in BUILD.md step 3; already done for the current APK.)"
       }
     ]
   },
@@ -2068,6 +2106,11 @@ export const MANUAL = [
         "type": "row",
         "term": "Copy Property ID",
         "desc": "PROPERTIES > tap property > Copy Property ID"
+      },
+      {
+        "type": "row",
+        "term": "Remove a property",
+        "desc": "PROPERTIES > trash icon (or Remove Property)"
       },
       {
         "type": "row",

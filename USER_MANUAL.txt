@@ -3,7 +3,7 @@
               Smart lock and guest management for property owners
 ===============================================================================
 
-Version 1.2 (November 2026)                                    For Android only
+Version 1.3 (November 2026)                                    For Android only
 
 
 CONTENTS
@@ -196,6 +196,18 @@ B. EDIT A PROPERTY
 ------------------
   Tap the property > "Edit Property" > change the details > "Save Changes".
 
+D. REMOVE A PROPERTY
+--------------------
+  Tap the red trash icon on the property card, or open the property and tap
+  "Remove Property", then confirm.
+    - Its rooms and its smart locks (with their PINs) are removed from
+      SecurTap too. The locks stay paired in the Smart Life app.
+    - Past guest records are kept until their retention date.
+    - Not possible while the property has guests who are reserved or checked
+      in: check them out or cancel their bookings first.
+    - If your Google Forms use this property (PROPERTY_ID), new registrations
+      for it will fail. This cannot be undone.
+
 C. PROPERTY ID
 --------------
   Every property has a Property ID (a long code). Tap the property to see it,
@@ -303,10 +315,17 @@ E. LOCK CARD
   - Online / Offline (first pill, green or red dot): whether the lock is
     connected to Wi-Fi and Tuya Cloud right now. Checked every few seconds
     while the LOCK page is open.
-  - Lock: Locked / Unlocked. "Unlocked" shows for about 30 seconds after the
-    door is opened. While the lock is offline this shows the last known state
+  - Lock: Locked / Unlocked. "Unlocked" shows for about 8 seconds after the
+    door is opened, then the lock's own state. While a lock is unlocked the
+    app checks it every 2 seconds, so "Locked" appears soon after it relocks
+    (how fast the door relocks is the lock's Auto-lock setting in Smart Life). While the lock is offline this shows the last known state
     in grey, for example "Last: Locked".
-  - Battery: percentage, red when low.
+  - Battery: percentage, red when low. Locks that only show battery bars in
+    Smart Life (high / medium / low) are shown as an estimate: about 90%,
+    50% or 15%. A lock that was just reset may show "--" until it sends its
+    first battery reading (unlock it once or wait a while, then Refresh).
+  - Technical details (inside the lock): everything the lock reports, for
+    troubleshooting battery or Locked / Unlocked problems.
   - When offline, the card also shows when the lock was last online, and that
     PINs already on the lock still work.
   - Last opened: date and time of the last unlock.
@@ -868,7 +887,7 @@ LOCKS
                                    cannot change this: the lock checks PINs.
   Door takes long to relock        That is the lock's Auto-lock time (Smart
                                    Life > lock > Settings). The app shows
-                                   "Unlocked" for about 30 seconds after an
+                                   "Unlocked" for about 8 seconds after an
                                    unlock, then the lock's own state.
   Battery shows "--" or Locked /   Open the lock > Technical details > Refresh,
   Unlocked looks wrong             and send a screenshot to your SecurTap
@@ -887,8 +906,10 @@ LOCKS
                                    wrong. Copy it again from Smart Life, remove
                                    and re-add the lock.
   Status always "Locked"           Normal for door-sensor locks: "Unlocked"
-                                   shows for 30 seconds after an unlock event.
-  Battery blank                    Tap Refresh with the lock awake.
+                                   shows for about 8 seconds after an unlock.
+  Battery blank                    Touch the keypad, then tap Refresh. After a
+                                   factory reset the lock may need to report
+                                   its battery first (unlock it once).
 
 PINS
   New PIN does not work            Touch the keypad so the lock receives it;
@@ -923,10 +944,11 @@ GUESTS / FORMS
 
 NOTIFICATIONS
   No push notifications            Allow notifications for SecurTap in the
-                                   phone settings; sign in once after
-                                   installing; check SETTINGS >
-                                   Notifications. Built APKs need the
-                                   Firebase setup (BUILD.md step 3).
+                                   phone settings; log out and sign in once
+                                   after installing or updating; check
+                                   SETTINGS > Notifications. (Owner: the APK
+                                   needs the Firebase setup in BUILD.md step
+                                   3; already done for the current APK.)
 
 
 ===============================================================================
@@ -953,6 +975,7 @@ NOTIFICATIONS
 
   Add a property ............ PROPERTIES > Add Property > name, address, units > Save
   Copy Property ID .......... PROPERTIES > tap property > Copy Property ID
+  Remove a property ......... PROPERTIES > trash icon (or Remove Property)
   Pair a lock ............... Smart Life > + > Add Device (section 7-A)
   Lock on a new Wi-Fi ....... Re-pair, then Remove + Add Lock (section 7-F)
   Add a lock ................ LOCK > Add Lock > name, property, Device ID >
