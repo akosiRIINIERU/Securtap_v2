@@ -49,6 +49,7 @@ const LOCK_COLUMNS = [
   'tuya_product_id',
   'tuya_region',
   'last_synced_at',
+  'offline_notified',
 ].join(', ');
 
 // ---- display helpers ------------------------------------------------------
@@ -89,9 +90,42 @@ function lastOpenedText(unlock) {
   return `Last opened ${formatDateTime(unlock.at)} · ${unlock.method || 'unlock'}${who}`;
 }
 
+// Locked / Unlocked. While the lock is offline its last state may be out of
+// date, so it is shown as "Last: Locked" etc.
 function statusInfo(lock) {
-  if (lock?.online === false) return STATUS_INFO.offline;
-  return STATUS_INFO[lock?.status] || { label: 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' };
+  const offline = connectionInfo(lock).state === 'offline';
+  const info = STATUS_INFO[lock?.status];
+  if (!info || lock?.status === 'offline' || lock?.status === 'online') {
+    return { label: offline ? 'State unknown' : 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' };
+  }
+  return offline ? { ...info, label: `Last: ${info.label}`, color: '#8a8a8a' } : info;
+}
+
+// Device connection (Wi-Fi / gateway to Tuya Cloud).
+// `online` comes from the live check that runs every few seconds on this tab;
+// until the first check answers, use what the server saved last.
+const CONNECTION = {
+  online: { state: 'online', label: 'Online', icon: 'wifi', color: '#16A34A' },
+  offline: { state: 'offline', label: 'Offline', icon: 'cloud-offline-outline', color: '#DC2626' },
+  checking: { state: 'checking', label: 'Checking…', icon: 'sync-outline', color: '#8a8a8a' },
+};
+
+function connectionInfo(lock) {
+  if (lock?.online === true) return CONNECTION.online;
+  if (lock?.online === false) return CONNECTION.offline;
+  if (lock?.status === 'offline' || lock?.offline_notified) return CONNECTION.offline;
+  if (lock?.last_seen_at) return CONNECTION.online;
+  return CONNECTION.checking;
+}
+
+// "Online now" / "Offline · last online Nov 15, 2:05 PM".
+function connectionDetail(lock) {
+  const c = connectionInfo(lock);
+  if (c.state === 'online') return 'Connected to Wi-Fi and Tuya Cloud';
+  if (c.state === 'checking') return 'Checking connection…';
+  return lock?.last_seen_at
+    ? `Last online ${formatDateTime(lock.last_seen_at)}`
+    : 'Not connected yet';
 }
 
 function batteryInfo(level) {
@@ -689,6 +723,7 @@ Enter it on the lock keypad.`,
 
             const st = statusInfo(lock);
             const bat = batteryInfo(lock.battery_level);
+            const conn = connectionInfo(lock);
 
             return (
               <TouchableOpacity
@@ -725,6 +760,10 @@ Enter it on the lock keypad.`,
                     ) : null}
 
                     <View style={styles.pillRow}>
+                      <View style={[styles.pill, { backgroundColor: `${conn.color}1f` }]}>
+                        <View style={[styles.connDot, { backgroundColor: conn.color }]} />
+                        <Text style={[styles.pillText, { color: conn.color }]}>{conn.label}</Text>
+                      </View>
                       <View style={[styles.pill, { backgroundColor: `${st.color}1f` }]}>
                         <Ionicons name={st.icon} size={14} color={st.color} />
                         <Text style={[styles.pillText, { color: st.color }]}>{st.label}</Text>
@@ -734,6 +773,11 @@ Enter it on the lock keypad.`,
                         <Text style={[styles.pillText, { color: bat.color }]}>{bat.label}</Text>
                       </View>
                     </View>
+                    {conn.state === 'offline' ? (
+                      <Text style={styles.offlineHint} numberOfLines={2}>
+                        {connectionDetail(lock)}. PINs already on the lock still work; new PINs wait until it reconnects.
+                      </Text>
+                    ) : null}
                   </View>
 
                   <Ionicons name="chevron-forward" size={22} color={colors.secondaryText} />
@@ -775,6 +819,26 @@ Enter it on the lock keypad.`,
             </View>
 
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {/* Connection */}
+              {selectedLock ? (() => {
+                const conn = connectionInfo(selectedLock);
+                return (
+                  <View style={[styles.connBanner, { backgroundColor: `${conn.color}14`, borderColor: `${conn.color}55` }]}>
+                    <Ionicons name={conn.icon} size={22} color={conn.color} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.connTitle, { color: conn.color }]}>Device {conn.label.toLowerCase()}</Text>
+                      <Text style={[styles.connText, { color: colors.secondaryText }]}>{connectionDetail(selectedLock)}</Text>
+                      {conn.state === 'offline' ? (
+                        <Text style={[styles.connText, { color: colors.secondaryText, marginTop: 4 }]}>
+                          Touch the keypad to wake it, and check the Wi-Fi router / gateway power. PINs already on the
+                          lock keep working; new PINs and changes are sent when it reconnects.
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })() : null}
+
               {/* Status and battery */}
               {(() => {
                 const st = statusInfo(selectedLock);
@@ -1258,6 +1322,14 @@ const styles = StyleSheet.create({
   helpText: { fontSize: 14, lineHeight: 20, marginBottom: 10 },
 
   tileRow: { flexDirection: 'row', gap: 10 },
+  connDot: { width: 8, height: 8, borderRadius: 4 },
+  offlineHint: { color: '#DC2626', fontSize: 12, lineHeight: 17, marginTop: 8, fontWeight: '600' },
+  connBanner: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14,
+    borderRadius: 16, borderWidth: 1, marginBottom: 12,
+  },
+  connTitle: { fontSize: 16, fontWeight: '800' },
+  connText: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   tile: { flex: 1, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center' },
   tileValue: { fontSize: 17, fontWeight: '800', marginTop: 6 },
   tileLabel: { fontSize: 12, marginTop: 2 },
