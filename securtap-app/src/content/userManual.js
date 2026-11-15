@@ -1671,7 +1671,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Contact Us",
-        "desc": "Phone 099716891197 and email securtap.capstone@gmail.com. Tap it, then \"Call\" or \"Email\". The About Us page also has Call us, Text us and Email us buttons."
+        "desc": "Phone 09971681197 and email securtap.capstone@gmail.com. Tap it, then \"Call\" or \"Email\". The About Us page also has Call us, Text us and Email us buttons."
       },
       {
         "type": "row",
@@ -2372,7 +2372,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Contact SecurTap",
-        "desc": "SETTINGS > Contact Us (099716891197, securtap.capstone@gmail.com)"
+        "desc": "SETTINGS > Contact Us (09971681197, securtap.capstone@gmail.com)"
       },
       {
         "type": "row",
