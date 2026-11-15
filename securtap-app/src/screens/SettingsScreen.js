@@ -23,9 +23,10 @@ import Constants from 'expo-constants';
 import { registerForPush, unregisterPush } from '../lib/notifications';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
-import { APP_NAME } from '../constants';
+import { APP_NAME, SUPPORT_EMAIL, SUPPORT_PHONE } from '../constants';
 import { APP_LOCK_KEY } from '../components/AppLock';
 import { PageTitle } from '../components/PageTitle';
+import { openContact } from './AboutUsScreen';
 
 const NOTIFICATIONS_KEY = '@securtap_notifications';
 const THEMES = [
@@ -467,6 +468,19 @@ export default function SettingsScreen({ navigation, onLogout }) {
             title={`About Us`}
             subtitle={`${APP_NAME} · Version ${APP_VERSION}`}
             onPress={() => navigation?.navigate('AboutUs')}
+          />
+          <Row
+            icon="call-outline"
+            tint={colors.success}
+            title="Contact Us"
+            subtitle={`${SUPPORT_PHONE} · ${SUPPORT_EMAIL}`}
+            onPress={() =>
+              Alert.alert('Contact Us', `Phone: ${SUPPORT_PHONE}\nEmail: ${SUPPORT_EMAIL}`, [
+                { text: 'Call', onPress: () => openContact(`tel:${SUPPORT_PHONE}`, SUPPORT_PHONE) },
+                { text: 'Email', onPress: () => openContact(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL) },
+                { text: 'Close', style: 'cancel' },
+              ])
+            }
           />
           <Row
             icon="book-outline"

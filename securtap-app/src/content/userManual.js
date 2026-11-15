@@ -1512,7 +1512,12 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "About Us",
-        "desc": "The SecurTap logo, what the app does, privacy and data, server status (online / offline and how fast it answers; tap it to check again) and the app version."
+        "desc": "The SecurTap logo, what the app does, privacy and data, how to contact us, server status (online / offline and how fast it answers; tap it to check again) and the app version."
+      },
+      {
+        "type": "row",
+        "term": "Contact Us",
+        "desc": "Phone 099716891197 and email securtap.capstone@gmail.com. Tap it, then \"Call\" or \"Email\". The About Us page also has Call us, Text us and Email us buttons."
       },
       {
         "type": "row",
@@ -2138,6 +2143,11 @@ export const MANUAL = [
         "type": "row",
         "term": "Read this manual",
         "desc": "SETTINGS > User Manual"
+      },
+      {
+        "type": "row",
+        "term": "Contact SecurTap",
+        "desc": "SETTINGS > Contact Us (099716891197, securtap.capstone@gmail.com)"
       },
       {
         "type": "row",

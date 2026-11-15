@@ -43,3 +43,7 @@ export const PIN_DURATIONS = (env.EXPO_PUBLIC_PIN_DURATION_HOURS || '1,24,168,72
 export const DEFAULT_PIN_HOURS = PIN_DURATIONS.some((d) => d.hours === 24)
   ? 24
   : PIN_DURATIONS[0]?.hours || 24;
+
+// Contact details shown in Settings > Contact Us and on the About Us page.
+export const SUPPORT_PHONE = env.EXPO_PUBLIC_SUPPORT_PHONE || '099716891197';
+export const SUPPORT_EMAIL = env.EXPO_PUBLIC_SUPPORT_EMAIL || 'securtap.capstone@gmail.com';

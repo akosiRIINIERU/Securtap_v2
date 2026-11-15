@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 
 import { useTheme } from '../context/ThemeContext';
-import { APP_NAME, API_BASE_URL } from '../constants';
+import { APP_NAME, API_BASE_URL, SUPPORT_EMAIL, SUPPORT_PHONE } from '../constants';
 import { LogoMark, TitleLogo } from '../components/BrandLogo';
 import { PageTitleRow } from '../components/PageTitle';
 
@@ -24,6 +26,11 @@ const FEATURES = [
   { icon: 'document-text-outline', title: 'Entry logs', text: 'See every unlock, denied attempt and alarm as it happens.' },
   { icon: 'notifications-outline', title: 'Instant alerts', text: 'Tamper, low battery, wrong PIN and new guest notifications.' },
 ];
+
+// Opens the phone / SMS / email app; shows the details if none is available.
+export function openContact(url, value) {
+  Linking.openURL(url).catch(() => Alert.alert('Contact us', value));
+}
 
 // Settings > About Us.
 export default function AboutUsScreen({ navigation }) {
@@ -112,6 +119,36 @@ export default function AboutUsScreen({ navigation }) {
             are deleted automatically after the period set in Settings › Data retention, and door PINs
             never appear in notifications or the activity history.
           </Text>
+        </View>
+
+        {/* Contact */}
+        <Text style={s.section}>CONTACT US</Text>
+        <View style={s.card}>
+          {[
+            { icon: 'call-outline', title: 'Call us', value: SUPPORT_PHONE, url: `tel:${SUPPORT_PHONE}` },
+            { icon: 'chatbubble-outline', title: 'Text us', value: SUPPORT_PHONE, url: `sms:${SUPPORT_PHONE}` },
+            {
+              icon: 'mail-outline', title: 'Email us', value: SUPPORT_EMAIL,
+              url: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${APP_NAME} support`)}`,
+            },
+          ].map((c, i, all) => (
+            <Pressable
+              key={c.title}
+              onPress={() => openContact(c.url, c.value)}
+              style={({ pressed }) => [s.row, i < all.length - 1 && s.rowBorder, pressed && { opacity: 0.6 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${c.title}: ${c.value}`}
+            >
+              <View style={s.rowIcon}>
+                <Ionicons name={c.icon} size={19} color={colors.text} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.rowTitle}>{c.title}</Text>
+                <Text style={s.rowText} selectable>{c.value}</Text>
+              </View>
+              <Ionicons name="open-outline" size={18} color={colors.muted} />
+            </Pressable>
+          ))}
         </View>
 
         {/* System */}

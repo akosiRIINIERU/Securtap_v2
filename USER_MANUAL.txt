@@ -668,8 +668,11 @@ from top to bottom:
 
   ABOUT
   About Us          The SecurTap logo, what the app does, privacy and data,
-                    server status (online / offline and how fast it answers;
-                    tap it to check again) and the app version.
+                    how to contact us, server status (online / offline and how
+                    fast it answers; tap it to check again) and the app version.
+  Contact Us        Phone 099716891197 and email securtap.capstone@gmail.com.
+                    Tap it, then "Call" or "Email". The About Us page also has
+                    Call us, Text us and Email us buttons.
   User Manual       This manual inside the app. Tap a chapter to open it, or
                     type in the search box to find a topic.
 
@@ -957,6 +960,8 @@ NOTIFICATIONS
   Data retention ............ SETTINGS > Data retention
   Server status ............. SETTINGS > About Us > Server
   Read this manual .......... SETTINGS > User Manual
+  Contact SecurTap .......... SETTINGS > Contact Us (099716891197,
+                              securtap.capstone@gmail.com)
   Log out ................... SETTINGS > Log Out (bottom)
 
   Automatic timeline for one guest:
