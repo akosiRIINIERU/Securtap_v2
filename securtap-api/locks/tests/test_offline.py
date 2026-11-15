@@ -174,3 +174,28 @@ class OfflineLockTests(TransactionTestCase):
         report = events.sync_all()
         self.assertEqual(report["offlineWarnings"], 1)
         self.assertTrue(ActivityLog.objects.filter(title="Lock offline before check-in").exists())
+
+    # ---- online state -----------------------------------------------------------
+    def status(self):
+        token = make_access_token(self.admin)
+        return self.client.post("/api/tuya-lock/", {"action": "status", "deviceId": "dev123"},
+                                format="json", HTTP_AUTHORIZATION=f"Bearer {token}").json()
+
+    def test_unknown_online_state_never_counts_as_seen(self):
+        self.tuya.device_online = None          # Tuya does not say whether the lock is online
+        data = self.status()
+        self.assertIsNone(data["online"])
+        self.lock.refresh_from_db()
+        self.assertIsNone(self.lock.last_seen_at)
+
+        cache.clear()
+        self.tuya.device_online = False
+        self.assertEqual(self.status()["lock"]["status"], "offline")
+        self.lock.refresh_from_db()
+        self.assertIsNone(self.lock.last_seen_at)
+
+        cache.clear()
+        self.tuya.device_online = True
+        self.status()
+        self.lock.refresh_from_db()
+        self.assertIsNotNone(self.lock.last_seen_at)

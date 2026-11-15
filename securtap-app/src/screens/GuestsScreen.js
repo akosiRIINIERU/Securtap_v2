@@ -2296,7 +2296,7 @@ export default function GuestsScreen() {
           <PageTitle>GUESTS</PageTitle>
 
           <Text style={styles.subtitle}>
-            Manage guest bookings and stays
+            Guest Management
           </Text>
         </View>
 

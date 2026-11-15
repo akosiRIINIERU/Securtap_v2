@@ -286,7 +286,7 @@ export default function PropertiesScreen({ navigation }) {
             { color: colors.secondaryText },
           ]}
         >
-          Your Properties
+          Properties Management
         </Text>
 
         {editingProperty && (

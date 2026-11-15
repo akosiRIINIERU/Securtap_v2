@@ -93,7 +93,8 @@ function lastOpenedText(unlock) {
 // Locked / Unlocked. While the lock is offline its last state may be out of
 // date, so it is shown as "Last: Locked" etc.
 function statusInfo(lock) {
-  const offline = connectionInfo(lock).state === 'offline';
+  // Offline or not reported: the last lock state may be out of date.
+  const offline = ['offline', 'unknown'].includes(connectionInfo(lock).state);
   const info = STATUS_INFO[lock?.status];
   if (!info || lock?.status === 'offline' || lock?.status === 'online') {
     return { label: offline ? 'State unknown' : 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' };
@@ -107,22 +108,36 @@ function statusInfo(lock) {
 const CONNECTION = {
   online: { state: 'online', label: 'Online', icon: 'wifi', color: '#16A34A' },
   offline: { state: 'offline', label: 'Offline', icon: 'cloud-offline-outline', color: '#DC2626' },
+  unknown: { state: 'unknown', label: 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' },
   checking: { state: 'checking', label: 'Checking…', icon: 'sync-outline', color: '#8a8a8a' },
 };
+
+// Before the first live check: a lock seen online in the last few minutes.
+const RECENTLY_SEEN_MS = 5 * 60 * 1000;
 
 function connectionInfo(lock) {
   if (lock?.online === true) return CONNECTION.online;
   if (lock?.online === false) return CONNECTION.offline;
   if (lock?.status === 'offline' || lock?.offline_notified) return CONNECTION.offline;
-  if (lock?.last_seen_at) return CONNECTION.online;
+  // The live check answered, but Tuya would not say: do not guess "online".
+  if (lock?.online === null) return CONNECTION.unknown;
+  const seen = lock?.last_seen_at ? new Date(lock.last_seen_at).getTime() : 0;
+  if (seen && Date.now() - seen < RECENTLY_SEEN_MS) return CONNECTION.online;
   return CONNECTION.checking;
 }
 
 // "Online now" / "Offline · last online Nov 15, 2:05 PM".
 function connectionDetail(lock) {
   const c = connectionInfo(lock);
-  if (c.state === 'online') return 'Connected to Wi-Fi and Tuya Cloud';
+  if (c.state === 'online') {
+    return 'Connected to Wi-Fi and Tuya Cloud. Tuya can take a few minutes to notice a lock that just lost Wi-Fi or power.';
+  }
   if (c.state === 'checking') return 'Checking connection…';
+  if (c.state === 'unknown') {
+    return lock?.last_seen_at
+      ? `Tuya did not report the connection. Last online ${formatDateTime(lock.last_seen_at)}`
+      : 'Tuya did not report the connection.';
+  }
   return lock?.last_seen_at
     ? `Last online ${formatDateTime(lock.last_seen_at)}`
     : 'Not connected yet';
@@ -268,7 +283,9 @@ export default function LockManagementScreen() {
             battery_level: saved.battery_level ?? item.battery_level,
             last_seen_at: saved.last_seen_at ?? item.last_seen_at,
             last_unlock: saved.last_unlock ?? item.last_unlock,
-            online: result?.online,
+            // true / false from Tuya, or null when Tuya could not say (never "online" by default).
+            online: typeof result?.online === 'boolean' ? result.online : null,
+            checked_at: Date.now(),
           }
         : item;
 
@@ -649,7 +666,7 @@ Enter it on the lock keypad.`,
             { color: colors.secondaryText },
           ]}
         >
-          Connect your Tuya lock to {APP_NAME}
+          {APP_NAME} Lock Management
         </Text>
 
         <TouchableOpacity

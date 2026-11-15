@@ -413,7 +413,7 @@ export default function DashboardScreen() {
           <View style={{ flex: 1 }}>
             <PageTitle>DASHBOARD</PageTitle>
             <Text style={styles.welcomeSub}>
-              Property lock overview
+              Overview
             </Text>
           </View>
         </View>

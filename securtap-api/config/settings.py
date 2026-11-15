@@ -106,7 +106,7 @@ HTTP_TIMEOUT_TUYA = env_int("HTTP_TIMEOUT_TUYA", 20)        # seconds, Tuya API 
 HTTP_TIMEOUT_PUSH = env_int("HTTP_TIMEOUT_PUSH", 15)        # seconds, Expo push
 TUYA_TOKEN_DEFAULT_LIFETIME = env_int("TUYA_TOKEN_DEFAULT_LIFETIME", 7200)
 # Fast app polling saves Tuya API quota by reusing these for a while (seconds).
-TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 60)
+TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 20)
 # While the app is open, a status check also looks for new door events at most this often.
 LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 10)
 # After an unlock event the lock shows "Unlocked" for this long (most locks relock on their own).

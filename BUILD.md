@@ -1,7 +1,11 @@
-# Building and publishing the SecurTap app
+# Building the SecurTap Android APK
 
-The app is built in the cloud with **EAS Build** (Expo's build service). You do not need Android Studio.
-The free Expo plan includes monthly builds, which is enough for this project.
+SecurTap is distributed as an **Android APK only**: no Google Play, no App Store, no `.aab`. You share the APK
+link or file and people install it directly.
+
+The APK is built in the cloud with **EAS Build** (Expo's build service). You don't need Android Studio or Java.
+The free Expo plan includes monthly builds, which is enough for this project. Both build profiles in `eas.json`
+(`preview` and `production`) produce an APK.
 
 Run every command from `securtap-app/`:
 
@@ -12,14 +16,13 @@ cd securtap-app
 ## 1. One-time setup
 
 1. Create a free account at https://expo.dev/signup.
-2. Install the EAS command line tool and log in:
+2. Log in with the EAS command line tool (no global install needed):
    ```bash
-   npm install -g eas-cli
-   eas login
+   npx eas-cli login
    ```
 3. Link the app to your Expo account:
    ```bash
-   eas init
+   npx eas-cli init
    ```
    This adds `extra.eas.projectId` to `app.json`. **Push notifications need it**; without it the app logs
    "Push notifications need an EAS project ID". Commit the change.
@@ -27,16 +30,25 @@ cd securtap-app
 The server address is already set for builds in `eas.json` (`EXPO_PUBLIC_API_URL`), because `.env` is not
 uploaded to EAS. If the Render URL ever changes, update it in both `.env` and `eas.json`.
 
-## 2. Test build (APK you can install and share)
+## 2. Build the APK
 
 ```bash
-eas build -p android --profile preview
+npm run build:apk            # = npx eas-cli build -p android --profile preview
 ```
 
-About 10 to 20 minutes later you get a link and a QR code. Open it on the phone, download the APK and
-install it (allow "Install unknown apps" when Android asks). Send the same link to anyone who should test.
+- **The first time**, EAS asks to generate an Android keystore (the app's signing key). Answer **Yes**. EAS stores it
+  for you. Every later APK is signed with the same key, so new versions install over old ones without uninstalling.
+  Don't delete it in expo.dev, or users would have to uninstall and reinstall.
+- The build waits in Expo's free queue, then takes about 10 to 20 minutes. You get a link and a QR code (also under
+  expo.dev > your project > Builds).
+- Open the link on the phone, download the APK and install it. Allow "Install unknown apps" when Android asks, and
+  tap "Install anyway" if Play Protect warns about an unknown developer. Send the same link (or the `.apk` file) to
+  anyone who should use it.
 
-This build is a real app: it does not need Expo Go or your computer. It talks to your Render server.
+This build is a real app: it doesn't need Expo Go or your computer. It talks to your Render server.
+
+`npm run build:apk:release` does the same with the `production` profile, which also increases the internal build
+number automatically. Use it for versions you hand out to users.
 
 ## 3. Push notifications on Android (Firebase, free)
 
@@ -47,56 +59,25 @@ Built apps (unlike Expo Go) need Firebase to receive notifications. Do this once
    Download **google-services.json** and put it in `securtap-app/` (it is git-ignored).
 3. Give the file to EAS (once):
    ```bash
-   eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment preview --environment production --visibility secret
+   npx eas-cli env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment preview --environment production --visibility secret
    ```
    `app.config.js` picks it up automatically.
 4. Let Expo send through Firebase: Firebase console > ⚙ **Project settings > Service accounts >
    Generate new private key** (downloads a JSON file; keep it private, never commit it). Then:
    ```bash
-   eas credentials -p android
+   npx eas-cli credentials -p android
    ```
-   Choose the production build profile > **Google Service Account** > **Manage your Google Service Account Key for
+   Choose the build profile you use (preview or production) > **Google Service Account** > **Manage your Google Service Account Key for
    Push Notifications (FCM V1)** > **Set up** > pick the JSON file.
 5. Build again (step 2). Open the app, sign in and allow notifications.
 
-## 4. Publish on Google Play
+## 4. Google Play / iPhone (not used)
 
-1. Create a Google Play developer account at https://play.google.com/console (one-time USD 25 fee, takes a
-   few days for ID verification).
-2. Build the Play Store version (an `.aab`; the version number goes up automatically):
-   ```bash
-   eas build -p android --profile production
-   ```
-3. In Play Console: **Create app** > name SecurTap, App, Free. Then fill in the required pages:
-   - **Privacy policy URL**: required, because the app stores guest names, emails, phone numbers and
-     payment details. A simple page (for example a public Google Doc or Google Site) is enough.
-   - **Data safety**: declare personal info (name, email, phone, address), financial info (payment status and
-     reference numbers), collected for app functionality, encrypted in transit, deletable on request.
-   - **Content rating**, **Target audience** (18+), **App access**: give a test login for the reviewer
-     (create an account in the app for them).
-4. Upload the first `.aab` by hand: **Testing > Closed testing** (or Internal testing) > Create release.
-   New personal developer accounts must run a **closed test with at least 12 testers for 14 days** before they
-   can apply for production.
-5. After that, later versions can be sent from the command line:
-   ```bash
-   eas build -p android --profile production
-   eas submit -p android --latest
-   ```
-   (`eas submit` asks for a Google Play service account key the first time; EAS shows how to create it.)
+SecurTap is not published in any store. If that ever changes: set `"buildType": "app-bundle"` under
+`build.production.android` in `eas.json` for Google Play (which needs a USD 25 developer account and a 14-day closed
+test), or use `npx eas-cli build -p ios` with an Apple Developer account (USD 99/year) for iPhone.
 
-## 5. iPhone (optional)
-
-Needs an Apple Developer account (USD 99 per year).
-
-```bash
-eas build -p ios --profile production
-eas submit -p ios --latest
-```
-
-EAS creates the certificates and the push key for you when asked; no Firebase is needed for iPhone.
-Test through TestFlight before release.
-
-## 6. Before real guests use it: server checklist
+## 5. Before real guests use it: server checklist
 
 | Item | Why |
 |---|---|
@@ -106,10 +87,11 @@ Test through TestFlight before release.
 | Brevo: sender verified, IP blocking off | Sign-up and password-reset codes are sent through Brevo. |
 | Apps Script: run **checkSetup**, all lines OK | Forms, PIN emails and GCash emails depend on it. |
 
-## 7. Releasing an update
+## 6. Releasing an update
 
-- **App changes** (screens, features): build again (step 2 or 4). Increase `"version"` in `app.json`
-  (for example `1.0.1`) for releases that users see; the internal build number increases automatically.
+- **App changes** (screens, features): increase `"version"` in `app.json` (for example `1.0.1`), run
+  `npm run build:apk:release`, and send users the new link. They install it over the old app (tap "Update").
+  Their data stays, because it lives on the server.
 - **Server changes**: push to GitHub; Render redeploys. No new app build is needed.
 - **Form or email changes**: paste the new `google-form/Code.gs` in Apps Script and run setupForms.
 - A new native package (like the date/time picker) always needs a new build; JavaScript-only changes

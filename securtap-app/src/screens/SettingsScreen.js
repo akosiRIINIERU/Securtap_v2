@@ -341,7 +341,7 @@ export default function SettingsScreen({ navigation, onLogout }) {
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <View style={s.titleWrap}>
           <PageTitle>SETTINGS</PageTitle>
-          <Text style={s.subtitle}>Account, records, security and app preferences</Text>
+          <Text style={s.subtitle}>App preferences and Records</Text>
         </View>
 
         {/* Profile */}

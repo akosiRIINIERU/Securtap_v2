@@ -64,7 +64,9 @@ def _save_lock_status(lock, status, online):
     if battery is not None and battery != lock.battery_level:
         changes["battery_level"] = battery
 
-    seen = {} if online is False else {"last_seen_at": now}
+    # Only a clear "online" from Tuya counts as seen. None means Tuya did not say,
+    # which must not make an unplugged lock look online.
+    seen = {"last_seen_at": now} if online is True else {}
     if changes:
         SmartLock.objects.filter(id=lock.id).update(**changes, **seen, updated_at=now)
     elif seen:
