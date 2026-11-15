@@ -112,7 +112,9 @@ var PAYMENT_Q = {
   email: 'Email',
   reference: 'GCash reference number',
   amount: 'Amount paid (PHP)',
-  screenshot: 'Screenshot of receipt', // add this as a "File upload" question yourself (optional)
+  // A "File upload" question you add yourself in the form editor (Google does not let scripts
+  // create upload questions). Any upload question on the payment form works, whatever its title.
+  screenshot: 'Upload the proof of payment receipt',
   note: 'Notes'
 };
 
@@ -184,10 +186,10 @@ function setupForms() {
     Logger.log('GCash: add GCASH_QR (Drive link of your QR image) to Script properties, or GCash guests get no QR.');
   }
   if (!findItemOfType_(paymentForm, FormApp.ItemType.FILE_UPLOAD)) {
-    Logger.log('Optional: to also collect a receipt screenshot (viewable in the app), open the payment form (edit link) >');
-    Logger.log('  Add question > "File upload", title exactly "' + PAYMENT_Q.screenshot + '", not required.');
-    Logger.log('  Settings: Allow only specific file types = Image, Maximum number of files = 1, Maximum file size = 10 MB.');
-    Logger.log('  (Google requires guests to sign in to a Google account to upload.)');
+    Logger.log('ACTION: add the receipt upload button (Google does not let scripts create it). Open the payment form');
+    Logger.log('  edit link above > Add question > change the type to "File upload" > Continue >');
+    Logger.log('  title "' + PAYMENT_Q.screenshot + '", Required off, Allow only specific file types = Image,');
+    Logger.log('  Maximum number of files = 1, Maximum file size = 10 MB. (Guests must sign in to Google to upload.)');
   }
 }
 
@@ -216,6 +218,18 @@ function checkSetup() {
     }
   } else {
     Logger.log('INFO    GCASH_QR not set: guests who choose GCash will not get a QR code');
+  }
+
+  if (optional_('PAYMENT_FORM_ID')) {
+    try {
+      var upload = findItemOfType_(FormApp.openById(optional_('PAYMENT_FORM_ID')), FormApp.ItemType.FILE_UPLOAD);
+      Logger.log(upload
+        ? 'OK      payment form has an upload question: "' + upload.getTitle() + '"'
+        : 'MISSING payment form upload question: open the payment form > Add question > File upload > "' +
+          PAYMENT_Q.screenshot + '" (images, 1 file, 10 MB). Scripts cannot add it.');
+    } catch (err) {
+      Logger.log('FAIL    cannot open the payment form (' + err + ')');
+    }
   }
 
   if (optional_('SYNC_SECRET')) {
@@ -593,6 +607,19 @@ function buildComplaintForm_() {
 // Submit handlers (run by the triggers that setupForms installs)
 // ---------------------------------------------------------------------------
 
+// File IDs from the form's "File upload" question, whatever it is titled
+// ("Upload the proof of payment receipt", the older "Screenshot of receipt", ...).
+function uploadedFiles_(e) {
+  var files = null;
+  e.response.getItemResponses().forEach(function (r) {
+    if (!files && r.getItem().getType() === FormApp.ItemType.FILE_UPLOAD) {
+      var value = r.getResponse();
+      files = Array.isArray(value) ? value : (value ? [value] : null);
+    }
+  });
+  return files;
+}
+
 function answersOf_(e) {
   var answers = {};
   e.response.getItemResponses().forEach(function (r) {
@@ -688,7 +715,7 @@ function onPaymentSubmit(e) {
   var a = answersOf_(e);
   var proofUrl = null;
   var receipt = null;
-  var upload = a[PAYMENT_Q.screenshot];
+  var upload = uploadedFiles_(e);
   if (upload && upload.length) {
     var fileId = Array.isArray(upload) ? upload[0] : upload;
     // Uploaded files land in your Drive; the link opens for you (the owner) only.

@@ -1274,7 +1274,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "2.",
         "level": 0,
-        "text": "Add question > \"File upload\". Title it exactly: Screenshot of receipt"
+        "text": "Add question > \"File upload\". Title it: Upload the proof of payment receipt (any title works)"
       },
       {
         "type": "item",
@@ -1602,7 +1602,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "4.",
         "level": 0,
-        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render), PROPERTY_ID (from the app). Optional: PROPERTY_NAME, GCASH_QR (Drive link of the QR image), GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK). Optional: add a \"File upload\" question titled \"Screenshot of receipt\" to the payment form (section 10), so receipts show in the app."
+        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render), PROPERTY_ID (from the app). Optional: PROPERTY_NAME, GCASH_QR (Drive link of the QR image), GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK). Optional: add a \"File upload\" question titled \"Upload the proof of payment receipt\" to the payment form (section 10), so receipts show in the app."
       },
       {
         "type": "item",

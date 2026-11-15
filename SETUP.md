@@ -140,7 +140,7 @@ What happens:
   with your QR code (Script property `GCASH_QR` = Drive share link of the image, plus optional `GCASH_NAME`,
   `GCASH_NUMBER`, `PAYMENT_INSTRUCTIONS`) and a pre-filled link to the **GCash Payment Proof** form. When they send
   their GCash reference number, the booking is marked **paid** in the app (you can still mark it unpaid).
-  - **Receipt screenshots:** add a "File upload" question titled exactly `Screenshot of receipt` to the payment form
+  - **Receipt screenshots:** add a "File upload" question titled `Upload the proof of payment receipt` (any title works) to the payment form
     yourself (Apps Script cannot create upload questions). Set it to images only, 1 file, 10 MB. Guests must sign in
     to Google to upload.
   - The script copies each uploaded image (JPG, PNG, WEBP or GIF, up to 10 MB) to the server, and the owner sees it in

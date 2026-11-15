@@ -554,7 +554,7 @@ Always check the reference number in your own GCash transaction history.
 ADDING THE SCREENSHOT UPLOAD TO THE PAYMENT FORM (ONCE)
   Google does not let the setup script add upload questions, so add it by hand:
   1. Open the "GCash Payment Proof" form's edit link (from the setupForms log).
-  2. Add question > "File upload". Title it exactly: Screenshot of receipt
+  2. Add question > "File upload". Title it: Upload the proof of payment receipt (any title works)
   3. Leave "Required" off. Set: Allow only specific file types = Image,
      Maximum number of files = 1, Maximum file size = 10 MB.
   4. Done. New screenshots appear in the app automatically. They are also
@@ -734,7 +734,7 @@ and publishing the app). Summary:
      GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE.
      Run "setupForms" (copy the form links from the log), then "checkSetup"
      (all lines should say OK).
-     Optional: add a "File upload" question titled "Screenshot of receipt" to
+     Optional: add a "File upload" question titled "Upload the proof of payment receipt" to
      the payment form (section 10), so receipts show in the app.
   5. APP: build the Android APK with EAS (BUILD.md, "preview" profile) and give
      users the install link (section 3).
