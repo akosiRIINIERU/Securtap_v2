@@ -824,25 +824,41 @@ function sendDuePins() {
     var doors = (p.locks || []).join(', ');
     var from = formatLocal_(p.validFrom);
     var until = formatLocal_(p.validUntil);
-    var text =
-      'Hi ' + (p.firstName || p.guestName) + ',\n\n' +
-      'Welcome to ' + place + '! Your door PIN is:\n\n    ' + p.pin + '\n\n' +
-      'Door(s): ' + doors + '\n' +
-      'Works from: ' + from + '\n' +
-      'Until: ' + until + '\n\n' +
-      'Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits).\n' +
+    // Doors that had no internet get their own Tuya offline PIN (different digits per door).
+    var offline = p.offlinePins || [];
+
+    var text = 'Hi ' + (p.firstName || p.guestName) + ',\n\n' + 'Welcome to ' + place + '!\n\n';
+    var html = '<p>Hi ' + escape_(p.firstName || p.guestName) + ',</p>' +
+      '<p>Welcome to <b>' + escape_(place) + '</b>!</p>';
+
+    if (p.pin) {
+      text += 'Your door PIN is:\n\n    ' + p.pin + '\n\n' +
+        'Door(s): ' + doors + '\n' + 'Works from: ' + from + '\n' + 'Until: ' + until + '\n\n';
+      html += '<p>Your door PIN is:</p>' +
+        '<p style="font-size:34px;font-weight:800;letter-spacing:8px;margin:12px 0">' + escape_(p.pin) + '</p>' +
+        '<p><b>Door(s):</b> ' + escape_(doors) + '<br><b>Works from:</b> ' + escape_(from) +
+        '<br><b>Until:</b> ' + escape_(until) + '</p>';
+    }
+    offline.forEach(function (o) {
+      var oFrom = formatLocal_(o.validFrom);
+      var oUntil = formatLocal_(o.validUntil);
+      text += 'Your PIN for ' + o.lock + ' is:\n\n    ' + o.pin + '\n\n' +
+        'Works from: ' + oFrom + '\n' + 'Until: ' + oUntil + '\n\n';
+      html += '<p>Your PIN for <b>' + escape_(o.lock) + '</b> is:</p>' +
+        '<p style="font-size:30px;font-weight:800;letter-spacing:6px;margin:12px 0">' + escape_(o.pin) + '</p>' +
+        '<p><b>Works from:</b> ' + escape_(oFrom) + '<br><b>Until:</b> ' + escape_(oUntil) + '</p>';
+    });
+
+    text += 'Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits).\n' +
       'Please do not share this PIN. It stops working automatically when you check out.\n\n' +
-      (p.bookingReference ? 'Booking reference: ' + p.bookingReference + '\n\n' : '') +
-      place;
-    var html =
-      '<p>Hi ' + escape_(p.firstName || p.guestName) + ',</p>' +
-      '<p>Welcome to <b>' + escape_(place) + '</b>! Your door PIN is:</p>' +
-      '<p style="font-size:34px;font-weight:800;letter-spacing:8px;margin:12px 0">' + escape_(p.pin) + '</p>' +
-      '<p><b>Door(s):</b> ' + escape_(doors) + '<br><b>Works from:</b> ' + escape_(from) +
-      '<br><b>Until:</b> ' + escape_(until) + '</p>' +
-      '<p>Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits). ' +
+      (p.bookingReference ? 'Booking reference: ' + p.bookingReference + '\n\n' : '') + place;
+    html += '<p>Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits). ' +
       'Please do not share it. It stops working automatically when you check out.</p>' +
       (p.bookingReference ? '<p style="color:#666">Booking reference: ' + escape_(p.bookingReference) + '</p>' : '');
+
+    var allPins = (p.pin ? [p.pin + ' (' + doors + ')'] : []).concat(offline.map(function (o) {
+      return o.pin + ' (' + o.lock + ', offline PIN)';
+    })).join(', ');
     try {
       MailApp.sendEmail({
         to: p.email,
@@ -853,8 +869,14 @@ function sendDuePins() {
       });
     } catch (err) {
       notifyOwner_('Could not email the door PIN to ' + p.guestName,
-        'The PIN was created on the lock but the email to ' + p.email + ' failed: ' + err +
-        '\n\nPIN: ' + p.pin + ' (valid ' + from + ' to ' + until + ')\nPlease send it to the guest yourself.');
+        'The PIN was created but the email to ' + p.email + ' failed: ' + err +
+        '\n\nPIN(s): ' + allPins + ' (valid ' + from + ' to ' + until + ')\nPlease send it to the guest yourself.');
+    }
+    if (offline.length) {
+      notifyOwner_('Offline PIN sent to ' + p.guestName,
+        offline.map(function (o) { return o.lock; }).join(', ') + ' had no internet at PIN time, so ' + p.guestName +
+        ' was emailed a Tuya offline PIN instead. It works without internet but cannot be deleted early: it stops ' +
+        'at the booked check-out time (rounded up to the hour).\n\nCheck the Wi-Fi router / gateway at the property.');
     }
   });
 

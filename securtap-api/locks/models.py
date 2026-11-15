@@ -76,6 +76,10 @@ class LockPasscode(models.Model):
     valid_from = models.DateTimeField(null=True, blank=True)
     valid_until = models.DateTimeField(null=True, blank=True)
     tuya_password_id = models.TextField(null=True, blank=True)
+    # "online": a normal Tuya temporary PIN (can be changed or deleted on the lock).
+    # "offline": a Tuya offline PIN made while the lock had no internet. The lock checks
+    # it by itself; it cannot be deleted early and stops working at valid_until.
+    kind = models.TextField(default="online")
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -186,6 +190,8 @@ class Guest(models.Model):
     deletion_scheduled_at = models.DateTimeField(null=True, blank=True)
     # When the check-in PIN was created and handed to the email script.
     pin_sent_at = models.DateTimeField(null=True, blank=True)
+    # When the owner was warned that a lock was offline before this guest's check-in.
+    offline_warning_sent_at = models.DateTimeField(null=True, blank=True)
     payment_method = models.TextField(null=True, blank=True)  # cash | gcash
     payment_reference = models.TextField(null=True, blank=True)  # GCash reference / receipt number
     payment_proof_url = models.TextField(null=True, blank=True)  # receipt screenshot link

@@ -16,7 +16,7 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 ## Features
 
 ### 🔐 Locks
-- Live lock status, battery level and online state for each door
+- Live lock status, battery level and a clear **Online / Offline** indicator for each door (with when it was last online)
 - Lock and unlock from the app
 - Create, share and reset door PINs (one-tap **Reset all PINs**)
 - Supports Tuya Wi-Fi and gateway smart locks through the Tuya Cloud API
@@ -26,6 +26,7 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 - **Automatic check-in** when the check-in time arrives
 - **PIN emailed 5 minutes before check-in** from the owner's Gmail
 - **Automatic check-out** after the check-out time; every PIN on the door is reset so old codes stop working
+- **Offline-lock protection:** the owner is warned when a guest's lock is offline in the 3 hours before check-in, and if the lock is still offline when the PIN is due, the guest is emailed a **Tuya offline PIN** that the lock checks without internet
 - Manual Check In, Check Out and Cancel booking buttons are still available
 - Payment by **cash** or **GCash**: guests get a QR code by email and send proof (reference number and screenshot) through a form
 - Past-guest records are kept for 3 years by default (6 months to 5 years, set in Settings), and single records can be deleted

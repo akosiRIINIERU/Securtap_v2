@@ -39,6 +39,8 @@ const ACTIVITY_LOOKS = {
   low_battery: { icon: 'battery-dead', color: '#c62828' },
   lock_offline: { icon: 'cloud-offline', color: '#8a8a8a' },
   lock_online: { icon: 'cloud-done', color: '#2e7d32' },
+  lock_offline_checkin: { icon: 'cloud-offline', color: '#c62828' },
+  pin_offline: { icon: 'key', color: '#b26a00' },
   lock_alert: { icon: 'warning', color: '#c62828' },
   guest_registered: { icon: 'person-add', color: '#1565c0' },
   complaint_received: { icon: 'chatbox-ellipses', color: '#c62828' },

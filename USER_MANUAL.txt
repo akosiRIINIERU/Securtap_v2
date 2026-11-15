@@ -3,7 +3,7 @@
               Smart lock and guest management for property owners
 ===============================================================================
 
-Version 1.1 (November 2026)                                    For Android only
+Version 1.2 (November 2026)                                    For Android only
 
 
 CONTENTS
@@ -49,6 +49,10 @@ SecurTap lets you run short-stay rentals with Tuya-compatible smart locks:
   - Accept payment face to face (cash) or by GCash, with proof of payment.
   - Receive guest complaints through a Google Form.
   - Get alerts for unlocks, failed PIN attempts, tampering, low battery and more.
+  - Keep guests able to get in during power or internet outages:
+      * a warning a few hours before check-in if the guest's lock is offline,
+      * an "offline PIN" emailed to the guest if the lock is still offline when
+        the PIN is due (for locks that support it).
 
 
 ===============================================================================
@@ -296,11 +300,18 @@ D. ADD THE LOCK IN SECURTAP
 
 E. LOCK CARD
 ------------
+  - Online / Offline (first pill, green or red dot): whether the lock is
+    connected to Wi-Fi and Tuya Cloud right now. Checked every few seconds
+    while the LOCK page is open.
   - Lock: Locked / Unlocked. "Unlocked" shows for about 30 seconds after the
-    door is opened.
+    door is opened. While the lock is offline this shows the last known state
+    in grey, for example "Last: Locked".
   - Battery: percentage, red when low.
-  - Online / Offline: offline means the lock is asleep or has no internet.
+  - When offline, the card also shows when the lock was last online, and that
+    PINs already on the lock still work.
   - Last opened: date and time of the last unlock.
+  - Tap the card for details: a "Device online" / "Device offline" banner at
+    the top, with what to check when it is offline.
   - Refresh: checks the lock right now.
   - Remove: removes the lock from SecurTap only. It does not unpair it from
     Smart Life / Tuya.
@@ -355,6 +366,35 @@ E. TIPS
   - PINs made in the Smart Life app or typed on the keypad as permanent codes
     are not managed by SecurTap.
 
+F. OFFLINE PINS
+---------------
+  If a guest's lock has no internet when their check-in PIN is due (for
+  example during a brownout), a normal PIN cannot reach the lock. SecurTap
+  then asks Tuya for an OFFLINE PIN and emails that to the guest instead.
+
+  How offline PINs differ from normal PINs:
+    - The lock checks them by itself, so they work without internet.
+    - Tuya chooses the digits (often 10 digits), and each door gets its own
+      offline PIN.
+    - Tuya works in whole hours: the PIN starts at the start of the hour and
+      stops at the end of the hour of the booked check-out (for example a
+      11:20 AM check-out gives a PIN that works until 12:00 PM).
+    - They CANNOT be changed or deleted early. If you cancel the booking or
+      check the guest out early, the offline PIN keeps working until its end
+      time. The app tells you this each time.
+    - In Manage PINs they show "OFFLINE PIN · WORKS WITHOUT INTERNET" and have
+      no Revoke button.
+
+  You get a notification and a Recent Activity "Offline PIN sent", and an
+  email from the forms script.
+
+  Offline PINs need a lock model that supports them (most Tuya Wi-Fi keypad
+  locks do). Test it once: with the lock's Wi-Fi off, register a test guest
+  whose check-in is now, and try the emailed PIN on the keypad. If your lock
+  does not support them, you get the usual "PIN could not be created" email
+  and the script keeps trying every 5 minutes until the lock is back online.
+  The owner can turn this off on the server (OFFLINE_PIN_FALLBACK=false).
+
 
 ===============================================================================
 9. GUESTS
@@ -403,7 +443,10 @@ E. DOOR PIN EMAIL (AUTOMATIC)
   5 to 10 minutes before check-in, SecurTap creates a new PIN on the guest's
   door(s) and emails it to the guest from the owner's Gmail. The PIN works from
   that moment until the check-out time. Each guest receives it once.
-  If it cannot be created (no lock, lock offline), the owner gets an email.
+  If the lock is offline at that moment, the guest gets an offline PIN for
+  that door instead (section 8-F). If no PIN can be created at all (no lock,
+  or the lock does not support offline PINs), the owner gets an email and the
+  script tries again every 5 minutes.
   Guests without an email address: create a PIN by hand (section 8-A).
 
 F. CHECK-OUT
@@ -494,7 +537,8 @@ with date and time, for example:
   Wrong face alarm, Tamper alert,
   Door left open, Low battery, Lock offline / online, PIN created / revoked /
   reset, New guest registration, Guest checked in / out, Booking cancelled,
-  GCash payment received, Complaint received.
+  GCash payment received, Complaint received, Lock offline before check-in,
+  Offline PIN sent.
 
   - "View all": full list (last 200).
   - "Clear": hides the current list (new activities still appear).
@@ -594,7 +638,8 @@ Share these links with guests (your administrator gets them from the setup log):
 
   2. DOOR PIN EMAIL
      5 to 10 minutes before check-in: the PIN in large numbers, the door(s),
-     and from / until times.
+     and from / until times. If a door had no internet, the email shows a
+     separate PIN for that door ("Your PIN for Front door is ...").
 
   3. GCASH PAYMENT PROOF FORM
      Opened from the GCash email (booking reference and email already filled
@@ -664,14 +709,38 @@ WITHOUT INTERNET ON YOUR PHONE
   - Nothing is lost: when the connection returns, pull down to refresh or reopen
     the app.
 
-WITHOUT INTERNET AT THE LOCK (Wi-Fi down, gateway off)
-  - The lock shows "Offline" in SecurTap.
-  - PINs already on the lock KEEP WORKING on the keypad, until their end time.
+WITHOUT INTERNET AT THE LOCK (Wi-Fi down, gateway off, power outage)
+  - The lock shows a red "Offline" on the LOCK page, and you get a
+    "Lock offline" notification.
+  - The lock runs on batteries, so PINs already on the lock KEEP WORKING on
+    the keypad until their end time. A guest who is already staying can still
+    get in.
   - New PINs, PIN changes, resets and unlock alerts cannot reach the lock or
     the app until it is back online. Some changes are queued and applied when
     the lock reconnects.
   - Guests can still enter with a PIN they already received, a key, or the
     lock's other methods (fingerprint, card) if set up.
+
+A GUEST CHECKS IN WHILE THE LOCK IS OFFLINE
+  1. Up to 3 hours before check-in, SecurTap warns you once:
+     "Lock offline before check-in: Front door is offline and Maria Cruz
+     checks in in 2 h 15 min." Use that time to fix the Wi-Fi or power.
+  2. If the lock is still offline when the PIN is due, the guest is emailed an
+     offline PIN instead (section 8-F).
+  3. If the lock cannot make offline PINs, you get an email; SecurTap retries
+     every 5 minutes and sends the normal PIN as soon as the lock is back.
+
+AVOIDING OUTAGES (RECOMMENDED)
+  - Put the Wi-Fi router / modem (and Tuya gateway) on a small UPS, so Wi-Fi
+    keeps running during brownouts.
+  - For internet outages, use a router with an LTE/5G backup, or a pocket
+    Wi-Fi on the same UPS.
+  - When replacing a router, give the new one EXACTLY the same Wi-Fi name and
+    password (2.4 GHz). The lock then reconnects by itself. A different name or
+    password means pairing the lock again in Smart Life, which gives it a new
+    Device ID (section 7-C).
+  - Keep a backup way in: a key lockbox, NFC cards, or a caretaker who knows
+    the lock's master code. Put your phone number in your booking messages.
 
 WHAT KEEPS RUNNING WITHOUT YOUR PHONE
   The server, the Google Forms script and the cron-job.org job run in the cloud.
@@ -753,6 +822,18 @@ PINS
                                    - Owner: Apps Script > Executions, sendDuePins
                                      should run every 5 minutes.
   "Some PINs are still on the lock" See section 8-D.
+  Guest got an offline PIN         The lock was offline at PIN time (section
+                                   8-F). Fix the Wi-Fi / power; the PIN works
+                                   either way.
+  Offline PIN does not work        Check the guest typed all digits (offline
+                                   PINs are often 10 digits) and the time is
+                                   inside the from / until hours. If it never
+                                   works, the lock may not support offline
+                                   PINs: create a PIN by hand once it is
+                                   online.
+  "Lock offline before check-in"   Check the router / gateway power and touch
+                                   the keypad. The lock goes back online by
+                                   itself when the Wi-Fi returns.
 
 GUESTS / FORMS
   Form answers not in the app      Owner: run checkSetup in Apps Script.
@@ -817,7 +898,9 @@ NOTIFICATIONS
 
   Automatic timeline for one guest:
     - Registers (form) -> confirmation email (+ GCash QR email)
+    - Up to 3 h before check-in -> warning if the lock is offline
     - 5-10 min before check-in -> new PIN emailed, works immediately
+      (an offline PIN if the lock has no internet)
     - Check-in time -> status CHECKED IN
     - Check-out time + 30 min -> CHECKED OUT, all PINs on the door reset
     - 3 years later -> guest record deleted

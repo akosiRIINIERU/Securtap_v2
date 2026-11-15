@@ -87,3 +87,9 @@ services:
         value: "365"
       - key: PIN_DEFAULT_HOURS
         value: "24"
+      # Offline lock at PIN time: email the guest a Tuya offline PIN instead (lock must support it)
+      - key: OFFLINE_PIN_FALLBACK
+        value: "true"
+      # Warn the owner when a guest's lock is offline this many hours before check-in (0 = off)
+      - key: OFFLINE_CHECKIN_WARN_HOURS
+        value: "3"

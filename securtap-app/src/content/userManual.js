@@ -3,7 +3,7 @@
 export const MANUAL_META = {
   "title": "SECURTAP - USER MANUAL",
   "subtitle": "Smart lock and guest management for property owners",
-  "version": "Version 1.1 (November 2026)"
+  "version": "Version 1.2 (November 2026)"
 };
 
 export const MANUAL = [
@@ -86,6 +86,24 @@ export const MANUAL = [
         "marker": "•",
         "level": 0,
         "text": "Get alerts for unlocks, failed PIN attempts, tampering, low battery and more."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Keep guests able to get in during power or internet outages:"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 1,
+        "text": "a warning a few hours before check-in if the guest's lock is offline,"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 1,
+        "text": "an \"offline PIN\" emailed to the guest if the lock is still offline when the PIN is due (for locks that support it)."
       }
     ]
   },
@@ -712,7 +730,13 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Lock: Locked / Unlocked. \"Unlocked\" shows for about 30 seconds after the door is opened."
+        "text": "Online / Offline (first pill, green or red dot): whether the lock is connected to Wi-Fi and Tuya Cloud right now. Checked every few seconds while the LOCK page is open."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Lock: Locked / Unlocked. \"Unlocked\" shows for about 30 seconds after the door is opened. While the lock is offline this shows the last known state in grey, for example \"Last: Locked\"."
       },
       {
         "type": "item",
@@ -724,13 +748,19 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Online / Offline: offline means the lock is asleep or has no internet."
+        "text": "When offline, the card also shows when the lock was last online, and that PINs already on the lock still work."
       },
       {
         "type": "item",
         "marker": "•",
         "level": 0,
         "text": "Last opened: date and time of the last unlock."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Tap the card for details: a \"Device online\" / \"Device offline\" banner at the top, with what to check when it is offline."
       },
       {
         "type": "item",
@@ -859,6 +889,56 @@ export const MANUAL = [
         "marker": "•",
         "level": 0,
         "text": "PINs made in the Smart Life app or typed on the keypad as permanent codes are not managed by SecurTap."
+      },
+      {
+        "type": "heading",
+        "text": "F. OFFLINE PINS"
+      },
+      {
+        "type": "text",
+        "text": "If a guest's lock has no internet when their check-in PIN is due (for example during a brownout), a normal PIN cannot reach the lock. SecurTap then asks Tuya for an OFFLINE PIN and emails that to the guest instead."
+      },
+      {
+        "type": "text",
+        "text": "How offline PINs differ from normal PINs:"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "The lock checks them by itself, so they work without internet."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Tuya chooses the digits (often 10 digits), and each door gets its own offline PIN."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Tuya works in whole hours: the PIN starts at the start of the hour and stops at the end of the hour of the booked check-out (for example a 11:20 AM check-out gives a PIN that works until 12:00 PM)."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "They CANNOT be changed or deleted early. If you cancel the booking or check the guest out early, the offline PIN keeps working until its end time. The app tells you this each time."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "In Manage PINs they show \"OFFLINE PIN · WORKS WITHOUT INTERNET\" and have no Revoke button."
+      },
+      {
+        "type": "text",
+        "text": "You get a notification and a Recent Activity \"Offline PIN sent\", and an email from the forms script."
+      },
+      {
+        "type": "text",
+        "text": "Offline PINs need a lock model that supports them (most Tuya Wi-Fi keypad locks do). Test it once: with the lock's Wi-Fi off, register a test guest whose check-in is now, and try the emailed PIN on the keypad. If your lock does not support them, you get the usual \"PIN could not be created\" email and the script keeps trying every 5 minutes until the lock is back online. The owner can turn this off on the server (OFFLINE_PIN_FALLBACK=false)."
       }
     ]
   },
@@ -962,7 +1042,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "5 to 10 minutes before check-in, SecurTap creates a new PIN on the guest's door(s) and emails it to the guest from the owner's Gmail. The PIN works from that moment until the check-out time. Each guest receives it once. If it cannot be created (no lock, lock offline), the owner gets an email. Guests without an email address: create a PIN by hand (section 8-A)."
+        "text": "5 to 10 minutes before check-in, SecurTap creates a new PIN on the guest's door(s) and emails it to the guest from the owner's Gmail. The PIN works from that moment until the check-out time. Each guest receives it once. If the lock is offline at that moment, the guest gets an offline PIN for that door instead (section 8-F). If no PIN can be created at all (no lock, or the lock does not support offline PINs), the owner gets an email and the script tries again every 5 minutes. Guests without an email address: create a PIN by hand (section 8-A)."
       },
       {
         "type": "heading",
@@ -1148,7 +1228,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Door unlocked, Wrong PIN alarm, Wrong fingerprint alarm, Wrong NFC / card alarm, Wrong face alarm, Tamper alert, Door left open, Low battery, Lock offline / online, PIN created / revoked / reset, New guest registration, Guest checked in / out, Booking cancelled, GCash payment received, Complaint received."
+        "text": "Door unlocked, Wrong PIN alarm, Wrong fingerprint alarm, Wrong NFC / card alarm, Wrong face alarm, Tamper alert, Door left open, Low battery, Lock offline / online, PIN created / revoked / reset, New guest registration, Guest checked in / out, Booking cancelled, GCash payment received, Complaint received, Lock offline before check-in, Offline PIN sent."
       },
       {
         "type": "item",
@@ -1354,7 +1434,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "5 to 10 minutes before check-in: the PIN in large numbers, the door(s), and from / until times."
+        "text": "5 to 10 minutes before check-in: the PIN in large numbers, the door(s), and from / until times. If a door had no internet, the email shows a separate PIN for that door (\"Your PIN for Front door is ...\")."
       },
       {
         "type": "heading",
@@ -1478,19 +1558,19 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "WITHOUT INTERNET AT THE LOCK (Wi-Fi down, gateway off)"
+        "text": "WITHOUT INTERNET AT THE LOCK (Wi-Fi down, gateway off, power outage)"
       },
       {
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "The lock shows \"Offline\" in SecurTap."
+        "text": "The lock shows a red \"Offline\" on the LOCK page, and you get a \"Lock offline\" notification."
       },
       {
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "PINs already on the lock KEEP WORKING on the keypad, until their end time."
+        "text": "The lock runs on batteries, so PINs already on the lock KEEP WORKING on the keypad until their end time. A guest who is already staying can still get in."
       },
       {
         "type": "item",
@@ -1503,6 +1583,56 @@ export const MANUAL = [
         "marker": "•",
         "level": 0,
         "text": "Guests can still enter with a PIN they already received, a key, or the lock's other methods (fingerprint, card) if set up."
+      },
+      {
+        "type": "heading",
+        "text": "A GUEST CHECKS IN WHILE THE LOCK IS OFFLINE"
+      },
+      {
+        "type": "item",
+        "marker": "1.",
+        "level": 0,
+        "text": "Up to 3 hours before check-in, SecurTap warns you once: \"Lock offline before check-in: Front door is offline and Maria Cruz checks in in 2 h 15 min.\" Use that time to fix the Wi-Fi or power."
+      },
+      {
+        "type": "item",
+        "marker": "2.",
+        "level": 0,
+        "text": "If the lock is still offline when the PIN is due, the guest is emailed an offline PIN instead (section 8-F)."
+      },
+      {
+        "type": "item",
+        "marker": "3.",
+        "level": 0,
+        "text": "If the lock cannot make offline PINs, you get an email; SecurTap retries every 5 minutes and sends the normal PIN as soon as the lock is back."
+      },
+      {
+        "type": "heading",
+        "text": "AVOIDING OUTAGES (RECOMMENDED)"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Put the Wi-Fi router / modem (and Tuya gateway) on a small UPS, so Wi-Fi keeps running during brownouts."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "For internet outages, use a router with an LTE/5G backup, or a pocket Wi-Fi on the same UPS."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "When replacing a router, give the new one EXACTLY the same Wi-Fi name and password (2.4 GHz). The lock then reconnects by itself. A different name or password means pairing the lock again in Smart Life, which gives it a new Device ID (section 7-C)."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Keep a backup way in: a key lockbox, NFC cards, or a caretaker who knows the lock's master code. Put your phone number in your booking messages."
       },
       {
         "type": "heading",
@@ -1691,6 +1821,21 @@ export const MANUAL = [
       {
         "type": "text",
         "text": "\"Some PINs are still on the lock\" See section 8-D."
+      },
+      {
+        "type": "row",
+        "term": "Guest got an offline PIN",
+        "desc": "The lock was offline at PIN time (section 8-F). Fix the Wi-Fi / power; the PIN works either way."
+      },
+      {
+        "type": "row",
+        "term": "Offline PIN does not work",
+        "desc": "Check the guest typed all digits (offline PINs are often 10 digits) and the time is inside the from / until hours. If it never works, the lock may not support offline PINs: create a PIN by hand once it is online."
+      },
+      {
+        "type": "row",
+        "term": "\"Lock offline before check-in\"",
+        "desc": "Check the router / gateway power and touch the keypad. The lock goes back online by itself when the Wi-Fi returns."
       },
       {
         "type": "heading",
@@ -1884,7 +2029,13 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "5-10 min before check-in -> new PIN emailed, works immediately"
+        "text": "Up to 3 h before check-in -> warning if the lock is offline"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "5-10 min before check-in -> new PIN emailed, works immediately (an offline PIN if the lock has no internet)"
       },
       {
         "type": "item",

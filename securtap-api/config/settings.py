@@ -117,6 +117,11 @@ TUYA_MOTOR_TRUE_IS_LOCKED = os.environ.get("TUYA_MOTOR_TRUE_IS_LOCKED", "true").
 GUEST_RETENTION_MONTHS = env_int("GUEST_RETENTION_MONTHS", 36)        # keep checked-out guests 3 years
 RESET_PINS_ON_CHECKOUT = os.environ.get("RESET_PINS_ON_CHECKOUT", "true").lower() != "false"  # wipe the lock's PINs at check-out
 AUTO_CHECKOUT_GRACE_MINUTES = env_int("AUTO_CHECKOUT_GRACE_MINUTES", 30)  # after the booked check-out time
+# If a guest's lock is offline when their check-in PIN is due, ask Tuya for an offline PIN
+# instead (the lock checks it without internet). Needs a lock model that supports it.
+OFFLINE_PIN_FALLBACK = os.environ.get("OFFLINE_PIN_FALLBACK", "true").lower() != "false"
+# Warn the owner when a guest's lock is offline this many hours before check-in (0 = off).
+OFFLINE_CHECKIN_WARN_HOURS = env_int("OFFLINE_CHECKIN_WARN_HOURS", 3)
 
 EVENT_LOOKBACK_MINUTES = env_int("EVENT_LOOKBACK_MINUTES", 15)  # how far back each sync looks
 EVENT_PAGE_SIZE = env_int("EVENT_PAGE_SIZE", 20)

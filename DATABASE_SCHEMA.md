@@ -114,6 +114,7 @@ erDiagram
         timestamptz valid_from
         timestamptz valid_until
         text tuya_password_id
+        text kind "online | offline"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -139,6 +140,7 @@ erDiagram
         text payment_proof_url
         timestamptz payment_submitted_at
         timestamptz pin_sent_at
+        timestamptz offline_warning_sent_at
         text notes
         timestamptz archived_at
         timestamptz deletion_scheduled_at
@@ -228,8 +230,8 @@ erDiagram
 | `auth_refresh_tokens`, `auth_email_codes` | Sign-in sessions and 6-digit email codes |
 | `properties`, `property_units` | The owner's properties and their rooms or units |
 | `smart_locks` | Tuya locks linked to a property, with their status and battery |
-| `lock_passcodes` | Door PINs created through the app or the check-in automation |
-| `guests` | Bookings from the Google Form, with stay status and payment |
+| `lock_passcodes` | Door PINs created through the app or the check-in automation. `kind` is `online` (normal Tuya PIN) or `offline` (Tuya offline PIN made while the lock had no internet; it has no `tuya_password_id` and cannot be deleted early) |
+| `guests` | Bookings from the Google Form, with stay status and payment. `offline_warning_sent_at` records the "lock offline before check-in" warning, so it is sent once |
 | `entry_logs` | Door events read from Tuya (unlocks and failed attempts) |
 | `activity_logs` | "Recent activities" on the dashboard (check-ins, PINs sent, payments, ...) |
 | `app_notifications`, `admin_push_tokens` | In-app notifications and the phone tokens used for push |

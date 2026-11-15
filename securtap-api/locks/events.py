@@ -449,7 +449,16 @@ def sync_all(debug=False):
             logger.exception("Lock sync failed for %s", lock.id)
             reports.append({"lock": lock.lock_name, "error": _err(error).get("message")})
 
-    return {"success": True, "locks": len(reports), "guestsPurged": purged, "guestsCheckedOut": checked_out, **({"reports": reports} if debug else {})}
+    # After the lock loop, so offline states are fresh.
+    try:
+        from .guest_ops import warn_offline_checkins
+        offline_warnings = warn_offline_checkins()
+    except Exception:
+        logger.exception("Offline check-in warnings failed")
+        offline_warnings = 0
+
+    return {"success": True, "locks": len(reports), "guestsPurged": purged, "guestsCheckedOut": checked_out,
+            "offlineWarnings": offline_warnings, **({"reports": reports} if debug else {})}
 
 
 def purge_expired_guests():

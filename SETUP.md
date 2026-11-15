@@ -123,6 +123,19 @@ What happens:
   server check from step 3: Apps Script or cron-job.org). Checked-out guest records are deleted after 3 years.
 - **Automatic check-in:** reserved guests move to Checked In at their check-in time (needs the server check from
   step 3). The Check In button still works for early arrivals.
+- **Offline locks (power or internet outage):**
+  - **Warning:** if a guest who checks in within `OFFLINE_CHECKIN_WARN_HOURS` (default 3) has an offline lock, the
+    owner gets one push notification and a Recent Activity ("Lock offline before check-in"). It needs the server check
+    from step 3.
+  - **Offline PIN:** if the lock is still offline when the PIN is due, the server asks Tuya for an **offline PIN**,
+    which the lock checks by itself without internet, and the script emails that to the guest. The owner also gets an
+    email.
+  - Offline PINs are rounded to whole hours, differ per door, and **cannot be deleted early**. They stop at the
+    booked check-out time.
+  - It needs a lock that supports Tuya offline passwords. Test once with the lock's Wi-Fi switched off. Turn it off
+    with `OFFLINE_PIN_FALLBACK=false` on Render.
+  - **After updating to this version, paste the new `google-form/Code.gs` into your Apps Script project and save.**
+    The old script cannot show offline PINs in the guest email.
 - **Payment:** the guest form asks for the mode of payment (face to face cash, or GCash). GCash guests get an email
   with your QR code (Script property `GCASH_QR` = Drive share link of the image, plus optional `GCASH_NAME`,
   `GCASH_NUMBER`, `PAYMENT_INSTRUCTIONS`) and a pre-filled link to the **GCash Payment Proof** form. When they send
@@ -149,7 +162,7 @@ To rebuild a form from scratch, delete `GUEST_FORM_ID` or `COMPLAINT_FORM_ID` in
 
 | Where | How | What you can change |
 |---|---|---|
-| Render (backend) | Dashboard > Environment | Email sender, sign-in timings, PIN length/limits, battery alert levels, sync look-back, timeouts, Tuya region URL. See `securtap-api/.env.example` for every name and default. |
+| Render (backend) | Dashboard > Environment | Email sender, sign-in timings, PIN length/limits, battery alert levels, sync look-back, timeouts, Tuya region URL, offline PIN backup (`OFFLINE_PIN_FALLBACK`), offline warning lead time (`OFFLINE_CHECKIN_WARN_HOURS`). See `securtap-api/.env.example` for every name and default. |
 | Expo app | `.env` file or `eas.json` "env" (names start with `EXPO_PUBLIC_`) | API URL, app name, refresh interval, request timeout, lock polling interval, PIN duration choices. See `securtap-app/.env.example`. |
 | Google Forms | Apps Script > Project Settings > Script properties | API URL, secret, property ID and name, guest emails on/off, time zone, check-in/out times, retries. |
 

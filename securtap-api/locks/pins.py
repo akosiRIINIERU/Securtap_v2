@@ -91,6 +91,42 @@ def create_tuya_pin(device_id, token, pin, name, effective, invalid):
     return str(password_id)
 
 
+def _hour_floor(seconds):
+    return int(seconds) - int(seconds) % 3600
+
+
+def _hour_ceil(seconds):
+    seconds = int(seconds)
+    return seconds if seconds % 3600 == 0 else seconds - seconds % 3600 + 3600
+
+
+def create_offline_pin(device_id, token, name, effective, invalid):
+    """Tuya offline temporary password ("multiple" use) for a lock with no internet.
+
+    The lock checks it with its own algorithm, so only this server needs internet.
+    Tuya works in whole hours: the start is rounded down and the end rounded up to the
+    hour. Tuya chooses the digits. Returns {"pin", "id", "effective", "invalid"} (seconds).
+    """
+    start, end = _hour_floor(effective), _hour_ceil(invalid)
+    data = tuya.request(
+        "POST",
+        f"/v1.1/devices/{encode_id(device_id)}/door-lock/offline-temp-password",
+        token,
+        {"type": "multiple", "name": name[:settings.PIN_NAME_MAX_LENGTH],
+         "effective_time": start, "invalid_time": end},
+    )
+    result = data.get("result") or {}
+    pin = result.get("offline_temp_password")
+    if not pin:
+        raise RuntimeError("Tuya did not return an offline PIN.")
+    return {
+        "pin": str(pin),
+        "id": str(result.get("offline_temp_password_id") or ""),
+        "effective": int(result.get("effective_time") or start),
+        "invalid": int(result.get("invalid_time") or end),
+    }
+
+
 def modify_tuya_pin(device_id, token, password_id, pin, name, effective, invalid):
     ticket_id, ticket_key = get_ticket(device_id, token)
     tuya.request(
@@ -257,7 +293,8 @@ def purge_lock_pins(device_id, token, keep_tuya_id):
 
 
 def _mark_revoked(lock_id, ids=None, except_tuya_ids=None):
-    qs = LockPasscode.objects.filter(lock_id=lock_id, status="active")
+    # Offline PINs keep working until they expire, so they are never shown as revoked.
+    qs = LockPasscode.objects.filter(lock_id=lock_id, status="active").exclude(kind="offline")
     if ids is not None:
         qs = qs.filter(id__in=ids)
     if except_tuya_ids:
@@ -338,6 +375,14 @@ def _load_active_pin(lock, passcode_id):
     return row
 
 
+def _refuse_offline(row):
+    if getattr(row, "kind", "online") == "offline":
+        raise ApiError(
+            "This is an offline PIN, made while the lock had no internet. The lock checks it by itself, so "
+            "SecurTap cannot change or delete it early: it stops working automatically at the end time shown "
+            "on the PIN.", 400)
+
+
 def handle_pin_action(action, body, lock, device_id, token):
     """Returns the JSON-able response dict. Raises ApiError / TuyaApiError on failure."""
     bad_window = ApiError("Choose a valid time window (at least 1 minute, at most 1 year).", 400)
@@ -360,6 +405,7 @@ def handle_pin_action(action, body, lock, device_id, token):
 
     if action == "pin_modify":
         row = _load_active_pin(lock, body.get("passcodeId"))
+        _refuse_offline(row)
         if not row.tuya_password_id:
             raise ApiError("This PIN was never sent to the lock. Revoke it and create a new one.", 400)
 
@@ -379,6 +425,7 @@ def handle_pin_action(action, body, lock, device_id, token):
 
     if action == "pin_revoke":
         row = _load_active_pin(lock, body.get("passcodeId"))
+        _refuse_offline(row)
         if row.tuya_password_id:
             delete_tuya_pin(device_id, token, row.tuya_password_id)
         _mark_revoked(lock.id, ids=[row.id])

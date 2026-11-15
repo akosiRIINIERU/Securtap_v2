@@ -46,7 +46,8 @@ Make any scheduler send this once a minute (for example a free cron-job.org job)
 POST https://<your-service>.onrender.com/api/internal/sync-events/
 Header: X-Sync-Secret: <your SYNC_SECRET>
 ```
-This also deletes guest records past their retention date and keeps the free service awake
+This also checks guests in and out automatically, warns the owner when a guest's lock is offline before
+check-in (`OFFLINE_CHECKIN_WARN_HOURS`, default 3, `0` = off), deletes guest records past their retention date, and keeps the free service awake
 (free services sleep after 15 idle minutes and take about a minute to wake).
 Add `{"debug": true}` as the JSON body once to see what Tuya returns for your lock.
 
@@ -66,3 +67,21 @@ Tables: properties, property_units, smart_locks, lock_passcodes (read-only), gue
 
 Locks: `POST /api/tuya-lock/` with
 `{ "action": "status|lock|unlock|pin_create|pin_modify|pin_revoke|pin_regenerate|pin_reset_all", "deviceId": "...", ... }`
+
+### Check-in PINs and offline locks
+`POST /api/internal/guest-pins/` (header `X-Form-Secret`, body `{"minutesBefore": 10}`) is called by the Google
+Forms script. For each guest whose check-in has arrived, it creates one PIN on every lock the guest uses and returns
+it for the script to email:
+```json
+{"pins": [{"guestName": "...", "email": "...", "pin": "4829137", "locks": ["Room 2"],
+           "validFrom": "...", "validUntil": "...", "partialFailures": [],
+           "offlinePins": [{"lock": "Front door", "pin": "8271940356", "validFrom": "...", "validUntil": "..."}]}],
+ "problems": [{"guest": "...", "email": "...", "errors": [{"lock": "...", "error": "..."}]}]}
+```
+If a lock is **offline** (Tuya says it is not online) and the normal PIN fails, the server asks Tuya for an
+**offline PIN** (`POST /v1.1/devices/{id}/door-lock/offline-temp-password`, type `multiple`) and returns it in
+`offlinePins`. The lock checks offline PINs by itself, so they work without internet. Tuya works in whole hours (the
+start is rounded down and the end rounded up) and chooses the digits, so they differ per door. They cannot be deleted
+early: `pin_revoke` and `pin_modify` refuse them, and cancelling or checking out reports that they keep working until
+they expire. Turn the fallback off with `OFFLINE_PIN_FALLBACK=false`. Guests with no PIN at all stay in `problems`
+and are retried on the next call.

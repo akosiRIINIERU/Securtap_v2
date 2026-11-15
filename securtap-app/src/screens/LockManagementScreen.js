@@ -409,7 +409,7 @@ export default function LockManagementScreen() {
   const reloadPins = async (lock) => {
     const { data, error } = await api
       .from('lock_passcodes')
-      .select('id, label, passcode, status, valid_from, valid_until, created_at, guest_id, tuya_password_id')
+      .select('id, label, passcode, status, valid_from, valid_until, created_at, guest_id, tuya_password_id, kind')
       .eq('lock_id', lock.id)
       .order('created_at', { ascending: false });
 
@@ -901,10 +901,11 @@ Enter it on the lock keypad.`,
                 }
                 const isCurrent = current?.passcode === pin;
                 const until = isCurrent ? current?.valid_until : null;
+                const offlinePin = isCurrent && current?.kind === 'offline';
                 return (
                   <View style={styles.pinHero}>
                     <Text style={styles.pinHeroLabel}>
-                      {newPin ? 'NEW PIN · SENT TO LOCK' : 'CURRENT PIN'}
+                      {newPin ? 'NEW PIN · SENT TO LOCK' : offlinePin ? 'OFFLINE PIN · WORKS WITHOUT INTERNET' : 'CURRENT PIN'}
                     </Text>
                     <Text
                       selectable
@@ -918,6 +919,7 @@ Enter it on the lock keypad.`,
                       <Text style={styles.pinHeroMeta}>
                         {current.label} · {timeLeft(until)}
                         {until ? `\nUntil ${formatDateTime(until)}` : ''}
+                        {offlinePin ? "\nMade while the lock had no internet. It can't be deleted early: it stops at the time above." : ''}
                       </Text>
                     ) : null}
                     <View style={styles.pinHeroActions}>
@@ -978,7 +980,7 @@ Enter it on the lock keypad.`,
                         <Text style={[styles.pinRowCode, { color: colors.text }]}>{p.passcode}</Text>
                         <Text style={[styles.pinRowMeta, { color: colors.secondaryText }]}>
                           {p.label} · {timeLeft(p.valid_until)}
-                          {p.tuya_password_id ? '' : ' · not on lock'}
+                          {p.kind === 'offline' ? " · offline PIN, can't be deleted early" : p.tuya_password_id ? '' : ' · not on lock'}
                         </Text>
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 10 }}>
@@ -987,9 +989,11 @@ Enter it on the lock keypad.`,
                             <Text style={[styles.pinRowAction, { color: colors.text }]}>New PIN</Text>
                           </TouchableOpacity>
                         ) : null}
-                        <TouchableOpacity disabled={pinBusy} onPress={() => revokePin(p)}>
-                          <Text style={[styles.pinRowAction, { color: '#b42318' }]}>Revoke</Text>
-                        </TouchableOpacity>
+                        {p.kind !== 'offline' ? (
+                          <TouchableOpacity disabled={pinBusy} onPress={() => revokePin(p)}>
+                            <Text style={[styles.pinRowAction, { color: '#b42318' }]}>Revoke</Text>
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     </View>
                   ))}

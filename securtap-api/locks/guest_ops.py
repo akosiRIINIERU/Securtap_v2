@@ -92,14 +92,19 @@ def issue_guest_pin(guest, token):
 
     pin = pins.generate_pin()
     label = (f"{guest_name(guest)} {guest.booking_reference or ''}").strip()[:settings.PIN_LABEL_MAX_LENGTH]
-    done, failed = [], []
+    done, failed, offline = [], [], []
 
     for lock in locks:
         try:
             tuya_id = pins.create_tuya_pin(lock.device_id, token, pin, label, effective, invalid)
         except Exception as error:
             logger.exception("Creating guest PIN on %s failed", lock.lock_name)
-            failed.append({"lock": lock.lock_name, "error": tuya.describe_error(error) if isinstance(error, tuya.TuyaApiError) else str(error)[:200]})
+            message = tuya.describe_error(error) if isinstance(error, tuya.TuyaApiError) else str(error)[:200]
+            backup = _offline_pin_backup(lock, token, label, effective, invalid, guest)
+            if backup:
+                offline.append(backup)
+            else:
+                failed.append({"lock": lock.lock_name, "error": message})
             continue
         try:
             LockPasscode.objects.create(
@@ -120,8 +125,42 @@ def issue_guest_pin(guest, token):
         "pin": pin if done else None,
         "locks": done,
         "failed": failed,
+        # [{"lock", "pin", "validFrom", "validUntil"}]: doors that were offline and got an offline PIN.
+        "offline": offline,
         "validFrom": pins._ts(effective).isoformat(),
         "validUntil": pins._ts(invalid).isoformat(),
+    }
+
+
+def _offline_pin_backup(lock, token, label, effective, invalid, guest):
+    """When the normal PIN could not reach an offline lock, try a Tuya offline PIN.
+    Returns {"lock", "pin", "validFrom", "validUntil"} or None."""
+    if not settings.OFFLINE_PIN_FALLBACK:
+        return None
+    # Only for a lock that is really offline: an online lock that refused the PIN has
+    # a different problem (permissions, busy) that an offline PIN would not fix.
+    if tuya.get_device_online(lock.device_id, token) is True:
+        return None
+    try:
+        made = pins.create_offline_pin(lock.device_id, token, label, effective, invalid)
+    except Exception:
+        logger.exception("Offline PIN for %s failed too", lock.lock_name)
+        return None
+    try:
+        LockPasscode.objects.create(
+            lock_id=lock.id, property_id=lock.property_id, guest_id=guest.id, label=label,
+            passcode=made["pin"], status="active", kind="offline",
+            valid_from=pins._ts(made["effective"]), valid_until=pins._ts(made["invalid"]),
+            tuya_password_id=None,  # offline PINs are not in the lock's online PIN list
+        )
+    except Exception:
+        # The offline PIN works anyway; it just will not be listed in the app.
+        logger.exception("Saving the offline PIN record for %s failed", lock.lock_name)
+    return {
+        "lock": lock.lock_name or "Door",
+        "pin": made["pin"],
+        "validFrom": pins._ts(made["effective"]).isoformat(),
+        "validUntil": pins._ts(made["invalid"]).isoformat(),
     }
 
 
@@ -134,6 +173,9 @@ def revoke_guest_pins(guest, token=None):
     revoked, failed = [], 0
     for row in rows:
         lock = locks.get(row.lock_id)
+        if row.kind == "offline":
+            failed += 1  # cannot be removed; stays active until it expires
+            continue
         try:
             if row.tuya_password_id and lock and lock.device_id:
                 token = token or tuya.get_access_token()
@@ -177,7 +219,7 @@ def reset_lock_pins(lock, token, keep_tuya_ids=()):
             failed_ids.add(tuya_id)
             logger.exception("Could not delete PIN %s from %s", tuya_id, lock.lock_name)
 
-    LockPasscode.objects.filter(lock_id=lock.id, status="active").exclude(
+    LockPasscode.objects.filter(lock_id=lock.id, status="active").exclude(kind="offline").exclude(
         tuya_password_id__in=keep | failed_ids
     ).update(status="revoked", updated_at=_now())
     return deleted, len(failed_ids)
@@ -353,3 +395,48 @@ def guests_due_for_pin(minutes_before=0):
             pin_sent_at__isnull=True, check_in__isnull=False, check_out__gt=now,
         ).exclude(email__isnull=True).exclude(email="")[:200]
     )
+
+
+# ---------------------------------------------------------------------------
+# Offline lock before check-in
+# ---------------------------------------------------------------------------
+
+def _lock_is_offline(lock):
+    return lock.status == "offline" or bool(lock.offline_notified)
+
+
+def warn_offline_checkins():
+    """Warn the owner (push + Recent Activities) when a guest who has not got their PIN
+    yet checks in within OFFLINE_CHECKIN_WARN_HOURS and one of their locks is offline.
+    Each guest is warned once. Run by the event sync, after lock states are refreshed.
+    Returns the number of guests warned."""
+    hours = settings.OFFLINE_CHECKIN_WARN_HOURS
+    if hours <= 0:
+        return 0
+    now = _now()
+    upcoming = Guest.objects.filter(
+        status="reserved", pin_sent_at__isnull=True, offline_warning_sent_at__isnull=True,
+        check_in__gt=now, check_in__lte=now + timedelta(hours=hours),
+    )[:200]
+
+    warned = 0
+    for guest in upcoming:
+        down = [l for l in guest_locks(guest) if _lock_is_offline(l)]
+        if not down:
+            continue
+        prop = Property.objects.filter(id=guest.property_id).first()
+        doors = ", ".join(l.lock_name or "Door" for l in down)
+        minutes = max(1, int((guest.check_in - now).total_seconds() // 60))
+        when = f"{minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"{minutes} min"
+        backup = (" If it is still offline at PIN time, SecurTap emails the guest an offline PIN instead "
+                  "(if the lock supports it).") if settings.OFFLINE_PIN_FALLBACK else ""
+        _activity(
+            prop, guest, "lock_offline_checkin", "Lock offline before check-in",
+            f"{doors} {'is' if len(down) == 1 else 'are'} offline and {guest_name(guest)} checks in in {when}. "
+            f"Check the Wi-Fi router / gateway power and touch the keypad.{backup}",
+            status="warning",
+        )
+        guest.offline_warning_sent_at = now
+        guest.save(update_fields=["offline_warning_sent_at"])
+        warned += 1
+    return warned

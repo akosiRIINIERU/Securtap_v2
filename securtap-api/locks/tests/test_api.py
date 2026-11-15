@@ -33,6 +33,9 @@ class FakeTuya:
         self.calls = []
         self.on_lock = on_lock if on_lock is not None else []  # [{"id": "...", "phase": 2}]
         self.created_password = None
+        self.device_online = False          # what GET /v1.0/devices/dev123 reports
+        self.fail_temp_password = False     # simulate Tuya refusing a normal PIN (e.g. lock offline)
+        self.offline_requests = []          # bodies sent to the offline-PIN API
 
     def __call__(self, method, path, access_token=None, body=None):
         self.calls.append((method, path, body))
@@ -42,7 +45,13 @@ class FakeTuya:
         if path.endswith("/password-ticket"):
             enc = AES.new(SECRET.encode(), AES.MODE_ECB).encrypt(pad(RAW_KEY, 16)).hex().upper()
             return {"result": {"ticket_id": "t1", "ticket_key": enc}}
+        if method == "POST" and path.endswith("/door-lock/offline-temp-password"):
+            self.offline_requests.append(body)
+            return {"result": {"offline_temp_password": "8271940356", "offline_temp_password_id": "OFF1",
+                               "effective_time": body["effective_time"], "invalid_time": body["invalid_time"]}}
         if method == "POST" and path.endswith("/door-lock/temp-password"):
+            if self.fail_temp_password:
+                raise tuya.TuyaApiError(2001, "device is offline", path)
             self.created_password = body["password"]
             self.on_lock.append({"id": "NEW1", "phase": 1})
             return {"result": {"id": "NEW1"}}
@@ -57,7 +66,7 @@ class FakeTuya:
         if path.endswith("/status"):
             return {"result": [{"code": "residual_electricity", "value": 64}, {"code": "closed_opened", "value": "closed"}]}
         if method == "GET" and path == "/v1.0/devices/dev123":
-            return {"result": {"id": "dev123", "online": False}}
+            return {"result": {"id": "dev123", "online": self.device_online}}
         raise AssertionError(f"Unexpected Tuya call: {method} {path}")
 
     def deleted_ids(self):
