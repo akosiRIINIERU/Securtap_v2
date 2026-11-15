@@ -14,8 +14,8 @@ PH = timezone(timedelta(hours=8))
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
-def make_user(email):
-    user = User(email=email, email_verified=True)
+def make_user(email, role="owner"):
+    user = User(email=email, email_verified=True, role=role)
     user.set_password("password123")
     user.save()
     return user

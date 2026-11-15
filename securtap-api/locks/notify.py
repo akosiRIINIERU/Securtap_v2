@@ -27,6 +27,14 @@ def send_notices(notices):
     if not notices:
         return
 
+    # Sent because an admin did something in the app: say who (locks/actor.py).
+    from .actor import current, display_name
+    who = display_name(current())
+    if who:
+        for n in notices:
+            if who not in n.body:
+                n.body = f"{n.body} (by {who})"
+
     try:
         AppNotification.objects.bulk_create(
             [

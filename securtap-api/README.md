@@ -61,6 +61,15 @@ entry log and activity, and every admin is notified (`locks/workspace.py`). Only
 deactivates the account, signs it out and deletes its push tokens. Per-admin rows stay private: notifications,
 settings and push tokens. Set the organization name with `ORGANIZATION_NAME` (default "Mesa Verde").
 
+**Roles.** `users.role` is `owner` or `staff` (`team/` PATCH `{userId, role}`, owners only; one owner always remains).
+Owner-only: managing admins, deleting properties / locks / guests / complaints (`Table.owner_ops`), entry-log
+deletion, and `admin_settings.guest_data_retention_months` (`Table.owner_columns`). Refusals are HTTP 403 with
+`"code": "owner_only"`.
+
+**Who did it.** The signed-in admin is remembered per request (`locks/actor.py`), and `ActivityLog.save()` stamps
+`actor_id` / `actor_name`. Push notices sent during that request end with "(by name)". App unlocks also name the
+admin on the matching entry log ("by name" in `guest_name`).
+
 **Forms.** `GET /api/form/properties/` (header `X-Form-Secret`) returns the property names for the forms' dropdown.
 `/api/guest-registration/` and `/api/complaint/` take `propertyName` (the chosen name) or the older `propertyId`;
 an unknown or missing property saves the guest without one (`property_id` null) for an admin to assign. Such guests

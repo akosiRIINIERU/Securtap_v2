@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { useRole } from '../lib/useRole';
 import { PageTitleRow } from '../components/PageTitle';
 
 // Matches the categories in the complaints Google Form (server keys).
@@ -63,6 +64,7 @@ function formatWhen(value) {
 // Full-page screen (Settings > Complaints).
 export default function ComplaintsScreen({ navigation }) {
   const { colors } = useTheme();
+  const { isOwner } = useRole(); // only owners may delete complaints
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -288,7 +290,7 @@ export function ComplaintsList({ horizontalPadding = 18 }) {
             </Text>
           </TouchableOpacity>
         ))}
-        {shown.length > 0 ? (
+        {shown.length > 0 && isOwner ? (
           <TouchableOpacity onPress={clearList} style={styles.clearChip} accessibilityLabel="Clear complaints list">
             <Ionicons name="trash-outline" size={15} color="#b42318" />
             <Text style={styles.clearText}>Clear</Text>
@@ -450,10 +452,12 @@ export function ComplaintsList({ horizontalPadding = 18 }) {
                     )}
                   </View>
 
-                  <TouchableOpacity style={styles.deleteButton} onPress={deleteOne} disabled={saving}>
-                    <Ionicons name="trash-outline" size={17} color="#b42318" />
-                    <Text style={styles.deleteText}>Delete complaint</Text>
-                  </TouchableOpacity>
+                  {isOwner ? (
+                    <TouchableOpacity style={styles.deleteButton} onPress={deleteOne} disabled={saving}>
+                      <Ionicons name="trash-outline" size={17} color="#b42318" />
+                      <Text style={styles.deleteText}>Delete complaint</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </ScrollView>
               </>
             ) : null}

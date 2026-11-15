@@ -144,8 +144,8 @@ class VerifyCodeView(_Public):
             return error(team.not_invited_message(), status=403, code="not_invited")
 
         EmailCode.objects.filter(user=user, purpose=purpose).delete()
-        team.joined(user)
         if not user.email_verified:
+            team.joined(user)  # first time: gives the role from the invitation
             # Receiving either code proves the person controls this inbox.
             user.email_verified = True
             user.updated_at = timezone.now()

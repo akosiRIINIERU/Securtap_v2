@@ -8,8 +8,8 @@ from accounts.tokens import make_access_token
 from locks.models import AdminPushToken, Guest, LockPasscode, Property, PropertyUnit, SmartLock
 
 
-def make_user(email):
-    user = User(email=email, email_verified=True)
+def make_user(email, role="owner"):
+    user = User(email=email, email_verified=True, role=role)
     user.set_password("password123")
     user.save()
     return user
@@ -18,7 +18,7 @@ def make_user(email):
 class DataApiTests(TestCase):
     def setUp(self):
         self.me = make_user("me@example.com")
-        self.them = make_user("them@example.com")
+        self.them = make_user("them@example.com", role="staff")
         self.mine = Property.objects.create(name="Mine", created_by=self.me.id, admin_id=self.me.id)
         self.theirs = Property.objects.create(name="Theirs", created_by=self.them.id, admin_id=self.them.id)
         self.client = APIClient()
@@ -154,3 +154,64 @@ class DataApiTests(TestCase):
         r = self.client.patch(f"/api/data/guests/?id=eq.{g.id}", {"property_id": str(self.theirs.id)}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("already has a door PIN", r.json()["error"])
+
+
+class RolesAndActivityTests(TestCase):
+    """Owners can do everything; staff do the daily work. Every activity says who did it."""
+
+    def setUp(self):
+        from locks.models import ActivityLog  # noqa: F401
+        self.owner = make_user("owner@example.com")
+        self.staff = make_user("staff@example.com", role="staff")
+        self.staff.full_name = "Juan Staff"
+        self.staff.save()
+        self.prop = Property.objects.create(name="Villa", created_by=self.owner.id)
+        self.lock = SmartLock.objects.create(property_id=self.prop.id, lock_name="Door")
+
+    def as_user(self, user):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(user)}")
+        return c
+
+    def test_staff_cannot_remove_or_erase_history(self):
+        staff = self.as_user(self.staff)
+        for table, rid in (("properties", self.prop.id), ("smart_locks", self.lock.id)):
+            r = staff.delete(f"/api/data/{table}/?id=eq.{rid}")
+            self.assertEqual(r.status_code, 403, table)
+            self.assertEqual(r.json()["code"], "owner_only")
+        g = Guest.objects.create(property_id=self.prop.id, first_name="A", last_name="B", status="checked_out")
+        self.assertEqual(staff.delete(f"/api/data/guests/?id=eq.{g.id}").status_code, 403)
+        self.assertEqual(staff.post("/api/entry-logs/delete/", {"all": True}, format="json").status_code, 403)
+        r = staff.post("/api/data/admin_settings/?on_conflict=admin_id", {"guest_data_retention_months": 6},
+                       format="json")
+        self.assertEqual(r.status_code, 403)
+        self.assertTrue(Property.objects.filter(id=self.prop.id).exists())
+
+    def test_staff_can_do_daily_work(self):
+        staff = self.as_user(self.staff)
+        r = staff.post("/api/data/properties/", {"name": "New"}, format="json")
+        self.assertEqual(r.status_code, 201)
+        g = Guest.objects.create(property_id=self.prop.id, first_name="Ana", last_name="Reyes", status="reserved")
+        r = staff.patch(f"/api/data/guests/?id=eq.{g.id}", {"status": "checked_in", "payment_status": "paid"},
+                        format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        # Personal settings (not the shared retention) are still theirs to change.
+        r = staff.post("/api/data/admin_settings/?on_conflict=admin_id",
+                       {"activities_cleared_at": "2026-11-15T00:00:00Z"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+
+    def test_activities_say_who_did_it(self):
+        from locks.models import ActivityLog
+        staff = self.as_user(self.staff)
+        g = Guest.objects.create(property_id=self.prop.id, first_name="Ana", last_name="Reyes", status="reserved")
+        staff.patch(f"/api/data/guests/?id=eq.{g.id}", {"status": "checked_in"}, format="json")
+        a = ActivityLog.objects.get(activity_type="guest_checked_in")
+        self.assertEqual((a.actor_id, a.actor_name), (self.staff.id, "Juan Staff"))
+
+        self.as_user(self.owner).delete(f"/api/data/smart_locks/?id=eq.{self.lock.id}")
+        a = ActivityLog.objects.get(activity_type="lock_removed")
+        self.assertEqual(a.actor_name, "owner")                      # no name set: the email's first part
+
+        # Automatic events (no one signed in) have no actor.
+        auto = ActivityLog.objects.create(activity_type="lock_offline", title="Lock offline")
+        self.assertIsNone(auto.actor_name)

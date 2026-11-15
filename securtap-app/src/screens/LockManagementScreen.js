@@ -25,6 +25,7 @@ import {
 import { invokeTuyaLock } from '../lib/tuya';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 import { useTheme } from '../context/ThemeContext';
+import { useRole } from '../lib/useRole';
 import { PageTitle } from '../components/PageTitle';
 import { APP_NAME, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
 
@@ -152,6 +153,7 @@ function batteryInfo(level) {
 
 export default function LockManagementScreen() {
   const { colors } = useTheme();
+  const { isOwner } = useRole(); // only owners may remove locks
 
   const [showTech, setShowTech] = useState(false);
   const [locks, setLocks] = useState([]);
@@ -809,9 +811,11 @@ Enter it on the lock keypad.`,
                     <Ionicons name="key-outline" size={17} color="#fff" />
                     <Text style={styles.primaryActionText}>Manage PINs</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.secondaryAction, { borderColor: '#b42318' }]} onPress={() => removeLock(lock)}>
-                    <Text style={[styles.secondaryActionText, { color: '#b42318' }]}>Remove</Text>
-                  </TouchableOpacity>
+                  {isOwner ? (
+                    <TouchableOpacity style={[styles.secondaryAction, { borderColor: '#b42318' }]} onPress={() => removeLock(lock)}>
+                      <Text style={[styles.secondaryActionText, { color: '#b42318' }]}>Remove</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               </TouchableOpacity>
             );

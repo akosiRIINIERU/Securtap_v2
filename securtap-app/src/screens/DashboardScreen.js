@@ -365,6 +365,7 @@ export default function DashboardScreen() {
         <View style={styles.activityInfo}>
           <Text style={styles.bigTitle}>{item.title || item.activity_type || 'Activity'}</Text>
           {item.description ? <Text style={styles.bigDescription}>{item.description}</Text> : null}
+          {item.actor_name ? <Text style={styles.byLine}>by {item.actor_name}</Text> : null}
           {item.created_at ? <Text style={styles.bigTime}>{formatWhen(item.created_at)}</Text> : null}
         </View>
       </View>
@@ -692,6 +693,10 @@ export default function DashboardScreen() {
                         'Recent system activity'}
                     </Text>
 
+                    {activity.actor_name ? (
+                      <Text style={styles.byLine}>by {activity.actor_name}</Text>
+                    ) : null}
+
                     {activity.created_at ? (
                       <Text style={styles.activityTime}>
                         {formatWhen(activity.created_at)}
@@ -870,6 +875,7 @@ const makeStyles = (c) => StyleSheet.create({
     marginTop: 28,
   },
 
+  byLine: { fontSize: 12.5, fontWeight: '700', color: c.text, marginTop: 3 },
   statusSummary: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
   statusSummaryText: { fontSize: 13, fontWeight: '800' },
   statusSummaryDot: { color: c.secondaryText },

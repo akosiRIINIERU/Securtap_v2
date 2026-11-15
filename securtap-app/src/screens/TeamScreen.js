@@ -17,6 +17,7 @@ import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
 import { ORGANIZATION_NAME } from '../constants';
 import { PageTitleRow } from '../components/PageTitle';
+import { setCachedRole } from '../lib/useRole';
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -25,12 +26,23 @@ function formatDate(value) {
   return new Date(value).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+const ROLE_INFO = {
+  owner: 'Everything, including admin accounts, removing properties and locks, deleting records and logs, and data retention.',
+  staff: 'Day-to-day work: guests, check-in and check-out, PINs, lock and unlock, complaints.',
+};
+
 // Settings > Admin accounts. Everyone listed here shares the same properties, locks and
-// guests. Only invited emails can sign up.
+// guests. Only invited emails can sign up. Owners manage this list; staff can only view it.
 export default function TeamScreen({ navigation }) {
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
-  const [team, setTeam] = useState({ members: [], invites: [] });
+  const [team, setTeam] = useState({ members: [], invites: [], you: null });
+  const [inviteRole, setInviteRole] = useState('staff');
+  const isOwner = team.you?.role === 'owner';
+  const apply = useCallback((data) => {
+    setTeam(data);
+    if (data?.you) setCachedRole(data.you.id, data.you.role);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [email, setEmail] = useState('');
@@ -41,11 +53,11 @@ export default function TeamScreen({ navigation }) {
     if (error) {
       Alert.alert('Could not load admin accounts', getErrorMessage(error));
     } else {
-      setTeam(data);
+      apply(data);
     }
     setLoading(false);
     setRefreshing(false);
-  }, []);
+  }, [apply]);
 
   useEffect(() => {
     load();
@@ -58,14 +70,15 @@ export default function TeamScreen({ navigation }) {
       return;
     }
     setBusy(true);
-    const { data, error } = await api.post('/api/auth/team/', { email: clean });
+    const { data, error } = await api.post('/api/auth/team/', { email: clean, role: inviteRole });
     setBusy(false);
     if (error) {
       Alert.alert('Could not invite', getErrorMessage(error));
       return;
     }
-    setTeam(data);
+    apply(data);
     setEmail('');
+    setInviteRole('staff');
     if (data.restored) {
       Alert.alert('Access restored', `${clean} can sign in again with their old password (or use Forgot password).`);
     } else {
@@ -90,7 +103,7 @@ export default function TeamScreen({ navigation }) {
           onPress: async () => {
             const { data, error } = await api.del('/api/auth/team/', { userId: member.id });
             if (error) Alert.alert('Could not remove', getErrorMessage(error));
-            else setTeam(data);
+            else apply(data);
           },
         },
       ]
@@ -100,7 +113,26 @@ export default function TeamScreen({ navigation }) {
   async function cancelInvite(invite) {
     const { data, error } = await api.del('/api/auth/team/', { email: invite.email });
     if (error) Alert.alert('Could not cancel', getErrorMessage(error));
-    else setTeam(data);
+    else apply(data);
+  }
+
+  async function setRole(member, role) {
+    const { data, error } = await api.patch('/api/auth/team/', { userId: member.id, role });
+    if (error) Alert.alert('Could not change the role', getErrorMessage(error));
+    else apply(data);
+  }
+
+  // Owner taps an admin: change their role or remove them.
+  function manageMember(member) {
+    const toOwner = member.role !== 'owner';
+    Alert.alert(member.full_name || member.email, `${member.role === 'owner' ? 'Owner' : 'Staff'}. What do you want to do?`, [
+      {
+        text: toOwner ? 'Make Owner' : 'Make Staff',
+        onPress: () => setRole(member, toOwner ? 'owner' : 'staff'),
+      },
+      ...(!member.is_you ? [{ text: 'Remove admin', style: 'destructive', onPress: () => removeMember(member) }] : []),
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   }
 
   return (
@@ -123,6 +155,17 @@ export default function TeamScreen({ navigation }) {
           </Text>
         </View>
 
+        {team.you ? (
+          <View style={[s.card, s.cardPad, { marginTop: 14 }]}>
+            <Text style={s.rowTitle}>You are {isOwner ? 'an Owner' : 'Staff'}</Text>
+            <Text style={s.hint}>{ROLE_INFO[isOwner ? 'owner' : 'staff']}</Text>
+            {!isOwner ? (
+              <Text style={s.hint}>Only owners can invite, remove or change admins.</Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        {isOwner ? <>
         <Text style={s.section}>INVITE AN ADMIN</Text>
         <View style={[s.card, s.cardPad]}>
           <TextInput
@@ -138,6 +181,22 @@ export default function TeamScreen({ navigation }) {
             returnKeyType="send"
             onSubmitEditing={invite}
           />
+          <View style={s.segment}>
+            {['staff', 'owner'].map((r) => (
+              <Pressable
+                key={r}
+                onPress={() => setInviteRole(r)}
+                style={[s.segmentItem, inviteRole === r && s.segmentActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: inviteRole === r }}
+              >
+                <Text style={[s.segmentText, inviteRole === r && s.segmentTextActive]}>
+                  {r === 'owner' ? 'Owner' : 'Staff'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={s.hint}>{ROLE_INFO[inviteRole]}</Text>
           <Pressable style={[s.button, busy && { opacity: 0.7 }]} onPress={invite} disabled={busy} accessibilityRole="button">
             {busy ? <ActivityIndicator color={colors.onPrimary} /> : (
               <>
@@ -148,6 +207,7 @@ export default function TeamScreen({ navigation }) {
           </Pressable>
           <Text style={s.hint}>They get an email, install the app, tap Sign Up and use that exact email address.</Text>
         </View>
+        </> : null}
 
         <Text style={s.section}>ADMINS ({team.members.length})</Text>
         {loading ? (
@@ -167,14 +227,19 @@ export default function TeamScreen({ navigation }) {
                     {m.full_name ? `${m.email} · ` : ''}since {formatDate(m.created_at)}
                   </Text>
                 </View>
-                {!m.is_you && team.members.length > 1 ? (
+                <View style={[s.roleBadge, m.role === 'owner' && s.roleOwner]}>
+                  <Text style={[s.roleText, m.role === 'owner' && s.roleOwnerText]}>
+                    {m.role === 'owner' ? 'OWNER' : 'STAFF'}
+                  </Text>
+                </View>
+                {isOwner ? (
                   <Pressable
-                    onPress={() => removeMember(m)}
+                    onPress={() => manageMember(m)}
                     hitSlop={10}
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove ${m.email}`}
+                    accessibilityLabel={`Manage ${m.email}`}
                   >
-                    <Ionicons name="person-remove-outline" size={21} color="#b42318" />
+                    <Ionicons name="ellipsis-vertical" size={20} color={colors.secondaryText} />
                   </Pressable>
                 ) : null}
               </View>
@@ -193,16 +258,18 @@ export default function TeamScreen({ navigation }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.rowTitle} numberOfLines={1}>{inv.email}</Text>
-                    <Text style={s.rowSubtitle}>Invited {formatDate(inv.created_at)}</Text>
+                    <Text style={s.rowSubtitle}>
+                      Invited as {inv.role === 'owner' ? 'Owner' : 'Staff'} · {formatDate(inv.created_at)}
+                    </Text>
                   </View>
-                  <Pressable
+                  {isOwner ? <Pressable
                     onPress={() => cancelInvite(inv)}
                     hitSlop={10}
                     accessibilityRole="button"
                     accessibilityLabel={`Cancel invitation for ${inv.email}`}
                   >
                     <Ionicons name="close-circle-outline" size={22} color={colors.secondaryText} />
-                  </Pressable>
+                  </Pressable> : null}
                 </View>
               ))}
             </View>
@@ -241,4 +308,16 @@ const makeStyles = (c) =>
     avatarText: { color: c.onPrimary, fontSize: 16, fontWeight: '800' },
     rowTitle: { fontSize: 15.5, fontWeight: '700', color: c.text },
     rowSubtitle: { fontSize: 13, color: c.secondaryText, marginTop: 2 },
+    roleBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, backgroundColor: c.secondaryBackground },
+    roleOwner: { backgroundColor: c.primary },
+    roleText: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5, color: c.secondaryText },
+    roleOwnerText: { color: c.onPrimary },
+    segment: {
+      flexDirection: 'row', gap: 6, padding: 4, borderRadius: 12, marginTop: 10,
+      backgroundColor: c.secondaryBackground,
+    },
+    segmentItem: { flex: 1, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+    segmentActive: { backgroundColor: c.card },
+    segmentText: { fontSize: 14, fontWeight: '700', color: c.secondaryText },
+    segmentTextActive: { color: c.text },
   });

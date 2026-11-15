@@ -413,7 +413,43 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Invite an admin:"
+        "text": "ROLES: every admin is an OWNER or STAFF."
+      },
+      {
+        "type": "row",
+        "term": "OWNER",
+        "desc": "Everything, including inviting / removing admins and changing roles, removing properties and locks, deleting guest records, complaints and entry logs, and the data retention period."
+      },
+      {
+        "type": "row",
+        "term": "STAFF",
+        "desc": "Day-to-day work: guests, check-in and check-out, PINs, lock and unlock, complaints, adding and editing properties and locks. Buttons staff cannot use are hidden."
+      },
+      {
+        "type": "text",
+        "text": "The first account is an Owner. Accounts made before roles existed are Owners too. New admins are Staff unless the owner picks Owner when inviting. There is always at least one Owner."
+      },
+      {
+        "type": "text",
+        "text": "WHO DID WHAT: every action done in the app shows the admin's name, for"
+      },
+      {
+        "type": "row",
+        "term": "example \"PIN created",
+        "desc": "by Maria\" or \"Unlocked from the app ... by Juan\" in"
+      },
+      {
+        "type": "text",
+        "text": "Recent Activities, and push notifications end with \"(by Juan)\". An unlock from the app also shows \"(by Juan)\" in the Entry Logs. Automatic events (a guest's PIN, the lock going offline, auto check-out) have no name."
+      },
+      {
+        "type": "row",
+        "term": "Deleting entry logs is itself recorded (\"Entry logs deleted",
+        "desc": "by ...\")."
+      },
+      {
+        "type": "text",
+        "text": "Invite an admin (owners):"
       },
       {
         "type": "item",
@@ -425,7 +461,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "2.",
         "level": 0,
-        "text": "Type their email and tap \"Send invitation\"."
+        "text": "Type their email, choose Staff or Owner, and tap \"Send invitation\"."
       },
       {
         "type": "item",
@@ -435,11 +471,11 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Remove an admin:"
+        "text": "Change a role or remove an admin (owners):"
       },
       {
         "type": "text",
-        "text": "Tap the red icon next to their name > \"Remove\". They are signed out at once, stop getting alerts and can no longer sign in. Invite the same email again to give access back (they keep their old password). You cannot remove yourself, and at least one admin always remains."
+        "text": "Tap the three dots next to their name > \"Make Owner\" / \"Make Staff\", or \"Remove admin\". They are signed out at once, stop getting alerts and can no longer sign in. Invite the same email again to give access back (they keep their old password). You cannot remove yourself, and at least one Owner always remains."
       },
       {
         "type": "text",
@@ -2252,12 +2288,12 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Invite an admin",
-        "desc": "SETTINGS > Admin accounts > Send invitation"
+        "desc": "SETTINGS > Admin accounts > Send invitation (owners)"
       },
       {
         "type": "row",
-        "term": "Remove an admin",
-        "desc": "SETTINGS > Admin accounts > red icon > Remove"
+        "term": "Change role / remove",
+        "desc": "SETTINGS > Admin accounts > three dots (owners)"
       },
       {
         "type": "row",

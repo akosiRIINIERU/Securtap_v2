@@ -171,18 +171,37 @@ F. ADMIN ACCOUNTS (ONE SHARED MESA VERDE ACCOUNT)
   within a few seconds, and every admin gets the alerts. Each person still signs
   in with their own email and password.
 
-  Invite an admin:
+  ROLES: every admin is an OWNER or STAFF.
+    OWNER   Everything, including inviting / removing admins and changing
+            roles, removing properties and locks, deleting guest records,
+            complaints and entry logs, and the data retention period.
+    STAFF   Day-to-day work: guests, check-in and check-out, PINs, lock and
+            unlock, complaints, adding and editing properties and locks.
+            Buttons staff cannot use are hidden.
+  The first account is an Owner. Accounts made before roles existed are
+  Owners too. New admins are Staff unless the owner picks Owner when inviting.
+  There is always at least one Owner.
+
+  WHO DID WHAT: every action done in the app shows the admin's name, for
+  example "PIN created ... by Maria" or "Unlocked from the app ... by Juan" in
+  Recent Activities, and push notifications end with "(by Juan)". An unlock
+  from the app also shows "(by Juan)" in the Entry Logs. Automatic events
+  (a guest's PIN, the lock going offline, auto check-out) have no name.
+  Deleting entry logs is itself recorded ("Entry logs deleted ... by ...").
+
+  Invite an admin (owners):
     1. SETTINGS > Team > "Admin accounts".
-    2. Type their email and tap "Send invitation".
+    2. Type their email, choose Staff or Owner, and tap "Send invitation".
     3. They get an email. They install SecurTap, tap "Sign Up" and use that
        exact email address. Until then they are listed under "Waiting to sign
        up" (tap the X to cancel the invitation).
 
-  Remove an admin:
-    Tap the red icon next to their name > "Remove". They are signed out at
+  Change a role or remove an admin (owners):
+    Tap the three dots next to their name > "Make Owner" / "Make Staff", or
+    "Remove admin". They are signed out at
     once, stop getting alerts and can no longer sign in. Invite the same email
     again to give access back (they keep their old password).
-    You cannot remove yourself, and at least one admin always remains.
+    You cannot remove yourself, and at least one Owner always remains.
 
   Personal settings stay per person: name, password, app lock, push
   notifications on this phone, theme and the "Clear" of Recent Activities.
@@ -1059,8 +1078,8 @@ NOTIFICATIONS
   Add a property ............ PROPERTIES > Add Property > name, address, units > Save
   Property status ........... PROPERTIES (card chip) or HOME > Property Status
   Assign a form guest ....... GUESTS > guest > Assign Property
-  Invite an admin ........... SETTINGS > Admin accounts > Send invitation
-  Remove an admin ........... SETTINGS > Admin accounts > red icon > Remove
+  Invite an admin ........... SETTINGS > Admin accounts > Send invitation (owners)
+  Change role / remove ...... SETTINGS > Admin accounts > three dots (owners)
   Remove a property ......... PROPERTIES > trash icon (or Remove Property)
   Pair a lock ............... Smart Life > + > Add Device (section 7-A)
   Lock on a new Wi-Fi ....... Re-pair, then Remove + Add Lock (section 7-F)

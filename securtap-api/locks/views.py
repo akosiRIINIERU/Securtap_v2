@@ -188,6 +188,23 @@ class TuyaLockView(APIView):
 
         value = _json_secret(f"{prefix}_COMMAND_VALUE")
         result = tuya.send_device_command(verified_device_id, token, code, value)
+        try:
+            from .actor import display_name
+            from .models import ActivityLog
+            who = display_name(request.user)
+            word = "Locked" if action == "lock" else "Unlocked"
+            ActivityLog.objects.create(
+                admin_id=request.user.id, property_id=lock.property_id, unit_id=lock.unit_id, lock_id=lock.id,
+                activity_type=f"app_{action}", title=f"{word} from the app",
+                description=f"{lock.lock_name or 'The lock'} was {word.lower()} from the SecurTap app.",
+                authentication_method="app", status="success",
+            )
+            if action == "unlock":
+                # The lock reports this unlock a moment later as "unlocked with the app";
+                # the entry log then shows who pressed the button (events.APP_UNLOCK_KEY).
+                cache.set(events.APP_UNLOCK_KEY.format(lock.id), who, 300)
+        except Exception:
+            logger.exception("Recording the app lock/unlock failed")
         return Response({"success": True, "action": action, "deviceId": verified_device_id, "result": result})
 
 

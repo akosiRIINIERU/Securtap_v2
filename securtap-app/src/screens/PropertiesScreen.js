@@ -17,6 +17,7 @@ import * as Clipboard from 'expo-clipboard';
 
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { useRole } from '../lib/useRole';
 import { APP_NAME } from '../constants';
 import { PageTitle } from '../components/PageTitle';
 import { propertyStatus } from '../lib/propertyStatus';
@@ -33,6 +34,7 @@ async function copyPropertyId(property) {
 
 export default function PropertiesScreen({ navigation }) {
   const { colors } = useTheme();
+  const { isOwner } = useRole(); // only owners may remove properties
 
   const [properties, setProperties] = useState([]);
   // Current and upcoming guests, for each property's AVAILABLE / RESERVED / OCCUPIED status.
@@ -369,15 +371,17 @@ export default function PropertiesScreen({ navigation }) {
             <TouchableOpacity style={[styles.primaryButton, adding && styles.disabledButton]} onPress={handleSaveProperty} disabled={adding}>
               {adding ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Save Changes</Text>}
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.removeButton, adding && styles.disabledButton]}
-              onPress={() => removeProperty(editingProperty)}
-              disabled={adding}
-              accessibilityRole="button"
-            >
-              <Ionicons name="trash-outline" size={18} color="#b42318" />
-              <Text style={styles.removeButtonText}>Remove Property</Text>
-            </TouchableOpacity>
+            {isOwner ? (
+              <TouchableOpacity
+                style={[styles.removeButton, adding && styles.disabledButton]}
+                onPress={() => removeProperty(editingProperty)}
+                disabled={adding}
+                accessibilityRole="button"
+              >
+                <Ionicons name="trash-outline" size={18} color="#b42318" />
+                <Text style={styles.removeButtonText}>Remove Property</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         )}
 
@@ -600,7 +604,7 @@ export default function PropertiesScreen({ navigation }) {
                   </Text>
                 </View>
 
-                <TouchableOpacity
+                {isOwner ? <TouchableOpacity
                   onPress={() => removeProperty(property)}
                   disabled={adding}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -609,7 +613,7 @@ export default function PropertiesScreen({ navigation }) {
                   accessibilityLabel={`Remove ${propertyName}`}
                 >
                   <Ionicons name="trash-outline" size={20} color="#b42318" />
-                </TouchableOpacity>
+                </TouchableOpacity> : null}
                 <Ionicons
                   name="chevron-forward"
                   size={20}

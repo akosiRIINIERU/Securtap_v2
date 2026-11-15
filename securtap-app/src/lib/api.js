@@ -541,6 +541,7 @@ export const api = {
   post: (path, body) => wrap(() => authed(path, { method: 'POST', body: body ?? {} })),
   get: (path) => wrap(() => authed(path)),
   del: (path, body) => wrap(() => authed(path, { method: 'DELETE', body: body ?? {} })),
+  patch: (path, body) => wrap(() => authed(path, { method: 'PATCH', body: body ?? {} })),
   from: (table) => new Query(table),
   channel: (name) => new Channel(name),
   removeChannel: (channel) => channel?.unsubscribe?.(),

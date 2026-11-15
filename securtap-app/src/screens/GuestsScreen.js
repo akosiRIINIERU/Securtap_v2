@@ -30,6 +30,7 @@ import {
 } from '../lib/api';
 
 import { useTheme } from '../context/ThemeContext';
+import { useRole } from '../lib/useRole';
 import { PageTitle } from '../components/PageTitle';
 import { ComplaintsList } from './ComplaintsScreen';
 import ReceiptViewer from '../components/ReceiptViewer';
@@ -163,6 +164,7 @@ export default function GuestsScreen() {
     colors,
     isDark,
   } = useTheme();
+  const { isOwner } = useRole(); // only owners may delete guest records
 
   const styles = useMemo(
     () =>
@@ -1490,7 +1492,7 @@ export default function GuestsScreen() {
               </View>
             ) : null}
 
-            {isCheckedOut ? (
+            {isCheckedOut && isOwner ? (
               <Pressable
                 style={[styles.checkoutButton, styles.earlyCheckoutButton]}
                 onPress={() => deleteGuestRecord(item)}

@@ -19,8 +19,8 @@ ADMIN = uuid.uuid4()
 OTHER = uuid.uuid4()
 
 
-def make_user(user_id, email):
-    user = User(id=user_id, email=email, email_verified=True)
+def make_user(user_id, email, role="owner"):
+    user = User(id=user_id, email=email, email_verified=True, role=role)
     user.set_password("password123")
     user.save()
     return user
@@ -314,6 +314,39 @@ class ApiTests(TransactionTestCase):
         with mock.patch.object(tuya, "request", stubborn):
             data = self.call({"action": "pin_reset_all", "deviceId": "dev123"}).json()
         self.assertEqual((data["remaining"], data["expired"]), (0, 1))
+
+    # ---- unlock from the app: who did it ---------------------------------------
+    def test_app_unlock_records_who_and_names_them_on_the_entry_log(self):
+        self.users[OTHER].full_name = "Juan"
+        self.users[OTHER].save()
+        now_s = int(datetime.now(timezone.utc).timestamp())
+
+        def fake(method, path, token=None, body=None):
+            if path.startswith("/v1.0/token"):
+                return {"result": {"access_token": "tok", "expire_time": 7200}}
+            if method == "POST" and path.endswith("/commands"):
+                return {"result": True}
+            if path.endswith("/dev123"):
+                return {"result": {"online": True}}
+            if path.endswith("/status"):
+                return {"result": [{"code": "residual_electricity", "value": 80}]}
+            if "open-logs" in path:
+                return {"result": {"logs": [{"log_id": "A1", "update_time": now_s,
+                                             "status": {"code": "unlock_app", "value": 1}}]}}
+            if "alarm-logs" in path:
+                return {"result": {"records": []}}
+            raise AssertionError(path)
+
+        with mock.patch.dict("os.environ", {"TUYA_UNLOCK_COMMAND_CODE": "remote_unlock",
+                                            "TUYA_UNLOCK_COMMAND_VALUE": "true"}), \
+             mock.patch.object(tuya, "request", fake):
+            r = self.call({"action": "unlock", "deviceId": "dev123"}, user=OTHER)
+            self.assertEqual(r.status_code, 200, r.content)
+            events.sync_all()
+
+        a = ActivityLog.objects.get(activity_type="app_unlock")
+        self.assertEqual((a.title, a.actor_name), ("Unlocked from the app", "Juan"))
+        self.assertEqual(EntryLog.objects.get().guest_name, "by Juan")
 
     # ---- events -------------------------------------------------------------
     def test_event_sync_dedupes_and_notifies_once(self):

@@ -19,6 +19,8 @@ class BearerTokenAuthentication(BaseAuthentication):
         user = user_from_token(token)
         if user is None:
             raise AuthenticationFailed("Invalid or expired session.")
+        from locks.actor import set_actor
+        set_actor(user)  # activities record who did it (locks/actor.py)
         return (user, token)
 
     def authenticate_header(self, request):

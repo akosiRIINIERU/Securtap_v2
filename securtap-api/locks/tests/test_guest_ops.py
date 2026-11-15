@@ -23,7 +23,7 @@ def uuid_other():
 class GuestAutomationTests(TransactionTestCase):
     def setUp(self):
         cache.clear()
-        self.admin = User(email="owner@example.com", email_verified=True)
+        self.admin = User(email="owner@example.com", email_verified=True, role="owner")
         self.admin.set_password("password123")
         self.admin.save()
         self.prop = Property.objects.create(name="Villa", created_by=self.admin.id)

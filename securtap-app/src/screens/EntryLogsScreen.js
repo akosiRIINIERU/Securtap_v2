@@ -19,6 +19,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { useRole } from '../lib/useRole';
 import { BackButton, PageTitle } from '../components/PageTitle';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 
@@ -118,6 +119,7 @@ function timeText(date) {
 
 export default function EntryLogsScreen({ navigation }) {
   const { colors } = useTheme();
+  const { isOwner } = useRole(); // only owners may delete entry logs
   const s = useMemo(() => styles(colors), [colors]);
 
   const [logs, setLogs] = useState([]);
@@ -306,10 +308,12 @@ export default function EntryLogsScreen({ navigation }) {
             {item.access_method ? (
               <Detail s={s} label="Lock code" value={String(item.access_method).replace(/_/g, ' ')} />
             ) : null}
-            <TouchableOpacity style={s.deleteRow} onPress={() => deleteOne(item)} accessibilityRole="button">
-              <Ionicons name="trash-outline" size={16} color={colors.danger} />
-              <Text style={s.deleteRowText}>Delete entry</Text>
-            </TouchableOpacity>
+            {isOwner ? (
+              <TouchableOpacity style={s.deleteRow} onPress={() => deleteOne(item)} accessibilityRole="button">
+                <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                <Text style={s.deleteRowText}>Delete entry</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : null}
       </Pressable>
@@ -339,7 +343,7 @@ export default function EntryLogsScreen({ navigation }) {
             <View style={s.titleRow}>
               {navigation?.canGoBack?.() ? <BackButton onPress={() => navigation.goBack()} /> : null}
               <PageTitle style={{ flex: 1 }}>ENTRY LOGS</PageTitle>
-              {shownIds.length ? (
+              {shownIds.length && isOwner ? (
                 <TouchableOpacity style={s.clearBtn} onPress={clearShown} accessibilityLabel="Delete shown entries">
                   <Ionicons name="trash-outline" size={16} color={colors.danger} />
                   <Text style={s.clearText}>{filtered ? 'Delete shown' : 'Clear all'}</Text>

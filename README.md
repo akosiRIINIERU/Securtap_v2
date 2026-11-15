@@ -22,6 +22,11 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
   by one admin shows up for the others within seconds, and every admin gets the alerts
 - **Invite-only sign-up**: an admin invites an email in **Settings › Admin accounts**; anyone else who installs the
   APK cannot create an account. Admins can cancel invitations and remove (or restore) other admins
+- **Owner and Staff roles**: owners can do everything; staff do the daily work (guests, check-in / out, PINs, lock /
+  unlock, complaints) but cannot remove properties or locks, delete records or entry logs, change data retention or
+  manage admins. Enforced by the server, and the buttons are hidden in the app
+- **Who did what**: every action from the app is stamped with the admin's name ("Unlocked from the app · by Juan",
+  "PIN created · by Maria") in Recent Activities, push notifications and, for app unlocks, the Entry Logs
 - **Property status** on the PROPERTY page and the Dashboard: **AVAILABLE**, **RESERVED** (next guest and check-in) or
   **OCCUPIED** (who and until when), with totals on the Dashboard
 

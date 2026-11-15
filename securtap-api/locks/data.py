@@ -45,9 +45,28 @@ def _require_owned_property(user, property_id, required=True):
         raise ApiError("That property no longer exists.", 400)
 
 
+def _is_owner(user):
+    return getattr(user, "is_owner", False)
+
+
+def _owner_only(what):
+    return ApiError(f"Only an owner can {what}. Ask an owner (Settings > Admin accounts).", 403, {"code": "owner_only"})
+
+
+def _log(user, kind, title, text, property_id=None, lock_id=None, guest_id=None, status=None):
+    """Recent Activities entry for something done in the app (stamped "by <name>")."""
+    ActivityLog.objects.create(admin_id=user.id, property_id=property_id, lock_id=lock_id, guest_id=guest_id,
+                               activity_type=kind, title=title, description=text, status=status)
+
+
+def _guest_name(g):
+    return f"{g.first_name or ''} {g.last_name or ''}".strip() or "Guest"
+
+
 class Table:
     def __init__(self, model, ops, scope, forced=None, protected=(), check=None, on_delete=None,
-                 upsert_columns=(), upsert_takeover=False, writable=None):
+                 upsert_columns=(), upsert_takeover=False, writable=None, owner_ops=(), owner_columns=(),
+                 after_update=None):
         self.model = model
         self.ops = set(ops)
         self.scope = scope                # user -> Q of visible rows
@@ -58,6 +77,9 @@ class Table:
         self.upsert_columns = set(upsert_columns)
         self.upsert_takeover = upsert_takeover  # an upsert may move a row from another admin
         self.writable = set(writable) if writable else None  # limit updates to these columns
+        self.owner_ops = set(owner_ops)          # only owners may do these (e.g. delete)
+        self.owner_columns = set(owner_columns)  # only owners may change these columns
+        self.after_update = after_update         # (user, instance, before) -> e.g. record an activity
 
     @property
     def columns(self):
@@ -85,12 +107,33 @@ def _check_complaint(user, row):
         raise ApiError("Status must be open, in_progress or resolved.", 400)
 
 
-def _delete_guest_children(queryset):
+def _delete_guest_children(queryset, user=None):
     from .payments import delete_receipts
     delete_receipts(queryset.values_list("id", flat=True))
+    if user:
+        for g in queryset:
+            _log(user, "guest_deleted", "Guest record deleted", f"The booking record of {_guest_name(g)} was deleted.",
+                 property_id=g.property_id, guest_id=g.id)
 
 
-def _delete_property_children(queryset):
+def _guest_updated(user, g, before):
+    """Activities for guest changes made in the app, so everyone sees who did what."""
+    name = _guest_name(g)
+    if g.status == "checked_in" and before.get("status") != "checked_in":
+        _log(user, "guest_checked_in", "Guest checked in", f"{name} was checked in.", g.property_id, guest_id=g.id,
+             status="manual")
+    if g.property_id and g.property_id != before.get("property_id"):
+        prop = Property.objects.filter(id=g.property_id).first()
+        place = (prop.name or prop.property_name) if prop else "a property"
+        _log(user, "guest_property_assigned", "Property assigned", f"{name} was assigned to {place}.",
+             g.property_id, guest_id=g.id)
+    if g.payment_status != before.get("payment_status") and g.payment_status in ("paid", "pending"):
+        _log(user, "payment_marked", "Payment marked " + ("paid" if g.payment_status == "paid" else "unpaid"),
+             f"{name}'s payment was marked {'paid' if g.payment_status == 'paid' else 'unpaid'}.",
+             g.property_id, guest_id=g.id, status=g.payment_status)
+
+
+def _delete_property_children(queryset, user=None):
     """Removing a property also removes its rooms and its locks (from SecurTap only; the
     locks stay paired in Smart Life). Refused while guests are booked or staying, so nobody
     loses access by accident. Past guest records are kept until their retention date."""
@@ -101,13 +144,23 @@ def _delete_property_children(queryset):
             f"This property has {current} current guest(s) (reserved or checked in). Check them out or "
             "cancel their bookings first, then remove the property.", 400)
     locks = SmartLock.objects.filter(property_id__in=ids)
+    lock_count = locks.count()
     _delete_lock_children(locks)
     locks.delete()
     PropertyUnit.objects.filter(property_id__in=ids).delete()
+    if user:
+        for p in queryset:
+            extra = f" with {lock_count} lock(s)" if lock_count else ""
+            _log(user, "property_removed", "Property removed",
+                 f"{p.name or p.property_name or 'A property'} was removed{extra}.", p.id)
 
 
-def _delete_lock_children(queryset):
+def _delete_lock_children(queryset, user=None):
     LockPasscode.objects.filter(lock_id__in=list(queryset.values_list("id", flat=True))).delete()
+    if user:
+        for lock in queryset:
+            _log(user, "lock_removed", "Lock removed", f"{lock.lock_name or 'A lock'} was removed from SecurTap.",
+                 lock.property_id, lock_id=lock.id)
 
 
 TABLES = {
@@ -117,6 +170,7 @@ TABLES = {
         forced=lambda u: {"created_by": u.id, "admin_id": u.id},
         protected={"created_by", "admin_id"},
         on_delete=_delete_property_children,
+        owner_ops={"delete"},
     ),
     "property_units": Table(
         PropertyUnit, ALL_OPS,
@@ -129,6 +183,7 @@ TABLES = {
         protected={"low_battery_notified_at", "offline_notified"},
         check=_check_property,
         on_delete=_delete_lock_children,
+        owner_ops={"delete"},
     ),
     "lock_passcodes": Table(
         # PINs are created and revoked only through /api/tuya-lock/.
@@ -142,6 +197,8 @@ TABLES = {
         protected={"created_by", "payment_receipt_type"},
         check=_check_guest,
         on_delete=_delete_guest_children,
+        owner_ops={"delete"},
+        after_update=_guest_updated,
     ),
     "complaints": Table(
         # Created only by the complaints form; admins update the status and notes.
@@ -149,6 +206,7 @@ TABLES = {
         scope=SHARED,
         writable={"status", "admin_notes", "resolved_at"},
         check=_check_complaint,
+        owner_ops={"delete"},
     ),
     "activity_logs": Table(
         ActivityLog, {"select"},
@@ -167,6 +225,7 @@ TABLES = {
         forced=lambda u: {"admin_id": u.id},
         protected={"admin_id"},
         upsert_columns={"admin_id"},
+        owner_columns={"guest_data_retention_months"},  # applies to everyone's guest records
     ),
     "admin_push_tokens": Table(
         AdminPushToken, {"select", "insert", "update", "delete"},
@@ -272,6 +331,8 @@ def _apply(table, user, instance, values, inserting):
     for key, value in values.items():
         if key in table.protected:
             continue
+        if key in table.owner_columns and not _is_owner(user) and getattr(instance, key, None) != value:
+            raise _owner_only("change this setting")
         if not inserting and table.writable is not None and key not in table.writable:
             continue
         setattr(instance, key, value)
@@ -364,14 +425,19 @@ class DataView(APIView):
         saved = []
         with transaction.atomic():
             for instance in t.model.objects.select_for_update().filter(t.scope(request.user)).filter(q)[:MAX_ROWS]:
+                before = {f: getattr(instance, f) for f in t.columns}
                 _apply(t, request.user, instance, request.data, inserting=False)
                 instance.save()
+                if t.after_update:
+                    t.after_update(request.user, instance, before)
                 saved.append(instance)
 
         return Response([_row(r, columns) for r in saved])
 
     def delete(self, request, table):
         t = _get_table(table, "delete")
+        if "delete" in t.owner_ops and not _is_owner(request.user):
+            raise _owner_only(f"delete {table.replace('_', ' ')}")
         q, count = _filters(t, request.query_params)
         if not count:
             raise ApiError("A delete needs a filter, e.g. ?id=eq.<id>.", 400)
@@ -379,7 +445,7 @@ class DataView(APIView):
         with transaction.atomic():
             qs = t.model.objects.filter(t.scope(request.user)).filter(q)
             if t.on_delete:
-                t.on_delete(qs)
+                t.on_delete(qs, request.user)
             deleted, _ = qs.delete()
 
         return Response({"deleted": deleted})

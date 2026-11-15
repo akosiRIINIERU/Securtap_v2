@@ -23,6 +23,7 @@ import Constants from 'expo-constants';
 import { registerForPush, unregisterPush } from '../lib/notifications';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { useRole } from '../lib/useRole';
 import { APP_NAME, SUPPORT_EMAIL, SUPPORT_PHONE, ORGANIZATION_NAME } from '../constants';
 import { APP_LOCK_KEY } from '../components/AppLock';
 import { PageTitle } from '../components/PageTitle';
@@ -53,6 +54,7 @@ function retentionLabel(months) {
 
 export default function SettingsScreen({ navigation, onLogout }) {
   const { colors, themeMode, setThemeMode } = useTheme();
+  const { role, isOwner } = useRole();
   const s = styles(colors);
 
   const [user, setUser] = useState(null);
@@ -384,7 +386,9 @@ export default function SettingsScreen({ navigation, onLogout }) {
             icon="people-outline"
             tint={colors.success}
             title="Admin accounts"
-            subtitle={`${ORGANIZATION_NAME} staff who share everything in this app. Invite or remove`}
+            subtitle={`${ORGANIZATION_NAME} staff who share everything in this app.${
+              role ? ` You are ${role === 'owner' ? 'an Owner' : 'Staff'}.` : ''
+            }`}
             onPress={() => navigation?.navigate('Team')}
             last
           />
@@ -441,8 +445,12 @@ export default function SettingsScreen({ navigation, onLogout }) {
             icon="time-outline"
             tint={colors.info}
             title="Data retention"
-            subtitle={`Past guest records are deleted after ${retentionLabel(retention)}`}
-            onPress={() => setRetentionModal(true)}
+            subtitle={`Past guest records are deleted after ${retentionLabel(retention)}${isOwner ? '' : ' (owners can change it)'}`}
+            onPress={() =>
+              isOwner
+                ? setRetentionModal(true)
+                : Alert.alert('Owners only', 'Only an owner can change how long guest records are kept.')
+            }
             right={
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Text style={s.rowValue}>{retentionLabel(retention)}</Text>

@@ -200,6 +200,11 @@ def _fetch_recent(kind, lock_id, i, since, now_ms, size, token, errors, probe=No
     return best
 
 
+# Set by the app's Unlock button (views.py): who unlocked this lock from the app just now.
+APP_UNLOCK_KEY = "app-unlock-by:{}"
+APP_METHODS = {"unlock_app", "unlock_phone_remote", "unlock_remote", "remote_no_dp_key", "unlock_remote_no_pwd"}
+
+
 def last_unlock(lock):
     """The most recent unlock event saved for this lock: {at, method, guest} or None."""
     row = (EntryLog.objects.filter(lock_device_id=lock.id, event_type="unlock")
@@ -333,6 +338,9 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
         value = status_obj.get("value", item.get("value", ""))
         label = METHOD_LABELS.get(code, code.removeprefix("unlock_").replace("_", " "))
         guest = _user_name(item)
+        if not guest and (code in APP_METHODS or "remote" in code or code.endswith("_app")):
+            who = cache.get(APP_UNLOCK_KEY.format(lock.id))
+            guest = f"by {who}" if who else None
         rid = item.get("log_id") or item.get("id") or item.get("record_id") or f"{code}|{value}|{t}"
         events.append({
             "record_id": f"open:{rid}", "time_ms": t, "type": "unlock", "method": code, "result": "success",

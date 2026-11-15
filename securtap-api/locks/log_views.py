@@ -20,6 +20,9 @@ MAX_IDS = 1000
 
 class EntryLogDeleteView(APIView):
     def post(self, request):
+        if not getattr(request.user, "is_owner", False):
+            # Entry logs are the door's history: staff cannot erase them.
+            return Response({"error": "Only an owner can delete entry logs.", "code": "owner_only"}, status=403)
         body = request.data if isinstance(request.data, dict) else {}
         rows = EntryLog.objects.filter(deleted_at__isnull=True)  # shared by every admin
         if body.get("all") is True:
@@ -36,6 +39,10 @@ class EntryLogDeleteView(APIView):
                     continue
             rows = rows.filter(id__in=clean)
         deleted = rows.update(deleted_at=datetime.now(timezone.utc))
+        if deleted:
+            from .models import ActivityLog
+            ActivityLog.objects.create(admin_id=request.user.id, activity_type="entry_logs_deleted",
+                                       title="Entry logs deleted", description=f"{deleted} entry log(s) were deleted.")
         return Response({"success": True, "deleted": deleted})
 
 

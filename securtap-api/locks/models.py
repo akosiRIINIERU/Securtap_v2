@@ -124,10 +124,21 @@ class ActivityLog(models.Model):
     description = models.TextField(null=True, blank=True)
     authentication_method = models.TextField(null=True, blank=True)
     status = models.TextField(null=True, blank=True)
+    # The admin who did it (empty for automatic events such as door unlocks or the sync).
+    actor_id = models.UUIDField(null=True, blank=True)
+    actor_name = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         db_table = "activity_logs"
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.actor_id is None:
+            from .actor import current, display_name
+            user = current()
+            if user is not None:
+                self.actor_id, self.actor_name = user.id, display_name(user)
+        super().save(*args, **kwargs)
 
 
 class AppNotification(models.Model):

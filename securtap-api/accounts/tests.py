@@ -131,7 +131,7 @@ class TeamTests(TestCase):
         invites = mock.patch("accounts.team.send_invite", lambda email, by=None: self.sent.append((email, "invite")))
         invites.start()
         self.addCleanup(invites.stop)
-        self.owner = User(email="owner@example.com", email_verified=True)
+        self.owner = User(email="owner@example.com", email_verified=True, role="owner")
         self.owner.set_password("password123")
         self.owner.save()
         self.api = APIClient()
@@ -194,3 +194,60 @@ class TeamTests(TestCase):
         r = self.api.post("/api/auth/team/", {"email": "owner@example.com"}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertEqual(self.api.delete("/api/auth/team/", {"email": "none@example.com"}, format="json").status_code, 404)
+
+
+@override_settings(EMAIL_PROVIDER="console", EMAIL_RESEND_SECONDS=0)
+class RoleTests(TestCase):
+    def setUp(self):
+        from accounts.tokens import make_access_token
+        self.make_token = make_access_token
+        self.sent = []
+        for target in ("accounts.views.send_code", "accounts.team.send_invite"):
+            p = mock.patch(target, lambda *a, **k: self.sent.append(a))
+            p.start()
+            self.addCleanup(p.stop)
+        self.owner = User.objects.create(email="owner@example.com", email_verified=True, role="owner")
+        self.staff = User.objects.create(email="staff@example.com", email_verified=True, role="staff")
+
+    def as_user(self, user):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {self.make_token(user)}")
+        return c
+
+    def test_first_account_is_owner_and_invites_carry_the_role(self):
+        User.objects.all().delete()
+        self.client.post("/api/auth/signup/", {"email": "first@example.com", "password": "password123"},
+                         content_type="application/json")
+        self.client.post("/api/auth/verify/", {"email": "first@example.com", "token": self.sent[-1][1]},
+                         content_type="application/json")
+        first = User.objects.get(email="first@example.com")
+        self.assertEqual(first.role, "owner")
+
+        self.as_user(first).post("/api/auth/team/", {"email": "boss@example.com", "role": "owner"}, format="json")
+        self.as_user(first).post("/api/auth/team/", {"email": "help@example.com"}, format="json")
+        for email in ("boss@example.com", "help@example.com"):
+            self.client.post("/api/auth/signup/", {"email": email, "password": "password123"},
+                             content_type="application/json")
+            self.client.post("/api/auth/verify/", {"email": email, "token": self.sent[-1][1]},
+                             content_type="application/json")
+        self.assertEqual(User.objects.get(email="boss@example.com").role, "owner")
+        self.assertEqual(User.objects.get(email="help@example.com").role, "staff")   # default
+
+    def test_staff_can_view_but_not_change_the_team(self):
+        staff = self.as_user(self.staff)
+        r = staff.get("/api/auth/team/")
+        self.assertEqual(r.json()["you"]["role"], "staff")
+        self.assertEqual(staff.post("/api/auth/team/", {"email": "x@example.com"}, format="json").status_code, 403)
+        self.assertEqual(staff.delete("/api/auth/team/", {"userId": str(self.owner.id)}, format="json").status_code, 403)
+        self.assertEqual(staff.patch("/api/auth/team/", {"userId": str(self.staff.id), "role": "owner"},
+                                     format="json").status_code, 403)
+
+    def test_owner_changes_roles_but_one_owner_always_remains(self):
+        owner = self.as_user(self.owner)
+        r = owner.patch("/api/auth/team/", {"userId": str(self.owner.id), "role": "staff"}, format="json")
+        self.assertEqual(r.status_code, 400)                                   # the only owner
+        r = owner.patch("/api/auth/team/", {"userId": str(self.staff.id), "role": "owner"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        r = owner.patch("/api/auth/team/", {"userId": str(self.owner.id), "role": "staff"}, format="json")
+        self.assertEqual(r.json()["you"]["role"], "staff")                     # now allowed
+        self.assertEqual(User.objects.get(id=self.owner.id).role, "staff")
