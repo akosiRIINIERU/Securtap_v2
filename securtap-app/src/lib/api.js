@@ -254,13 +254,17 @@ const auth = {
   },
 
   // type: 'signup' (confirm a new account) or 'recovery' (forgot password).
-  async verifyOtp({ email, token, type = 'signup' }) {
+  // inApp: true when a signed-in user resets their password from Settings, so
+  // App.js keeps showing the app instead of switching to the reset screen.
+  async verifyOtp({ email, token, type = 'signup', inApp = false }) {
     return wrap(async () => {
       const result = await request('/api/auth/verify/', {
         method: 'POST',
         body: { email, token, type },
       });
-      await saveSession(result.session, type === 'recovery' ? 'PASSWORD_RECOVERY' : 'SIGNED_IN');
+      let event = 'SIGNED_IN';
+      if (type === 'recovery') event = inApp ? 'TOKEN_REFRESHED' : 'PASSWORD_RECOVERY';
+      await saveSession(result.session, event);
       return { user: result.user, session: result.session };
     });
   },

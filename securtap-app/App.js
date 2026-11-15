@@ -19,6 +19,7 @@ import SignUpScreen from './src/screens/SignUpScreen';
 import EntryLogsScreen from './src/screens/EntryLogsScreen';
 import ComplaintsScreen from './src/screens/ComplaintsScreen';
 import AboutUsScreen from './src/screens/AboutUsScreen';
+import UserManualScreen from './src/screens/UserManualScreen';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import AppLock from './src/components/AppLock';
 import { api } from './src/lib/api';
@@ -74,6 +75,7 @@ function MainAppTabs({ onLogout }) {
             <SettingsStack.Screen name="EntryLogs" component={EntryLogsScreen} />
             <SettingsStack.Screen name="Complaints" component={ComplaintsScreen} />
             <SettingsStack.Screen name="AboutUs" component={AboutUsScreen} />
+            <SettingsStack.Screen name="UserManual" component={UserManualScreen} />
           </SettingsStack.Navigator>
         )}
       </Tab.Screen>

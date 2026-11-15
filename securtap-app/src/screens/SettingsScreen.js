@@ -68,6 +68,14 @@ export default function SettingsScreen({ navigation, onLogout }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Reset password with an emailed 6-digit code: 'send' -> 'code' -> 'password'
+  const [resetModal, setResetModal] = useState(false);
+  const [resetStep, setResetStep] = useState('send');
+  const [resetCode, setResetCode] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirm, setResetConfirm] = useState('');
+  const [resending, setResending] = useState(false);
+
   useEffect(() => {
     (async () => {
       try {
@@ -214,6 +222,99 @@ export default function SettingsScreen({ navigation, onLogout }) {
       { text: 'Log Out', style: 'destructive', onPress: onLogout },
     ]);
 
+  // ---- reset password with code ----------------------------------------
+
+  const openReset = () => {
+    setResetStep('send');
+    setResetCode('');
+    setResetPassword('');
+    setResetConfirm('');
+    setResetModal(true);
+  };
+
+  const closeReset = () => {
+    if (saving) return;
+    setResetModal(false);
+  };
+
+  const sendResetCode = async () => {
+    if (!user?.email) {
+      Alert.alert('No email', 'Your account email could not be loaded. Please try again.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { error } = await api.auth.resetPasswordForEmail(user.email);
+      if (error) throw error;
+      setResetStep('code');
+    } catch (error) {
+      Alert.alert('Could not send code', getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const resendResetCode = async () => {
+    setResending(true);
+    try {
+      const { error } = await api.auth.resend({ type: 'recovery', email: user?.email });
+      if (error) throw error;
+      setResetCode('');
+      Alert.alert('New code sent', 'Check your inbox and spam folder. Use the latest code you receive.');
+    } catch (error) {
+      Alert.alert('Could not resend', getErrorMessage(error));
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const verifyResetCode = async () => {
+    if (!/^\d{6}$/.test(resetCode)) {
+      Alert.alert('Invalid code', 'Enter the 6-digit code from your email.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { error } = await api.auth.verifyOtp({
+        email: user?.email,
+        token: resetCode,
+        type: 'recovery',
+        inApp: true,
+      });
+      if (error) throw error;
+      setResetStep('password');
+    } catch (error) {
+      Alert.alert('Verification failed', getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveResetPassword = async () => {
+    if (resetPassword.length < 8) {
+      Alert.alert('Password too short', 'Use at least 8 characters.');
+      return;
+    }
+    if (resetPassword !== resetConfirm) {
+      Alert.alert('Passwords do not match', 'Enter the same password twice.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { error } = await api.auth.updateUser({ password: resetPassword });
+      if (error) throw error;
+      setResetModal(false);
+      Alert.alert(
+        'Password reset',
+        'Your password has been changed. Other devices signed in to your account have been signed out.'
+      );
+    } catch (error) {
+      Alert.alert('Could not reset password', getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // ---- UI pieces --------------------------------------------------------
 
   const Row = ({ icon, tint, title, subtitle, right, onPress, last }) => (
@@ -291,6 +392,13 @@ export default function SettingsScreen({ navigation, onLogout }) {
             title="Change password"
             subtitle="At least 8 characters"
             onPress={() => setPasswordModal(true)}
+          />
+          <Row
+            icon="mail-unread-outline"
+            tint={colors.success}
+            title="Reset password"
+            subtitle="Verify with a 6-digit code sent to your email"
+            onPress={openReset}
             last
           />
         </View>
@@ -359,6 +467,13 @@ export default function SettingsScreen({ navigation, onLogout }) {
             title={`About Us`}
             subtitle={`${APP_NAME} · Version ${APP_VERSION}`}
             onPress={() => navigation?.navigate('AboutUs')}
+          />
+          <Row
+            icon="book-outline"
+            tint={colors.info}
+            title="User Manual"
+            subtitle="How to use SecurTap, step by step"
+            onPress={() => navigation?.navigate('UserManual')}
             last
           />
         </View>
@@ -415,6 +530,92 @@ export default function SettingsScreen({ navigation, onLogout }) {
             </TouchableOpacity>
           );
         })}
+      </Sheet>
+
+      {/* Reset password (OTP) sheet */}
+      <Sheet
+        visible={resetModal}
+        onClose={closeReset}
+        colors={colors}
+        title={{ send: 'Reset password', code: 'Enter code', password: 'New password' }[resetStep]}
+      >
+        <View style={s.steps}>
+          {['send', 'code', 'password'].map((step, i) => {
+            const index = ['send', 'code', 'password'].indexOf(resetStep);
+            return <View key={step} style={[s.step, i <= index && { backgroundColor: colors.primary }]} />;
+          })}
+        </View>
+
+        {resetStep === 'send' ? (
+          <>
+            <Text style={s.sheetHint}>
+              We'll email a 6-digit code to the address below. Enter it on the next step to choose a new password.
+            </Text>
+            <View style={s.emailBox}>
+              <Ionicons name="mail-outline" size={18} color={colors.secondaryText} />
+              <Text style={s.emailText} numberOfLines={1}>{user?.email || '—'}</Text>
+            </View>
+            <PrimaryButton colors={colors} busy={saving} label="Send code" onPress={sendResetCode} />
+          </>
+        ) : null}
+
+        {resetStep === 'code' ? (
+          <>
+            <Text style={s.sheetHint}>
+              Enter the 6-digit code sent to {user?.email}. It expires in 15 minutes.
+            </Text>
+            <TextInput
+              style={s.otpInput}
+              value={resetCode}
+              onChangeText={(v) => setResetCode(v.replace(/\D/g, '').slice(0, 6))}
+              placeholder="••••••"
+              placeholderTextColor={colors.muted}
+              keyboardType="number-pad"
+              maxLength={6}
+              autoFocus
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              accessibilityLabel="Six-digit reset code"
+            />
+            <PrimaryButton colors={colors} busy={saving} label="Verify code" onPress={verifyResetCode} />
+            <View style={s.resendRow}>
+              <Text style={s.sheetHint}>Didn't get it?</Text>
+              <TouchableOpacity onPress={resendResetCode} disabled={resending || saving} accessibilityRole="button">
+                {resending
+                  ? <ActivityIndicator size="small" color={colors.text} />
+                  : <Text style={s.resendLink}>Resend code</Text>}
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : null}
+
+        {resetStep === 'password' ? (
+          <>
+            <Text style={s.sheetHint}>Code verified. Choose a new password.</Text>
+            <Text style={s.label}>New password</Text>
+            <TextInput
+              style={s.input}
+              placeholder="At least 8 characters"
+              placeholderTextColor={colors.muted}
+              secureTextEntry
+              autoFocus
+              value={resetPassword}
+              onChangeText={setResetPassword}
+              textContentType="newPassword"
+            />
+            <Text style={s.label}>Confirm new password</Text>
+            <TextInput
+              style={s.input}
+              placeholder="Type it again"
+              placeholderTextColor={colors.muted}
+              secureTextEntry
+              value={resetConfirm}
+              onChangeText={setResetConfirm}
+              textContentType="newPassword"
+            />
+            <PrimaryButton colors={colors} busy={saving} label="Reset password" onPress={saveResetPassword} />
+          </>
+        ) : null}
       </Sheet>
 
       {/* Password sheet */}
@@ -541,4 +742,18 @@ const styles = (c) =>
       marginBottom: 14, color: c.text, backgroundColor: c.input, fontSize: 16,
     },
     sheetHint: { fontSize: 13, color: c.secondaryText, marginBottom: 8 },
+    steps: { flexDirection: 'row', gap: 6, marginBottom: 16 },
+    step: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.border },
+    emailBox: {
+      flexDirection: 'row', alignItems: 'center', gap: 8, height: 50, paddingHorizontal: 14,
+      borderRadius: 12, backgroundColor: c.secondaryBackground, marginTop: 4, marginBottom: 8,
+    },
+    emailText: { flex: 1, fontSize: 15, fontWeight: '700', color: c.text },
+    otpInput: {
+      height: 62, borderRadius: 14, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.input,
+      fontSize: 28, fontWeight: '800', letterSpacing: 14, textAlign: 'center', color: c.text,
+      marginTop: 4, marginBottom: 8,
+    },
+    resendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 14 },
+    resendLink: { fontSize: 13, fontWeight: '800', color: c.text, marginBottom: 8 },
   });

@@ -3,7 +3,7 @@
               Smart lock and guest management for property owners
 ===============================================================================
 
-Version 1.0                                                    For Android only
+Version 1.1 (November 2026)                                    For Android only
 
 
 CONTENTS
@@ -21,7 +21,7 @@ CONTENTS
   11.  Complaints
   12.  Dashboard, activities and notifications
   13.  Entry logs
-  14.  Settings
+  14.  Settings (also: Entry Logs, Complaints, About Us, this manual)
   15.  What your guests see
   16.  Owner setup (one time, for the person who runs the system)
   17.  Internet connection (important)
@@ -118,38 +118,62 @@ A. CREATE AN ACCOUNT
 B. SIGN IN
 ----------
   1. Enter your email address and password.
-  2. Tap "Sign In".
-  You stay signed in until you tap "Log Out" in Settings.
+  2. Tap "Log In".
+  You stay signed in until you tap "Log Out" at the bottom of the SETTINGS tab.
 
 C. FORGOT YOUR PASSWORD
 -----------------------
+  Use this when you are signed out and cannot remember your password.
   1. On the sign-in screen, type your email address.
-  2. Tap "Forgot Password?".
+  2. Tap "Forgot password?" (under the password box).
   3. Open your email and copy the 6-digit reset code.
-  4. Enter the code in the app, then your new password twice.
-  5. Tap "Continue". You can now sign in with the new password.
+  4. Enter the code in the app and tap "Continue".
+  5. Enter your new password twice and tap "Update Password".
+  6. Sign in with the new password.
+
+  Already signed in? Use Settings > Reset password instead (section 4-E).
 
 D. APP LOCK WITH FINGERPRINT / FACE (OPTIONAL)
 -----------------------------------------------
-  More > Settings > Security > turn on "App lock" and confirm with your
-  fingerprint. SecurTap then asks for your fingerprint, face or phone PIN each
-  time it opens. Your phone must already have a fingerprint or face registered.
+  SETTINGS > Security > turn on "App lock" and confirm with your fingerprint.
+  SecurTap then asks for your fingerprint, face or phone PIN each time it
+  opens. Your phone must already have a fingerprint or face registered.
+
+E. RESET YOUR PASSWORD WHILE SIGNED IN (WITH A CODE)
+----------------------------------------------------
+  1. Open the SETTINGS tab > Security > "Reset password".
+  2. Check that the email shown is yours and tap "Send code".
+  3. Open your email and copy the 6-digit code (check Spam if needed).
+  4. Type the code in the app and tap "Verify code".
+     Did not get it? Tap "Resend code" (wait about a minute between codes).
+  5. Enter your new password twice (at least 8 characters) and tap
+     "Reset password".
+  You stay signed in on this phone. Every other phone signed in to your
+  account is signed out and must sign in with the new password.
+
+  "Change password" (just above it) changes the password without a code.
 
 
 ===============================================================================
 5. THE MAIN SCREENS
 ===============================================================================
 
-The bar at the bottom has five tabs:
+The bar at the bottom has five tabs. Each page shows its name in capital
+letters at the top:
 
-  HOME        Dashboard: lock status, battery, current guests, recent activities.
-  PROPERTIES  Your properties and their units / rooms, and each Property ID.
-  GUESTS      Current guests, past guests and complaints.
-  LOCK        Your smart locks and their PINs.
-  MORE        Entry Logs, Complaints and Settings.
+  HOME         DASHBOARD page: lock status, battery, current guests, recent
+               activities.
+  PROPERTIES   PROPERTY page: your properties, their units / rooms, and each
+               Property ID.
+  GUESTS       GUESTS page: current guests, past guests and complaints.
+  LOCK         LOCK page: your smart locks and their PINs.
+  SETTINGS     SETTINGS page: your profile, Entry Logs, Complaints, security,
+               notifications, data retention, theme, About Us, this User
+               Manual, and Log Out.
 
 Screens refresh by themselves every few seconds while open. You can also pull
-down on a list to refresh it.
+down on a list to refresh it. Pages opened from Settings (Entry Logs,
+Complaints, About Us, User Manual) have a back arrow at the top left.
 
 
 ===============================================================================
@@ -407,8 +431,8 @@ H. DATA RETENTION
   deleted automatically. Past Guests shows the days remaining.
   To remove one booking sooner, open the past guest > "Delete record" > Delete.
   This cannot be undone. The retention
-  period can be changed in More > Settings > Data retention (6 months, 1, 2, 3 or
-  5 years; default 3 years).
+  period can be changed in SETTINGS > Guest data > Data retention (6 months,
+  1, 2, 3 or 5 years; default 3 years).
 
 
 ===============================================================================
@@ -448,7 +472,7 @@ Always check the reference number in your own GCash transaction history.
 Guests send complaints with the Complaints Google Form. You get a notification
 ("Urgent complaint" for high urgency).
 
-  Open: GUESTS > Complaints card, or MORE > Complaints.
+  Open: GUESTS > Complaints card, or SETTINGS > Records > Complaints.
   Filters: Open, Resolved, All.
   Tap a complaint to see the details, then:
     - Call / Text / Email the guest,
@@ -475,8 +499,8 @@ with date and time, for example:
   - "View all": full list (last 200).
   - "Clear": hides the current list (new activities still appear).
 
-Push notifications arrive even when the app is closed. Turn categories on or off
-in More > Settings > Push notifications.
+Push notifications arrive even when the app is closed. Turn them on or off for
+this phone in SETTINGS > Notifications > Push notifications.
 Alerts usually arrive within a few seconds of the event while the lock is online.
 
 
@@ -484,7 +508,8 @@ Alerts usually arrive within a few seconds of the event while the lock is online
 13. ENTRY LOGS
 ===============================================================================
 
-MORE > Entry Logs lists every door event, grouped by day (Today, Yesterday, ...):
+SETTINGS > Records > Entry Logs lists every door event, grouped by day
+(Today, Yesterday, ...):
 
   - Unlocks, shown as "Unlocked with PIN / fingerprint / NFC card / face /
     the app / mechanical key" (green).
@@ -511,27 +536,47 @@ MORE > Entry Logs lists every door event, grouped by day (Today, Yesterday, ...)
 14. SETTINGS
 ===============================================================================
 
-MORE > Settings:
+Tap the SETTINGS tab (gear icon, last tab). Everything is on this one page,
+from top to bottom:
 
   Profile card      Tap to change your name. Shows the email you sign in with.
+
+  RECORDS
+  Entry Logs        Every door event: unlocks, denied attempts, alerts
+                    (section 13).
+  Complaints        Guest concerns from the complaints form (section 11).
+
+  SECURITY
   App lock          Ask for your fingerprint, face or phone PIN every time
                     SecurTap opens or comes back after 30 seconds in the
                     background. Turn it on, confirm once with your fingerprint.
-  Change password   New password twice (at least 8 characters).
+  Change password   New password twice (at least 8 characters). No code needed.
+  Reset password    Choose a new password after confirming a 6-digit code sent
+                    to your email (section 4-E).
+
+  NOTIFICATIONS
   Push notifications
                     On: this phone receives door, guest, payment and complaint
                     alerts even when the app is closed. Off: this phone stops
                     receiving them (other phones signed in to your account still
                     do).
-  Appearance        Light, Dark, or System (follows the phone's setting).
-  Server            Shows whether the SecurTap server is online and how fast it
-                    answers. Tap to check again.
+
+  GUEST DATA
   Data retention    How long checked-out / cancelled guest records are kept
                     before automatic deletion: 6 months, 1, 2, 3 or 5 years
                     (default 3 years). Applies to guests checked out from now on.
-  Privacy & data    What is stored and for how long.
 
-  Log Out is on the MORE page (below Settings): it signs you out of this phone.
+  APPEARANCE        Light, Dark, or System (follows the phone's setting).
+
+  ABOUT
+  About Us          The SecurTap logo, what the app does, privacy and data,
+                    server status (online / offline and how fast it answers;
+                    tap it to check again) and the app version.
+  User Manual       This manual inside the app. Tap a chapter to open it, or
+                    type in the search box to find a topic.
+
+  Log Out           Red button at the bottom. Signs you out of this phone after
+                    you confirm.
 
 
 ===============================================================================
@@ -604,6 +649,12 @@ guests and PINs live on the SecurTap server, and the locks are reached through
 Tuya Cloud.
 
 WITHOUT INTERNET ON YOUR PHONE
+  - SecurTap warns you, also when you open the app without internet:
+      * a "No Internet Connection" message appears once, and
+      * a red bar stays at the top of the screen ("No internet connection")
+        until you are back online. Tap "Retry" on the bar to check again.
+    When the connection returns, the bar disappears and "Connection Restored"
+    appears.
   - The app cannot sign in, load or refresh data. Screens show an error such as
     "Request failed", "Network request failed" or stay loading.
   - You cannot create, share, extend or revoke PINs, register or check out
@@ -675,6 +726,10 @@ SIGN-UP / LOGIN
   "Request failed" on first open   The free server was asleep. Wait 30-60
                                    seconds and try again.
   "Network request failed"         No internet on the phone (section 17).
+  Red "No internet" bar            Turn on Wi-Fi or mobile data, then tap
+                                   Retry on the bar.
+  Server offline?                  SETTINGS > About Us > Server shows whether
+                                   the server answers. Tap it to check again.
 
 LOCKS
   Lock shows offline               Touch the keypad; check the lock's Wi-Fi /
@@ -710,7 +765,7 @@ GUESTS / FORMS
 NOTIFICATIONS
   No push notifications            Allow notifications for SecurTap in the
                                    phone settings; sign in once after
-                                   installing; check More > Settings >
+                                   installing; check SETTINGS >
                                    Notifications. Built APKs need the
                                    Firebase setup (BUILD.md step 3).
 
@@ -727,7 +782,8 @@ NOTIFICATIONS
   - PINs are never shown in notifications or activity history.
   - Receipt screenshots are stored in the owner's Google Drive and open only for
     the owner.
-  - Do not share your SecurTap password. Use "Log Out" (MORE page) on shared phones.
+  - Do not share your SecurTap password. Use "Log Out" (bottom of SETTINGS) on shared
+    phones.
 
 
 ===============================================================================
@@ -748,18 +804,23 @@ NOTIFICATIONS
   Check out / early ......... GUESTS > guest > Check Out / Check Out Early
   Cancel a booking .......... GUESTS > guest > Cancel Booking
   Mark payment .............. GUESTS > guest > Mark paid / Mark unpaid
-  View complaints ........... GUESTS > Complaints, or MORE > Complaints
+  View complaints ........... GUESTS > Complaints, or SETTINGS > Complaints
+  View entry logs ........... SETTINGS > Entry Logs
   Clear activities .......... HOME > Recent Activities > Clear
-  Change password ........... MORE > Settings > Change password
-  Data retention ............ MORE > Settings > Data retention
-  Log out ................... MORE > Log Out
+  Change password ........... SETTINGS > Change password
+  Reset password (code) ..... SETTINGS > Reset password > Send code
+  Forgot password ........... Sign-in screen > Forgot password?
+  Data retention ............ SETTINGS > Data retention
+  Server status ............. SETTINGS > About Us > Server
+  Read this manual .......... SETTINGS > User Manual
+  Log out ................... SETTINGS > Log Out (bottom)
 
   Automatic timeline for one guest:
-    Registers (form) -> confirmation email (+ GCash QR email)
-    5-10 min before check-in -> new PIN emailed, works immediately
-    Check-in time -> status CHECKED IN
-    Check-out time + 30 min -> CHECKED OUT, all PINs on the door reset
-    3 years later -> guest record deleted
+    - Registers (form) -> confirmation email (+ GCash QR email)
+    - 5-10 min before check-in -> new PIN emailed, works immediately
+    - Check-in time -> status CHECKED IN
+    - Check-out time + 30 min -> CHECKED OUT, all PINs on the door reset
+    - 3 years later -> guest record deleted
 
 ===============================================================================
                                End of manual

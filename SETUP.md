@@ -7,7 +7,7 @@ sign-in, and the sign-up / password-reset emails. Supabase is no longer used.
 |---|---|
 | `render.yaml` | Render Blueprint: creates the API and the database |
 | `securtap-api/` | Django REST API (login, data, Tuya locks, PINs, notifications) |
-| `securtap-app/` | Expo / React Native app |
+| `securtap-app/` | React Native app (Expo SDK 58, React Native 0.88) |
 | `google-form/Code.gs` | Google Form script that registers guests |
 
 ## 1. Email sender (Brevo, free)
@@ -48,13 +48,49 @@ automatically, and stay awake on the free plan. Pick one:
   every minute with header `X-Sync-Secret: <SYNC_SECRET>`. Use one or the other, not both.
 
 ## 4. React Native app
-1. `cd securtap-app && npm install` (this also removes the old Supabase packages from `node_modules`).
-2. Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` to your Render URL.
-3. Push notifications: `npx eas init` (writes `extra.eas.projectId` into `app.json`), add your Firebase
-   `google-services.json` and set `"googleServicesFile": "./google-services.json"` under `android` in `app.json`.
-4. `npx expo start -c`, or build with `npx expo run:android` (push does not work in Expo Go).
-5. Create your admin account in the app: Sign Up -> enter the 6-digit code from your email.
-   Accounts from Supabase are not carried over.
+The app is React Native, run and built with Expo.
+
+### 4.1 Install the tools (once per computer)
+- **Node.js 22.13 or newer** (LTS recommended). Check with `node -v`.
+  - Windows / macOS: installer from https://nodejs.org (LTS).
+  - macOS without admin rights or Homebrew: download the `darwin-arm64` (Apple Silicon) or `darwin-x64` tarball
+    from https://nodejs.org/dist/, extract it to `~/.local/node`, and add
+    `export PATH="$HOME/.local/node/bin:$PATH"` to `~/.zshrc`. Then open a new terminal.
+- **Expo Go** on your phone (Play Store / App Store). It must support **SDK 58**, so update it if it is old.
+- Git. You don't need Android Studio for Expo Go or EAS builds.
+
+### 4.2 Set up the project
+```bash
+cd securtap-app
+npm ci                    # installs the exact versions from package-lock.json
+cp .env.example .env      # Windows: copy .env.example .env
+```
+Set `EXPO_PUBLIC_API_URL` in `.env` to your Render URL (for example `https://securtap-api.onrender.com`).
+`.env` is git-ignored. Restart Expo with `npx expo start -c` after changing it.
+
+Optional check: `npx expo-doctor` should report no issues.
+
+### 4.3 Run it on your phone with Expo Go
+1. Connect the phone and the computer to the **same Wi-Fi**.
+2. `npx expo start` (add `-c` to clear the cache after changing `.env` or assets).
+3. Scan the QR code: on Android with Expo Go's **Scan QR code**, on iPhone with the Camera app.
+4. If the phone cannot connect (guest Wi-Fi, office network, firewall), use `npx expo start --tunnel`.
+5. Create your admin account in the app: **Sign Up** -> enter the 6-digit code from your email.
+
+Push notifications do not work in Expo Go. Everything else works. Use a build (4.4) to test push.
+
+### 4.4 Push notifications and the APK
+1. `npx eas init` (writes `extra.eas.projectId` into `app.json`).
+2. Put your Firebase `google-services.json` in `securtap-app/`. It is git-ignored, and `app.config.js` picks it up
+   automatically (on EAS, upload it as the file variable `GOOGLE_SERVICES_JSON`; see BUILD.md step 3).
+3. Build with EAS (BUILD.md), or locally with `npx expo run:android` (needs Android Studio).
+
+### 4.5 Branding and the in-app user manual
+- Logos: `assets/Logo.png` (app icon) and `assets/Title_logo.png`. The app uses transparent copies
+  (`assets/logo-mark.png`, `assets/title-logo.png`) so they can change colour in dark mode. If you replace a logo,
+  replace its transparent copy too.
+- The manual in **Settings › User Manual** is generated from `USER_MANUAL.txt` in the repo root. After editing it, run
+  `npm run manual` in `securtap-app/` and reload the app. Never edit `src/content/userManual.js` by hand.
 
 ## 5. Google Forms (guest registration + complaints)
 One Apps Script builds **both** forms in your Google account and sends their answers to the API.
@@ -74,7 +110,7 @@ What happens:
 - **Guest registration** -> the guest appears in the app's Guests tab as "reserved", admins get a push, and the guest
   gets an email with their booking reference. No PIN is created automatically: an admin approves the guest and
   generates the PIN in the app.
-- **Complaints** -> the complaint appears in the app under More > Complaints, admins get a push ("Urgent complaint" for
+- **Complaints** -> the complaint appears in the app under Settings › Complaints (and Guests › Complaints), admins get a push ("Urgent complaint" for
   high urgency), it shows in Recent Activities, and the guest gets an email with a reference number.
 - **PIN at check-in time:** every 5 minutes the script asks the server which guests' check-in time has arrived
   (the PIN goes out 5 to 10 minutes before check-in; `PIN_SEND_MINUTES_BEFORE`, default 5). The server creates a new PIN on the guest's lock(s), valid
