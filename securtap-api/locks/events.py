@@ -464,8 +464,14 @@ def sync_all(debug=False):
 def purge_expired_guests():
     """Delete checked-out guest records whose retention period has ended."""
     try:
-        deleted, _ = Guest.objects.filter(deletion_scheduled_at__isnull=False,
-                                          deletion_scheduled_at__lte=datetime.now(timezone.utc)).delete()
+        expired = Guest.objects.filter(deletion_scheduled_at__isnull=False,
+                                       deletion_scheduled_at__lte=datetime.now(timezone.utc))
+        from .payments import delete_receipts
+        delete_receipts(expired.values_list("id", flat=True))
+        deleted, _ = expired.delete()
+        # Receipts whose guest was removed some other way.
+        from .models import PaymentReceipt
+        PaymentReceipt.objects.exclude(guest_id__in=Guest.objects.values("id")).delete()
         return deleted
     except Exception:
         logger.exception("Purging expired guests failed")

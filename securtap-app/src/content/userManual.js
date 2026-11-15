@@ -1210,7 +1210,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "3.",
         "level": 0,
-        "text": "The guest taps \"I have paid: send my receipt\" in the email and enters the GCash reference number (and a screenshot, if your form has the upload question)."
+        "text": "The guest taps \"I have paid: send my receipt\" in the email, enters the GCash reference number and uploads a screenshot of the GCash receipt (if your form has the upload question, see below). Google asks the guest to sign in to a Google account before uploading."
       },
       {
         "type": "item",
@@ -1238,7 +1238,13 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "\"View receipt\": opens the screenshot (sign in to the owner's Google account)."
+        "text": "The receipt screenshot itself, right in the payment box. Tap it to see it full screen (with \"Open original in Google Drive\" at the bottom). Only you, the property owner, can see it."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "\"View receipt (Drive)\": shown instead for older receipts or files the app cannot display (PDF, HEIC). It opens in Google Drive; sign in to the owner's Google account."
       },
       {
         "type": "item",
@@ -1249,6 +1255,38 @@ export const MANUAL = [
       {
         "type": "text",
         "text": "Always check the reference number in your own GCash transaction history."
+      },
+      {
+        "type": "heading",
+        "text": "ADDING THE SCREENSHOT UPLOAD TO THE PAYMENT FORM (ONCE)"
+      },
+      {
+        "type": "text",
+        "text": "Google does not let the setup script add upload questions, so add it by hand:"
+      },
+      {
+        "type": "item",
+        "marker": "1.",
+        "level": 0,
+        "text": "Open the \"GCash Payment Proof\" form's edit link (from the setupForms log)."
+      },
+      {
+        "type": "item",
+        "marker": "2.",
+        "level": 0,
+        "text": "Add question > \"File upload\". Title it exactly: Screenshot of receipt"
+      },
+      {
+        "type": "item",
+        "marker": "3.",
+        "level": 0,
+        "text": "Leave \"Required\" off. Set: Allow only specific file types = Image, Maximum number of files = 1, Maximum file size = 10 MB."
+      },
+      {
+        "type": "item",
+        "marker": "4.",
+        "level": 0,
+        "text": "Done. New screenshots appear in the app automatically. They are also kept in your Google Drive, and deleted from SecurTap together with the guest record (data retention)."
       }
     ]
   },
@@ -1518,7 +1556,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Opened from the GCash email (booking reference and email already filled in). Guest enters the GCash reference number and optional screenshot."
+        "text": "Opened from the GCash email (booking reference and email already filled in). Guest enters the GCash reference number and can upload a screenshot of the receipt (needs a Google sign-in)."
       },
       {
         "type": "heading",
@@ -1564,7 +1602,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "4.",
         "level": 0,
-        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render), PROPERTY_ID (from the app). Optional: PROPERTY_NAME, GCASH_QR (Drive link of the QR image), GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK). Optional: add a \"File upload\" question titled \"Screenshot of receipt\" to the payment form."
+        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render), PROPERTY_ID (from the app). Optional: PROPERTY_NAME, GCASH_QR (Drive link of the QR image), GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK). Optional: add a \"File upload\" question titled \"Screenshot of receipt\" to the payment form (section 10), so receipts show in the app."
       },
       {
         "type": "item",
@@ -1972,7 +2010,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Receipt screenshots are stored in the owner's Google Drive and open only for the owner."
+        "text": "Receipt screenshots are stored in the owner's Google Drive and a private copy on the SecurTap server, so the owner can view them in the app. Only the property owner can open them, and they are deleted with the guest record."
       },
       {
         "type": "item",
@@ -2050,6 +2088,11 @@ export const MANUAL = [
         "type": "row",
         "term": "Mark payment",
         "desc": "GUESTS > guest > Mark paid / Mark unpaid"
+      },
+      {
+        "type": "row",
+        "term": "View GCash receipt",
+        "desc": "GUESTS > guest > Payment > tap the screenshot"
       },
       {
         "type": "row",

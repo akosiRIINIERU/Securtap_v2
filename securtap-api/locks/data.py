@@ -75,6 +75,11 @@ def _check_complaint(user, row):
         raise ApiError("Status must be open, in_progress or resolved.", 400)
 
 
+def _delete_guest_children(queryset):
+    from .payments import delete_receipts
+    delete_receipts(queryset.values_list("id", flat=True))
+
+
 def _delete_lock_children(queryset):
     LockPasscode.objects.filter(lock_id__in=list(queryset.values_list("id", flat=True))).delete()
 
@@ -107,8 +112,9 @@ TABLES = {
         Guest, ALL_OPS,
         scope=lambda u: Q(property_id__in=owned_property_ids(u)) | Q(created_by=u.id),
         forced=lambda u: {"created_by": u.id},
-        protected={"created_by"},
+        protected={"created_by", "payment_receipt_type"},
         check=_check_guest,
+        on_delete=_delete_guest_children,
     ),
     "complaints": Table(
         # Created only by the complaints form; admins update the status and notes.

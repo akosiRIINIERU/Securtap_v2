@@ -184,8 +184,10 @@ function setupForms() {
     Logger.log('GCash: add GCASH_QR (Drive link of your QR image) to Script properties, or GCash guests get no QR.');
   }
   if (!findItemOfType_(paymentForm, FormApp.ItemType.FILE_UPLOAD)) {
-    Logger.log('Optional: to also collect a receipt screenshot, open the payment form (edit link) > Add question >');
-    Logger.log('  "File upload", title "' + PAYMENT_Q.screenshot + '", not required. (Google requires guests to sign in for uploads.)');
+    Logger.log('Optional: to also collect a receipt screenshot (viewable in the app), open the payment form (edit link) >');
+    Logger.log('  Add question > "File upload", title exactly "' + PAYMENT_Q.screenshot + '", not required.');
+    Logger.log('  Settings: Allow only specific file types = Image, Maximum number of files = 1, Maximum file size = 10 MB.');
+    Logger.log('  (Google requires guests to sign in to a Google account to upload.)');
   }
 }
 
@@ -685,10 +687,13 @@ function tellGuestRegistrationFailed_(payload, reason) {
 function onPaymentSubmit(e) {
   var a = answersOf_(e);
   var proofUrl = null;
+  var receipt = null;
   var upload = a[PAYMENT_Q.screenshot];
   if (upload && upload.length) {
+    var fileId = Array.isArray(upload) ? upload[0] : upload;
     // Uploaded files land in your Drive; the link opens for you (the owner) only.
-    proofUrl = 'https://drive.google.com/file/d/' + (Array.isArray(upload) ? upload[0] : upload) + '/view';
+    proofUrl = 'https://drive.google.com/file/d/' + fileId + '/view';
+    receipt = receiptForApp_(fileId);
   }
   var payload = {
     propertyId: setting_('PROPERTY_ID'),
@@ -697,7 +702,8 @@ function onPaymentSubmit(e) {
     referenceNumber: String(a[PAYMENT_Q.reference] || '').trim(),
     amount: a[PAYMENT_Q.amount] || null,
     note: a[PAYMENT_Q.note] || null,
-    proofUrl: proofUrl
+    proofUrl: proofUrl,
+    receipt: receipt
   };
   var result = post_('/api/payment-proof/', payload, 'GCash payment proof for ' + payload.bookingReference);
   if (!result) {
@@ -713,6 +719,35 @@ function onPaymentSubmit(e) {
     'Reference number: ' + payload.referenceNumber + '\n\n' +
     'Your booking is marked as paid. Your door PIN will be emailed a few minutes before your check-in time.\n\n' +
     setting_('PROPERTY_NAME'));
+}
+
+// Copies the uploaded screenshot (from your Drive) to SecurTap, so you can view it in the
+// app under Guests > guest > Payment. Images only (JPG, PNG, WEBP, GIF), up to 10 MB;
+// other files (PDF, HEIC) keep just the Drive link.
+var RECEIPT_TYPES_ = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+var RECEIPT_MAX_BYTES_ = 10 * 1024 * 1024;
+
+function receiptForApp_(fileId) {
+  try {
+    var file = DriveApp.getFileById(fileId);
+    var type = String(file.getMimeType() || '').toLowerCase();
+    if (RECEIPT_TYPES_.indexOf(type) === -1) {
+      console.log('Receipt ' + file.getName() + ' is ' + type + ': only the Drive link is sent.');
+      return null;
+    }
+    if (file.getSize() > RECEIPT_MAX_BYTES_) {
+      console.log('Receipt ' + file.getName() + ' is larger than 10 MB: only the Drive link is sent.');
+      return null;
+    }
+    return {
+      contentType: type,
+      name: file.getName(),
+      data: Utilities.base64Encode(file.getBlob().getBytes())
+    };
+  } catch (err) {
+    console.error('Could not read the receipt screenshot from Drive: ' + err);
+    return null;
+  }
 }
 
 function onComplaintSubmit(e) {

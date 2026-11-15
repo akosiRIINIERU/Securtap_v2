@@ -139,9 +139,13 @@ What happens:
 - **Payment:** the guest form asks for the mode of payment (face to face cash, or GCash). GCash guests get an email
   with your QR code (Script property `GCASH_QR` = Drive share link of the image, plus optional `GCASH_NAME`,
   `GCASH_NUMBER`, `PAYMENT_INSTRUCTIONS`) and a pre-filled link to the **GCash Payment Proof** form. When they send
-  their GCash reference number, the booking is marked **paid** in the app (you can still mark it unpaid). For
-  screenshots, add a "File upload" question titled `Screenshot of receipt` to the payment form yourself (Apps Script
-  cannot create upload questions; guests must sign in to Google to upload).
+  their GCash reference number, the booking is marked **paid** in the app (you can still mark it unpaid).
+  - **Receipt screenshots:** add a "File upload" question titled exactly `Screenshot of receipt` to the payment form
+    yourself (Apps Script cannot create upload questions). Set it to images only, 1 file, 10 MB. Guests must sign in
+    to Google to upload.
+  - The script copies each uploaded image (JPG, PNG, WEBP or GIF, up to 10 MB) to the server, and the owner sees it in
+    the app under **Guests › guest › Payment**. Other files (PDF, HEIC) only get the Drive link.
+  - **Paste the new `Code.gs`** for this to work.
 - **Cancel Booking:** a reserved guest (not checked in yet) can be cancelled in the app. Any PIN already emailed is
   deleted from the lock, the guest moves to Past Guests, and the record is deleted after the retention period.
 - Guests pick a check-in/check-out **date** (calendar) and a **time** from a 12-hour dropdown (12:00 AM to 11:30 PM,

@@ -162,7 +162,7 @@ const handleForgotPassword = async () => {
   return (
     <AuthScreen
       title="Welcome back"
-      subtitle="Sign in to manage your properties, locks and guests."
+      subtitle="Login"
       footer={
         <SwitchRow
           label="Don't have an account?"
@@ -219,10 +219,6 @@ const handleForgotPassword = async () => {
         loading={loading}
         disabled={forgotLoading}
       />
-
-      <InfoNote icon="shield-checkmark-outline">
-        New accounts and password resets are confirmed with a 6-digit code sent to your email.
-      </InfoNote>
     </AuthScreen>
   );
 }

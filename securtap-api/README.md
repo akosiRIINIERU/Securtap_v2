@@ -85,3 +85,10 @@ start is rounded down and the end rounded up) and chooses the digits, so they di
 early: `pin_revoke` and `pin_modify` refuse them, and cancelling or checking out reports that they keep working until
 they expire. Turn the fallback off with `OFFLINE_PIN_FALLBACK=false`. Guests with no PIN at all stay in `problems`
 and are retried on the next call.
+
+### GCash receipts
+The payment form's script posts `/api/payment-proof/` with an optional
+`"receipt": {"contentType": "image/png", "name": "...", "data": "<base64>"}` (JPG, PNG, WEBP or GIF, up to
+`RECEIPT_MAX_BYTES`, default 10 MB). It is stored in `payment_receipts`, and `guests.payment_receipt_type` is set.
+The owner's app loads it with `GET /api/guests/<guest id>/receipt/` (header `Authorization: Bearer <token>`). Other
+users get 404. Receipts are deleted together with the guest (in-app delete or data retention).

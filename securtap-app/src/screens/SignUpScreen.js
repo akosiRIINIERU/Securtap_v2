@@ -163,7 +163,7 @@ export default function SignUpScreen({
       <AuthField
         label="Full Name"
         icon="person-outline"
-        placeholder="Juan Dela Cruz"
+        placeholder="RenRen Paalam"
         value={fullName}
         onChangeText={setFullName}
         autoCapitalize="words"
@@ -222,7 +222,7 @@ export default function SignUpScreen({
       />
 
       <InfoNote icon="mail-unread-outline">
-        We'll email you a 6-digit code. Enter it on the next screen to verify your address.
+        We'll send a 6-digit code to your email on the next step to verify your account.
       </InfoNote>
     </AuthScreen>
   );

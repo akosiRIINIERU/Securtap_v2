@@ -530,20 +530,36 @@ The guest form asks for the mode of payment:
        code (and account name / number if set).
     2. The guest pays in the GCash app (scan the QR, or save it and use
        Pay QR > Upload QR).
-    3. The guest taps "I have paid: send my receipt" in the email and enters the
-       GCash reference number (and a screenshot, if your form has the upload
-       question).
+    3. The guest taps "I have paid: send my receipt" in the email, enters the
+       GCash reference number and uploads a screenshot of the GCash receipt
+       (if your form has the upload question, see below). Google asks the
+       guest to sign in to a Google account before uploading.
     4. SecurTap marks the booking PAID, notifies you, and emails the guest a
        confirmation.
 
 In the guest's details, the payment box shows:
   - PAID (green) or PAYMENT PENDING (orange), and the payment method.
   - GCash reference number and when the proof was sent.
-  - "View receipt": opens the screenshot (sign in to the owner's Google account).
+  - The receipt screenshot itself, right in the payment box. Tap it to see it
+    full screen (with "Open original in Google Drive" at the bottom). Only you,
+    the property owner, can see it.
+  - "View receipt (Drive)": shown instead for older receipts or files the app
+    cannot display (PDF, HEIC). It opens in Google Drive; sign in to the
+    owner's Google account.
   - "Mark paid" / "Mark unpaid": change it yourself, for example after receiving
     cash, or if a GCash receipt turns out to be wrong.
 
 Always check the reference number in your own GCash transaction history.
+
+ADDING THE SCREENSHOT UPLOAD TO THE PAYMENT FORM (ONCE)
+  Google does not let the setup script add upload questions, so add it by hand:
+  1. Open the "GCash Payment Proof" form's edit link (from the setupForms log).
+  2. Add question > "File upload". Title it exactly: Screenshot of receipt
+  3. Leave "Required" off. Set: Allow only specific file types = Image,
+     Maximum number of files = 1, Maximum file size = 10 MB.
+  4. Done. New screenshots appear in the app automatically. They are also
+     kept in your Google Drive, and deleted from SecurTap together with the
+     guest record (data retention).
 
 
 ===============================================================================
@@ -681,7 +697,8 @@ Share these links with guests (your administrator gets them from the setup log):
 
   3. GCASH PAYMENT PROOF FORM
      Opened from the GCash email (booking reference and email already filled
-     in). Guest enters the GCash reference number and optional screenshot.
+     in). Guest enters the GCash reference number and can upload a screenshot
+     of the receipt (needs a Google sign-in).
 
   4. COMPLAINTS FORM
      Name, email, booking reference, room, category, urgency, date, description.
@@ -718,7 +735,7 @@ and publishing the app). Summary:
      Run "setupForms" (copy the form links from the log), then "checkSetup"
      (all lines should say OK).
      Optional: add a "File upload" question titled "Screenshot of receipt" to
-     the payment form.
+     the payment form (section 10), so receipts show in the app.
   5. APP: build the Android APK with EAS (BUILD.md, "preview" profile) and give
      users the install link (section 3).
 
@@ -903,8 +920,10 @@ NOTIFICATIONS
   - Guest records are deleted automatically after the retention period
     (default 3 years after check-out or cancellation).
   - PINs are never shown in notifications or activity history.
-  - Receipt screenshots are stored in the owner's Google Drive and open only for
-    the owner.
+  - Receipt screenshots are stored in the owner's Google Drive and a private
+    copy on the SecurTap server, so the owner can view them in the app. Only
+    the property owner can open them, and they are deleted with the guest
+    record.
   - Do not share your SecurTap password. Use "Log Out" (bottom of SETTINGS) on shared
     phones.
 
@@ -928,6 +947,7 @@ NOTIFICATIONS
   Check out / early ......... GUESTS > guest > Check Out / Check Out Early
   Cancel a booking .......... GUESTS > guest > Cancel Booking
   Mark payment .............. GUESTS > guest > Mark paid / Mark unpaid
+  View GCash receipt ........ GUESTS > guest > Payment > tap the screenshot
   View complaints ........... GUESTS > Complaints, or SETTINGS > Complaints
   View entry logs ........... SETTINGS > Entry Logs
   Clear activities .......... HOME > Recent Activities > Clear

@@ -139,6 +139,7 @@ erDiagram
         text payment_reference
         text payment_proof_url
         timestamptz payment_submitted_at
+        text payment_receipt_type "set when a screenshot is stored"
         timestamptz pin_sent_at
         timestamptz offline_warning_sent_at
         text notes
@@ -237,6 +238,7 @@ erDiagram
 | `app_notifications`, `admin_push_tokens` | In-app notifications and the phone tokens used for push |
 | `admin_settings` | Settings for each owner (data retention, cleared activities) |
 | `complaints` | Guest complaints from the complaints form |
+| `payment_receipts` | GCash receipt screenshots (one per guest: `guest_id`, `content_type`, `size`, binary `data`). Never exposed through `/api/data/`; served only to the property owner by `GET /api/guests/<id>/receipt/`, and deleted with the guest |
 
 ## Joining tables in SQL
 

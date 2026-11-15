@@ -120,6 +120,10 @@ AUTO_CHECKOUT_GRACE_MINUTES = env_int("AUTO_CHECKOUT_GRACE_MINUTES", 30)  # afte
 # If a guest's lock is offline when their check-in PIN is due, ask Tuya for an offline PIN
 # instead (the lock checks it without internet). Needs a lock model that supports it.
 OFFLINE_PIN_FALLBACK = os.environ.get("OFFLINE_PIN_FALLBACK", "true").lower() != "false"
+# GCash receipt screenshots stored for viewing in the app (bytes; Google Forms allows up to 10 MB).
+RECEIPT_MAX_BYTES = env_int("RECEIPT_MAX_BYTES", 10 * 1024 * 1024)
+# The payment form sends the screenshot base64-encoded (about 4/3 of its size) in one JSON body.
+DATA_UPLOAD_MAX_MEMORY_SIZE = RECEIPT_MAX_BYTES * 4 // 3 + 1024 * 1024
 # Warn the owner when a guest's lock is offline this many hours before check-in (0 = off).
 OFFLINE_CHECKIN_WARN_HOURS = env_int("OFFLINE_CHECKIN_WARN_HOURS", 3)
 

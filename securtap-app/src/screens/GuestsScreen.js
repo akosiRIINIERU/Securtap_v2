@@ -32,6 +32,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { PageTitle } from '../components/PageTitle';
 import { ComplaintsList } from './ComplaintsScreen';
+import ReceiptViewer from '../components/ReceiptViewer';
 
 // Months to keep a checked-out guest's record before it is deleted.
 // 36 months (3 years) is the default.
@@ -1306,14 +1307,17 @@ export default function GuestsScreen() {
                       GCash QR code emailed. Waiting for the guest's receipt.
                     </Text>
                   ) : null}
+                  {/* Receipt screenshot, shown right here (stored privately on the server). */}
+                  <ReceiptViewer guest={item} />
                   <View style={styles.paymentActions}>
-                    {item.payment_proof_url ? (
+                    {item.payment_proof_url && !item.payment_receipt_type ? (
+                      // Older receipts, or files the app cannot show (PDF): open in Google Drive.
                       <Pressable
                         style={styles.paymentAction}
                         onPress={() => Linking.openURL(item.payment_proof_url)}
                       >
                         <Ionicons name="image-outline" size={16} color={colors.primary} />
-                        <Text style={styles.paymentActionText}>View receipt</Text>
+                        <Text style={styles.paymentActionText}>View receipt (Drive)</Text>
                       </Pressable>
                     ) : null}
                     <Pressable style={styles.paymentAction} onPress={() => togglePaid(item)}>
