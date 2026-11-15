@@ -153,6 +153,7 @@ function batteryInfo(level) {
 export default function LockManagementScreen() {
   const { colors } = useTheme();
 
+  const [showTech, setShowTech] = useState(false);
   const [locks, setLocks] = useState([]);
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -286,6 +287,9 @@ export default function LockManagementScreen() {
             // true / false from Tuya, or null when Tuya could not say (never "online" by default).
             online: typeof result?.online === 'boolean' ? result.online : null,
             checked_at: Date.now(),
+            // What the lock itself reported (shown under "Technical details" to diagnose
+            // locks whose battery / lock state codes are unusual).
+            raw_status: Array.isArray(result?.status) ? result.status : item.raw_status,
           }
         : item;
 
@@ -902,6 +906,35 @@ Enter it on the lock keypad.`,
                 </Text>
               ) : null}
 
+              {/* What the lock reports, for troubleshooting (battery "--", wrong Locked/Unlocked) */}
+              <TouchableOpacity
+                onPress={() => setShowTech((v) => !v)}
+                style={styles.techToggle}
+                accessibilityRole="button"
+              >
+                <Ionicons name={showTech ? 'chevron-up' : 'code-slash-outline'} size={16} color={colors.secondaryText} />
+                <Text style={[styles.techToggleText, { color: colors.secondaryText }]}>
+                  {showTech ? 'Hide technical details' : 'Technical details (for troubleshooting)'}
+                </Text>
+              </TouchableOpacity>
+              {showTech ? (
+                <View style={[styles.techBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Text selectable style={[styles.techText, { color: colors.text }]}>
+                    {`Device ID: ${selectedLock?.device_id || selectedLock?.tuya_device_id || '-'}\n` +
+                      `Online (Tuya): ${selectedLock?.online === true ? 'yes' : selectedLock?.online === false ? 'no' : 'not reported'}\n` +
+                      `Shown state: ${selectedLock?.status || '-'}\n` +
+                      `Battery: ${selectedLock?.battery_level ?? 'not reported'}\n\n` +
+                      'Lock status codes:\n' +
+                      ((selectedLock?.raw_status || []).length
+                        ? selectedLock.raw_status.map((st) => `${st?.code} = ${JSON.stringify(st?.value)}`).join('\n')
+                        : 'none yet. Tap Refresh above (touch the keypad first to wake the lock).')}
+                  </Text>
+                  <Text style={[styles.techHint, { color: colors.secondaryText }]}>
+                    Take a screenshot of this to get help with the battery or Locked/Unlocked display.
+                  </Text>
+                </View>
+              ) : null}
+
               {/* Current PIN, shown big */}
               {(() => {
                 const current = activePins[0];
@@ -1343,6 +1376,11 @@ const styles = StyleSheet.create({
   helpText: { fontSize: 14, lineHeight: 20, marginBottom: 10 },
 
   tileRow: { flexDirection: 'row', gap: 10 },
+  techToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, paddingVertical: 6 },
+  techToggleText: { fontSize: 13, fontWeight: '600' },
+  techBox: { borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 4 },
+  techText: { fontSize: 12, lineHeight: 18, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+  techHint: { fontSize: 12, marginTop: 8 },
   connDot: { width: 8, height: 8, borderRadius: 4 },
   offlineHint: { color: '#DC2626', fontSize: 12, lineHeight: 17, marginTop: 8, fontWeight: '600' },
   connBanner: {

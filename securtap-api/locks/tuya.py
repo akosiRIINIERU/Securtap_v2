@@ -201,7 +201,8 @@ def get_device_status(device_id, access_token):
 # Different lock models report battery under different status codes.
 BATTERY_CODES = (
     "residual_electricity", "battery_percentage", "battery_value", "va_battery",
-    "battery_level", "battery", "battery_state",
+    "battery_level", "battery", "battery_percent", "electricity_left", "residual_power",
+    "battery_power", "battery_state",
 )
 
 
@@ -214,6 +215,8 @@ def battery_level(status):
     """Battery percent from a status list. Locks that only report low/middle/high get an estimate."""
     values = _status_map(status)
     raw = next((values[c] for c in BATTERY_CODES if c in values), None)
+    if isinstance(raw, str) and raw.strip().isdigit():
+        raw = int(raw.strip())  # some locks send the percentage as text
     if isinstance(raw, (int, float)) and not isinstance(raw, bool) and 0 <= raw <= 100:
         return round(raw)
     return {

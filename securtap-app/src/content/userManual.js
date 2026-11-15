@@ -1882,6 +1882,36 @@ export const MANUAL = [
       },
       {
         "type": "row",
+        "term": "Any PIN / fingerprint opens",
+        "desc": "The lock is in factory mode (after a reset"
+      },
+      {
+        "type": "row",
+        "term": "the door",
+        "desc": "no administrator is set, so it accepts anything) or in Passage / Normally-open mode. Set the admin code / fingerprint on the keypad (see the lock's manual) and turn Passage mode off in Smart Life. SecurTap cannot change this: the lock checks PINs."
+      },
+      {
+        "type": "row",
+        "term": "Door takes long to relock",
+        "desc": "That is the lock's Auto-lock time (Smart Life > lock > Settings). The app shows \"Unlocked\" for about 30 seconds after an unlock, then the lock's own state."
+      },
+      {
+        "type": "row",
+        "term": "Battery shows \"--\" or Locked /",
+        "desc": "Open the lock > Technical details > Refresh,"
+      },
+      {
+        "type": "row",
+        "term": "Unlocked looks wrong",
+        "desc": "and send a screenshot to your SecurTap administrator (Settings > Contact Us)."
+      },
+      {
+        "type": "row",
+        "term": "Lock was reset / re-paired",
+        "desc": "It has a new Device ID: remove the old lock in SecurTap and add it again (section 7-F)."
+      },
+      {
+        "type": "row",
         "term": "Lock shows offline",
         "desc": "Touch the keypad; check the lock's Wi-Fi / gateway and batteries (section 17)."
       },

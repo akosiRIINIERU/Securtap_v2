@@ -859,6 +859,22 @@ SIGN-UP / LOGIN
                                    the server answers. Tap it to check again.
 
 LOCKS
+  Any PIN / fingerprint opens      The lock is in factory mode (after a reset
+  the door                         no administrator is set, so it accepts
+                                   anything) or in Passage / Normally-open
+                                   mode. Set the admin code / fingerprint on
+                                   the keypad (see the lock's manual) and turn
+                                   Passage mode off in Smart Life. SecurTap
+                                   cannot change this: the lock checks PINs.
+  Door takes long to relock        That is the lock's Auto-lock time (Smart
+                                   Life > lock > Settings). The app shows
+                                   "Unlocked" for about 30 seconds after an
+                                   unlock, then the lock's own state.
+  Battery shows "--" or Locked /   Open the lock > Technical details > Refresh,
+  Unlocked looks wrong             and send a screenshot to your SecurTap
+                                   administrator (Settings > Contact Us).
+  Lock was reset / re-paired       It has a new Device ID: remove the old lock
+                                   in SecurTap and add it again (section 7-F).
   Lock shows offline               Touch the keypad; check the lock's Wi-Fi /
                                    gateway and batteries (section 17).
   Router replaced, lock offline    Set the new router's Wi-Fi name and
