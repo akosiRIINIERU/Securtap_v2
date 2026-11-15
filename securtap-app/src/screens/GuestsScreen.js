@@ -30,6 +30,7 @@ import {
 } from '../lib/api';
 
 import { useTheme } from '../context/ThemeContext';
+import { PageTitle } from '../components/PageTitle';
 import { ComplaintsList } from './ComplaintsScreen';
 
 // Months to keep a checked-out guest's record before it is deleted.
@@ -2292,9 +2293,7 @@ export default function GuestsScreen() {
       <View style={styles.header}>
 
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>
-            Guests
-          </Text>
+          <PageTitle>GUESTS</PageTitle>
 
           <Text style={styles.subtitle}>
             Manage guest bookings and stays

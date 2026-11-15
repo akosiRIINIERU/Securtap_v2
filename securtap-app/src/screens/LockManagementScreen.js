@@ -25,6 +25,7 @@ import {
 import { invokeTuyaLock } from '../lib/tuya';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 import { useTheme } from '../context/ThemeContext';
+import { PageTitle } from '../components/PageTitle';
 import { APP_NAME, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
 
 const LOCK_COLUMNS = [
@@ -606,9 +607,7 @@ Enter it on the lock keypad.`,
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={[styles.title, { color: colors.text }]}>
-          Smart Lock
-        </Text>
+        <PageTitle>LOCK</PageTitle>
 
         <Text
           style={[

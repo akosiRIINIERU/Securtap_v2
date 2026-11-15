@@ -5,7 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import LoginScreen from './src/screens/LoginScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
@@ -18,19 +18,20 @@ import NetworkStatus from './src/components/NetworkStatus';
 import SignUpScreen from './src/screens/SignUpScreen';
 import EntryLogsScreen from './src/screens/EntryLogsScreen';
 import ComplaintsScreen from './src/screens/ComplaintsScreen';
+import AboutUsScreen from './src/screens/AboutUsScreen';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import AppLock from './src/components/AppLock';
 import { api } from './src/lib/api';
 import { registerForPush, unregisterPush } from './src/lib/notifications';
 import { APP_NAME } from './src/constants';
 import { LogoMark, TitleLogo } from './src/components/BrandLogo';
+import { PageTitle } from './src/components/PageTitle';
 
 const Tab = createBottomTabNavigator();
 
+// Entry Logs and Complaints now live inside Settings.
 const MORE_ITEMS = [
-  { route: 'EntryLogs', icon: 'document-text-outline', title: 'Entry Logs', text: 'Every door event: unlocks, denied attempts, alerts' },
-  { route: 'Complaints', icon: 'chatbox-ellipses-outline', title: 'Complaints', text: 'Guest concerns from the complaints form' },
-  { route: 'Settings', icon: 'settings-outline', title: 'Settings', text: 'Profile, app lock, notifications, data retention, theme' },
+  { route: 'Settings', icon: 'settings-outline', title: 'Settings', text: 'Profile, entry logs, complaints, security, theme, about us' },
 ];
 
 const MoreStack = createNativeStackNavigator();
@@ -45,11 +46,10 @@ function MoreMenuScreen({ navigation, onLogout }) {
     ]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background, padding: 20 }}>
-      <TitleLogo width={150} style={{ marginTop: 8, marginBottom: 18 }} />
-      <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text }}>More</Text>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background, padding: 20 }}>
+      <PageTitle style={{ marginTop: 8 }}>MORE</PageTitle>
       <Text style={{ fontSize: 15, color: colors.secondaryText, marginTop: 4, marginBottom: 20 }}>
-        Logs, complaints and account settings
+        Settings and account
       </Text>
       {MORE_ITEMS.map((item) => (
         <TouchableOpacity
@@ -87,7 +87,7 @@ function MoreMenuScreen({ navigation, onLogout }) {
         <Ionicons name="log-out-outline" size={21} color={colors.danger} />
         <Text style={{ color: colors.danger, fontSize: 16, fontWeight: '800' }}>Log Out</Text>
       </TouchableOpacity>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -133,9 +133,8 @@ function MainAppTabs({ onLogout }) {
             </MoreStack.Screen>
             <MoreStack.Screen name="EntryLogs" component={EntryLogsScreen} />
             <MoreStack.Screen name="Complaints" component={ComplaintsScreen} />
-            <MoreStack.Screen name="Settings">
-              {() => <SettingsScreen onLogout={onLogout} />}
-            </MoreStack.Screen>
+            <MoreStack.Screen name="Settings" component={SettingsScreen} />
+            <MoreStack.Screen name="AboutUs" component={AboutUsScreen} />
           </MoreStack.Navigator>
         )}
       </Tab.Screen>

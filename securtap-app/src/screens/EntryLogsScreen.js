@@ -19,6 +19,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { BackButton, PageTitle } from '../components/PageTitle';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -115,7 +116,7 @@ function timeText(date) {
   return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
-export default function EntryLogsScreen() {
+export default function EntryLogsScreen({ navigation }) {
   const { colors } = useTheme();
   const s = useMemo(() => styles(colors), [colors]);
 
@@ -336,7 +337,8 @@ export default function EntryLogsScreen() {
         ListHeaderComponent={
           <View>
             <View style={s.titleRow}>
-              <Text style={[s.title, { flex: 1 }]}>Entry Logs</Text>
+              {navigation?.canGoBack?.() ? <BackButton onPress={() => navigation.goBack()} /> : null}
+              <PageTitle style={{ flex: 1 }}>ENTRY LOGS</PageTitle>
               {shownIds.length ? (
                 <TouchableOpacity style={s.clearBtn} onPress={clearShown} accessibilityLabel="Delete shown entries">
                   <Ionicons name="trash-outline" size={16} color={colors.danger} />
@@ -471,7 +473,7 @@ const styles = (c) =>
     screen: { flex: 1, backgroundColor: c.background },
     list: { padding: 16, paddingBottom: 110 },
     title: { fontSize: 30, fontWeight: '800', color: c.text, marginTop: 4 },
-    titleRow: { flexDirection: 'row', alignItems: 'center' },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
     clearBtn: {
       flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 36,
       borderRadius: 18, borderWidth: 1, borderColor: c.danger, backgroundColor: c.dangerSoft, marginTop: 4,

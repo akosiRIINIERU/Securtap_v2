@@ -20,7 +20,7 @@ import {
   api,
   getErrorMessage,
 } from '../lib/api';
-import { LogoMark, TitleLogo } from '../components/BrandLogo';
+import { PageTitle } from '../components/PageTitle';
 import { useTheme } from '../context/ThemeContext';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 
@@ -408,16 +408,11 @@ export default function DashboardScreen() {
       >
 
         <View style={styles.header}>
-          <View style={styles.brandRow}>
-            <View style={styles.brandMark}>
-              <LogoMark size={34} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <TitleLogo width={168} />
-              <Text style={styles.welcomeSub}>
-                Property lock overview
-              </Text>
-            </View>
+          <View style={{ flex: 1 }}>
+            <PageTitle>DASHBOARD</PageTitle>
+            <Text style={styles.welcomeSub}>
+              Property lock overview
+            </Text>
           </View>
         </View>
 
@@ -736,28 +731,11 @@ const makeStyles = (c) => StyleSheet.create({
     alignItems: 'center',
   },
 
-  brandRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-
-  brandMark: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: c.card,
-    borderWidth: 1,
-    borderColor: c.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
   welcomeSub: {
     fontSize: 14,
     color: c.secondaryText,
-    marginTop: 6,
+    marginTop: 4,
   },
 
   notificationButton: {

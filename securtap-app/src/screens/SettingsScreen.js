@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -23,8 +23,9 @@ import Constants from 'expo-constants';
 import { registerForPush, unregisterPush } from '../lib/notifications';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
-import { APP_NAME, API_BASE_URL } from '../constants';
+import { APP_NAME } from '../constants';
 import { APP_LOCK_KEY } from '../components/AppLock';
+import { PageTitleRow } from '../components/PageTitle';
 
 const NOTIFICATIONS_KEY = '@securtap_notifications';
 const THEMES = [
@@ -49,7 +50,7 @@ function retentionLabel(months) {
   return months % 12 === 0 ? `${months / 12} years` : `${months} months`;
 }
 
-export default function SettingsScreen({ onLogout }) {
+export default function SettingsScreen({ navigation }) {
   const { colors, themeMode, setThemeMode } = useTheme();
   const s = styles(colors);
 
@@ -57,7 +58,6 @@ export default function SettingsScreen({ onLogout }) {
   const [fullName, setFullName] = useState('');
   const [notifications, setNotifications] = useState(true);
   const [appLock, setAppLock] = useState(false);
-  const [server, setServer] = useState({ state: 'checking' });
   const [retention, setRetention] = useState(36);
   const [retentionModal, setRetentionModal] = useState(false);
 
@@ -96,24 +96,6 @@ export default function SettingsScreen({ onLogout }) {
       }
     })();
   }, []);
-
-  const checkServer = useCallback(async () => {
-    setServer({ state: 'checking' });
-    const started = Date.now();
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 60000);
-      const res = await fetch(`${API_BASE_URL}/api/health/`, { signal: controller.signal });
-      clearTimeout(timer);
-      setServer(res.ok ? { state: 'online', ms: Date.now() - started } : { state: 'error', code: res.status });
-    } catch {
-      setServer({ state: 'offline' });
-    }
-  }, []);
-
-  useEffect(() => {
-    checkServer();
-  }, [checkServer]);
 
   // ---- actions ----------------------------------------------------------
 
@@ -226,15 +208,6 @@ export default function SettingsScreen({ onLogout }) {
     }
   };
 
-  const showPrivacy = () =>
-    Alert.alert(
-      'Privacy & data',
-      `${APP_NAME} stores accounts, properties, locks, guests, payments and door activity on the private ${APP_NAME} ` +
-        'server. API keys stay on the server, never in the app.\n\n' +
-        `Checked-out guest records are deleted automatically after ${retentionLabel(retention)} (Settings > Data retention). ` +
-        'Door PINs never appear in notifications or the activity history.'
-    );
-
   // ---- UI pieces --------------------------------------------------------
 
   const Row = ({ icon, tint, title, subtitle, right, onPress, last }) => (
@@ -254,20 +227,17 @@ export default function SettingsScreen({ onLogout }) {
     </Pressable>
   );
 
-  const serverText = {
-    checking: 'Checking…',
-    online: `Online${server.ms ? ` · ${server.ms} ms` : ''}`,
-    offline: 'Not reachable · check your internet',
-    error: `Error ${server.code || ''}`,
-  }[server.state];
-  const serverColor = { online: colors.success, checking: colors.muted }[server.state] || colors.danger;
-
   const initial = (fullName || user?.email || '?').trim().charAt(0).toUpperCase();
 
   return (
     <SafeAreaView style={s.screen}>
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-        <Text style={s.title}>Settings</Text>
+        <View style={s.titleWrap}>
+          <PageTitleRow
+            title="SETTINGS"
+            onBack={navigation?.canGoBack?.() ? () => navigation.goBack() : undefined}
+          />
+        </View>
 
         {/* Profile */}
         <Pressable style={s.profile} onPress={() => setProfileModal(true)} accessibilityRole="button">
@@ -280,6 +250,26 @@ export default function SettingsScreen({ onLogout }) {
           </View>
           <Ionicons name="create-outline" size={20} color={colors.secondaryText} />
         </Pressable>
+
+        {/* Records */}
+        <Text style={s.section}>RECORDS</Text>
+        <View style={s.card}>
+          <Row
+            icon="document-text-outline"
+            tint={colors.info}
+            title="Entry Logs"
+            subtitle="Every door event: unlocks, denied attempts, alerts"
+            onPress={() => navigation?.navigate('EntryLogs')}
+          />
+          <Row
+            icon="chatbox-ellipses-outline"
+            tint={colors.warning}
+            title="Complaints"
+            subtitle="Guest concerns from the complaints form"
+            onPress={() => navigation?.navigate('Complaints')}
+            last
+          />
+        </View>
 
         {/* Security */}
         <Text style={s.section}>SECURITY</Text>
@@ -361,23 +351,10 @@ export default function SettingsScreen({ onLogout }) {
         <Text style={s.section}>ABOUT</Text>
         <View style={s.card}>
           <Row
-            icon="cloud-outline"
-            tint={serverColor}
-            title="Server"
-            subtitle={serverText}
-            onPress={checkServer}
-            right={
-              server.state === 'checking'
-                ? <ActivityIndicator size="small" color={colors.muted} />
-                : <View style={[s.dot, { backgroundColor: serverColor }]} />
-            }
-          />
-          <Row icon="shield-checkmark-outline" tint={colors.success} title="Privacy & data" onPress={showPrivacy} />
-          <Row
             icon="information-circle-outline"
-            title={APP_NAME}
-            subtitle={`Version ${APP_VERSION} · Android`}
-            right={null}
+            title={`About Us`}
+            subtitle={`${APP_NAME} · Version ${APP_VERSION}`}
+            onPress={() => navigation?.navigate('AboutUs')}
             last
           />
         </View>
@@ -496,7 +473,7 @@ const styles = (c) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     content: { padding: 20, paddingBottom: 110 },
-    title: { fontSize: 30, fontWeight: '800', color: c.text, marginBottom: 16 },
+    titleWrap: { marginBottom: 18 },
 
     profile: {
       flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18,

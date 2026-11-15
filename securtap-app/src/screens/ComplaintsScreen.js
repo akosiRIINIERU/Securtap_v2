@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { PageTitleRow } from '../components/PageTitle';
 
 // Matches the categories in the complaints Google Form (server keys).
 const CATEGORY = {
@@ -66,13 +67,11 @@ export default function ComplaintsScreen({ navigation }) {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        {navigation?.canGoBack?.() ? (
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back}>
-            <Ionicons name="arrow-back" size={26} color={colors.text} />
-          </TouchableOpacity>
-        ) : null}
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Complaints</Text>
+          <PageTitleRow
+            title="COMPLAINTS"
+            onBack={navigation?.canGoBack?.() ? () => navigation.goBack() : undefined}
+          />
           <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
             From the guest complaints form
           </Text>

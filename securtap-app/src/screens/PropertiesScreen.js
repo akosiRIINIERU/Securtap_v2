@@ -18,6 +18,7 @@ import * as Clipboard from 'expo-clipboard';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
 import { APP_NAME } from '../constants';
+import { PageTitle } from '../components/PageTitle';
 
 // The property ID is needed for the Google Forms script (PROPERTY_ID).
 async function copyPropertyId(property) {
@@ -277,14 +278,7 @@ export default function PropertiesScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Text
-          style={[
-            styles.brandTitle,
-            { color: colors.text },
-          ]}
-        >
-          {APP_NAME.toUpperCase()}
-        </Text>
+        <PageTitle>PROPERTY</PageTitle>
 
         <Text
           style={[
@@ -632,12 +626,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingBottom: 100,
-  },
-
-  brandTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: 2,
   },
 
   welcomeSub: {
