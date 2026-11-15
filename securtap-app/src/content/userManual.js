@@ -773,6 +773,82 @@ export const MANUAL = [
         "marker": "•",
         "level": 0,
         "text": "Remove: removes the lock from SecurTap only. It does not unpair it from Smart Life / Tuya."
+      },
+      {
+        "type": "heading",
+        "text": "F. KEEPING LOCKS CONNECTED (WI-FI AND ROUTER CHANGES)"
+      },
+      {
+        "type": "text",
+        "text": "Your phone does NOT need to be on the same Wi-Fi as the lock. SecurTap reaches the lock through the SecurTap server and Tuya Cloud, so it works on any Wi-Fi or mobile data. Only the LOCK needs internet at the property."
+      },
+      {
+        "type": "text",
+        "text": "Clients and guests never need the Smart Life / Tuya app. Set the system up like this:"
+      },
+      {
+        "type": "item",
+        "marker": "1.",
+        "level": 0,
+        "text": "The owner (or installer) pairs each lock ONCE, at the property, on the property's Wi-Fi, with the owner's own Smart Life account (the one linked to the Tuya Cloud project, part B). Then add it in SecurTap (part D). From then on everyone uses SecurTap only."
+      },
+      {
+        "type": "item",
+        "marker": "2.",
+        "level": 0,
+        "text": "Use a Wi-Fi network for the locks that never changes: for example a separate 2.4 GHz network on the router named \"SecurTap-Locks\". Do not change its name or password."
+      },
+      {
+        "type": "item",
+        "marker": "3.",
+        "level": 0,
+        "text": "If you replace the router, give the new one EXACTLY the same Wi-Fi name and password (2.4 GHz). The locks reconnect by themselves: no pairing, no Smart Life, no changes in SecurTap."
+      },
+      {
+        "type": "item",
+        "marker": "4.",
+        "level": 0,
+        "text": "Best for new installations: locks that work with a Tuya gateway (hub), with the gateway plugged into the router by an Ethernet cable. The locks connect to the gateway instead of Wi-Fi, so a Wi-Fi change does not affect them at all. A new router only means plugging the gateway into it."
+      },
+      {
+        "type": "item",
+        "marker": "5.",
+        "level": 0,
+        "text": "Keep the router (and gateway) on a small UPS so brownouts do not take the locks offline (see section 17)."
+      },
+      {
+        "type": "heading",
+        "text": "IF A LOCK REALLY MUST MOVE TO A DIFFERENT WI-FI"
+      },
+      {
+        "type": "text",
+        "text": "(new Wi-Fi name or password, lock moved to another building)"
+      },
+      {
+        "type": "item",
+        "marker": "a.",
+        "level": 0,
+        "text": "The owner pairs the lock again in Smart Life on the new Wi-Fi (part A)."
+      },
+      {
+        "type": "item",
+        "marker": "b.",
+        "level": 0,
+        "text": "This gives the lock a NEW Device ID (part C)."
+      },
+      {
+        "type": "item",
+        "marker": "c.",
+        "level": 0,
+        "text": "In SecurTap: LOCK > Remove the old lock > Add Lock with the new Device ID. Then create new PINs for current guests (section 8)."
+      },
+      {
+        "type": "text",
+        "text": "The client does not have to do anything."
+      },
+      {
+        "type": "text",
+        "text": "Setting up Wi-Fi from inside SecurTap (without Smart Life) would need Tuya's paid app SDK and a different kind of app build, so it is not part of SecurTap. Steps 1-4 above give clients the same result."
       }
     ]
   },
@@ -1768,6 +1844,11 @@ export const MANUAL = [
       },
       {
         "type": "row",
+        "term": "Router replaced, lock offline",
+        "desc": "Set the new router's Wi-Fi name and password exactly as before (2.4 GHz). If that is not possible, re-pair the lock (section 7-F)."
+      },
+      {
+        "type": "row",
         "term": "Lock not in Tuya \"All Devices\"",
         "desc": "Link the Smart Life account (section 7-B) and use the same Smart Life account."
       },
@@ -1919,6 +2000,11 @@ export const MANUAL = [
         "type": "row",
         "term": "Pair a lock",
         "desc": "Smart Life > + > Add Device (section 7-A)"
+      },
+      {
+        "type": "row",
+        "term": "Lock on a new Wi-Fi",
+        "desc": "Re-pair, then Remove + Add Lock (section 7-F)"
       },
       {
         "type": "row",
