@@ -80,16 +80,33 @@ def _delete_guest_children(queryset):
     delete_receipts(queryset.values_list("id", flat=True))
 
 
+def _delete_property_children(queryset):
+    """Removing a property also removes its rooms and its locks (from SecurTap only; the
+    locks stay paired in Smart Life). Refused while guests are booked or staying, so nobody
+    loses access by accident. Past guest records are kept until their retention date."""
+    ids = list(queryset.values_list("id", flat=True))
+    current = Guest.objects.filter(property_id__in=ids, status__in=("reserved", "checked_in")).count()
+    if current:
+        raise ApiError(
+            f"This property has {current} current guest(s) (reserved or checked in). Check them out or "
+            "cancel their bookings first, then remove the property.", 400)
+    locks = SmartLock.objects.filter(property_id__in=ids)
+    _delete_lock_children(locks)
+    locks.delete()
+    PropertyUnit.objects.filter(property_id__in=ids).delete()
+
+
 def _delete_lock_children(queryset):
     LockPasscode.objects.filter(lock_id__in=list(queryset.values_list("id", flat=True))).delete()
 
 
 TABLES = {
     "properties": Table(
-        Property, {"select", "insert", "update"},
+        Property, {"select", "insert", "update", "delete"},
         scope=lambda u: Q(created_by=u.id) | Q(admin_id=u.id),
         forced=lambda u: {"created_by": u.id, "admin_id": u.id},
         protected={"created_by", "admin_id"},
+        on_delete=_delete_property_children,
     ),
     "property_units": Table(
         PropertyUnit, ALL_OPS,

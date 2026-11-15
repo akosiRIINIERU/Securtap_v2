@@ -255,6 +255,44 @@ export default function PropertiesScreen({ navigation }) {
     }
   };
 
+  // Removes the property with its rooms and its locks (from SecurTap only; the locks
+  // stay paired in Smart Life). The server refuses while guests are booked or staying.
+  const removeProperty = (property) => {
+    const label = property.property_name || property.name || 'this property';
+    Alert.alert(
+      'Remove property?',
+      `"${label}" will be removed from ${APP_NAME}, together with its rooms and its smart locks and their PINs.\n\n` +
+        'The locks stay paired in the Smart Life app. Past guest records are kept until their retention date. ' +
+        'If this property is used by your Google Forms (PROPERTY_ID), new registrations for it will fail.\n\n' +
+        'This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setAdding(true);
+              const { error } = await api.from('properties').delete().eq('id', property.id);
+              if (error) throw error;
+              if (editingProperty?.id === property.id) {
+                setEditingProperty(null);
+                setName(''); setAddress(''); setUnitNumber('');
+              }
+              await loadProperties();
+              Alert.alert('Property Removed', `"${label}" was removed.`);
+            } catch (error) {
+              console.error('Remove property error:', error);
+              Alert.alert('Unable to Remove Property', getErrorMessage(error));
+            } finally {
+              setAdding(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleCancelAdd = () => {
     if (adding) {
       return;
@@ -321,6 +359,15 @@ export default function PropertiesScreen({ navigation }) {
             <Text style={{ color: colors.secondaryText, fontSize: 12, marginBottom: 12 }}>Adding a unit here creates a new unit under this property. Leave blank if you only want to edit the property details.</Text>
             <TouchableOpacity style={[styles.primaryButton, adding && styles.disabledButton]} onPress={handleSaveProperty} disabled={adding}>
               {adding ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Save Changes</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.removeButton, adding && styles.disabledButton]}
+              onPress={() => removeProperty(editingProperty)}
+              disabled={adding}
+              accessibilityRole="button"
+            >
+              <Ionicons name="trash-outline" size={18} color="#b42318" />
+              <Text style={styles.removeButtonText}>Remove Property</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -543,6 +590,16 @@ export default function PropertiesScreen({ navigation }) {
                   </TouchableOpacity>
                 </View>
 
+                <TouchableOpacity
+                  onPress={() => removeProperty(property)}
+                  disabled={adding}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  style={styles.cardRemove}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${propertyName}`}
+                >
+                  <Ionicons name="trash-outline" size={20} color="#b42318" />
+                </TouchableOpacity>
                 <Ionicons
                   name="chevron-forward"
                   size={20}
@@ -558,6 +615,20 @@ export default function PropertiesScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  removeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#b42318',
+    backgroundColor: 'rgba(180,35,24,0.08)',
+    marginTop: 10,
+  },
+  removeButtonText: { color: '#b42318', fontSize: 15, fontWeight: '800' },
+  cardRemove: { padding: 6, marginRight: 4 },
   container: {
     flex: 1,
   },

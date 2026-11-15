@@ -106,3 +106,42 @@ class ReceiptTests(TransactionTestCase):
         Guest.objects.filter(id=self.guest.id).update(deletion_scheduled_at=datetime.now(PH) - timedelta(days=1))
         self.assertEqual(events.purge_expired_guests(), 1)
         self.assertFalse(PaymentReceipt.objects.exists())
+
+
+class PropertyDeleteTests(TransactionTestCase):
+    def setUp(self):
+        from locks.models import LockPasscode, PropertyUnit, SmartLock
+        self.admin = make_user("owner2@example.com")
+        self.other = make_user("other2@example.com")
+        self.prop = Property.objects.create(name="Villa", created_by=self.admin.id, admin_id=self.admin.id)
+        PropertyUnit.objects.create(property_id=self.prop.id, unit_name="Room 1")
+        self.lock = SmartLock.objects.create(property_id=self.prop.id, lock_name="Front door", device_id="dev123")
+        LockPasscode.objects.create(lock_id=self.lock.id, label="x", passcode="123456", status="active")
+
+    def delete(self, user):
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(user)}")
+        return client.delete(f"/api/data/properties/?id=eq.{self.prop.id}")
+
+    def test_owner_can_remove_a_property_with_its_rooms_and_locks(self):
+        from locks.models import LockPasscode, PropertyUnit, SmartLock
+        now = datetime.now(PH)
+        past = Guest.objects.create(property_id=self.prop.id, created_by=self.admin.id, first_name="A", last_name="B",
+                                    status="checked_out", check_in=now - timedelta(days=3), check_out=now - timedelta(days=1))
+        self.assertEqual(self.delete(self.other).json()["deleted"], 0)   # not theirs
+        r = self.delete(self.admin)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(Property.objects.filter(id=self.prop.id).exists())
+        self.assertFalse(SmartLock.objects.exists())
+        self.assertFalse(LockPasscode.objects.exists())
+        self.assertFalse(PropertyUnit.objects.filter(property_id=self.prop.id).exists())
+        self.assertTrue(Guest.objects.filter(id=past.id).exists())       # past records kept until retention
+
+    def test_property_with_current_guests_cannot_be_removed(self):
+        now = datetime.now(PH)
+        Guest.objects.create(property_id=self.prop.id, created_by=self.admin.id, first_name="A", last_name="B",
+                             status="checked_in", check_in=now - timedelta(days=1), check_out=now + timedelta(days=1))
+        r = self.delete(self.admin)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("current guest", r.json()["error"])
+        self.assertTrue(Property.objects.filter(id=self.prop.id).exists())
