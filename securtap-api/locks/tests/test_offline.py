@@ -206,6 +206,13 @@ class OfflineLockTests(TransactionTestCase):
         self.assertEqual(t.battery_level([{"code": "battery_percentage_x", "value": 77}]), 77)
         self.assertEqual(t.battery_level([{"code": "residual_electricity", "value": "55"}]), 55)
         self.assertEqual(t.battery_level([{"code": "battery_state", "value": "low"}]), 15)
+        # Bar levels: every common word for the same level, any capitals.
+        self.assertEqual(t.battery_level([{"code": "battery_state", "value": "medium"}]), 50)
+        self.assertEqual(t.battery_level([{"code": "battery_state", "value": "Middle"}]), 50)
+        self.assertEqual(t.battery_level([{"code": "battery_state", "value": "HIGH"}]), 90)
+        self.assertEqual(t.battery_level([{"code": "battery_state", "value": "full"}]), 90)
+        self.assertEqual(t.battery_level([{"code": "battery_state", "value": "poweroff"}]), 0)
+        self.assertIsNone(t.battery_level([{"code": "battery_state", "value": "banana"}]))
         self.assertIsNone(t.battery_level([{"code": "closed_opened", "value": "closed"}]))
 
     def test_battery_falls_back_to_the_device_record(self):

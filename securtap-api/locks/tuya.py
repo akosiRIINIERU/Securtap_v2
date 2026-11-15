@@ -226,11 +226,25 @@ def battery_level(status):
         raw = int(raw.strip())  # some locks send the percentage as text
     if isinstance(raw, (int, float)) and not isinstance(raw, bool) and 0 <= raw <= 100:
         return round(raw)
-    return {
-        "low": settings.BATTERY_LEVEL_LOW,
-        "middle": settings.BATTERY_LEVEL_MIDDLE,
-        "high": settings.BATTERY_LEVEL_HIGH,
-    }.get(raw)
+    # Locks that report a bar level instead of a percentage (shown as bars in Smart Life).
+    # Different models use different words for the same level.
+    if isinstance(raw, str):
+        word = raw.strip().lower().replace("-", "_").replace(" ", "_")
+        if word in BATTERY_WORDS_HIGH:
+            return settings.BATTERY_LEVEL_HIGH
+        if word in BATTERY_WORDS_MIDDLE:
+            return settings.BATTERY_LEVEL_MIDDLE
+        if word in BATTERY_WORDS_LOW:
+            return settings.BATTERY_LEVEL_LOW
+        if word in BATTERY_WORDS_EMPTY:
+            return 0
+    return None
+
+
+BATTERY_WORDS_HIGH = {"high", "full", "sufficient", "normal", "good", "highest"}
+BATTERY_WORDS_MIDDLE = {"middle", "medium", "mid", "moderate", "half"}
+BATTERY_WORDS_LOW = {"low", "lower", "weak"}
+BATTERY_WORDS_EMPTY = {"poweroff", "power_off", "empty", "exhausted", "critical", "lowest"}
 
 
 def lock_state(status, online):
