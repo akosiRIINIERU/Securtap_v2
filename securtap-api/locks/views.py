@@ -159,6 +159,9 @@ class TuyaLockView(APIView):
         if action == "status":
             status = tuya.get_device_status(verified_device_id, token)
             online = tuya.get_device_online(verified_device_id, token)
+            if tuya.battery_level(status) is None:
+                # Some locks only report the battery in the device record.
+                status = tuya.merge_status(status, tuya.get_device_record_status(verified_device_id, token))
             # Look for new door events first, so a fresh unlock shows as "Unlocked".
             _maybe_check_events(lock, token, changed=tuya.lock_state(status, online) != lock.status)
             saved = _save_lock_status(lock, status, online)

@@ -248,10 +248,12 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
     # ---- online / offline ----
     online = None
     status = None
+    record = {}
     try:
         if not device_checks:
             raise _Skip()
-        online = (tuya.request("GET", f"/v1.0/devices/{i}", token).get("result") or {}).get("online")
+        record = tuya.request("GET", f"/v1.0/devices/{i}", token).get("result") or {}
+        online = record.get("online")
         report["online"] = online
         if online is False and not lock.offline_notified:
             updates["offline_notified"] = True
@@ -275,6 +277,8 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
             raise _Skip()
         status = tuya.request("GET", f"/v1.0/devices/{i}/status", token).get("result")
         level = tuya.battery_level(status)
+        if level is None:  # some locks only report the battery in the device record
+            level = tuya.battery_level(record.get("status") if isinstance(record, dict) else None)
         report["batteryRaw"] = level
 
         if level is not None:

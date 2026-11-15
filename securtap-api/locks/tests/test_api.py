@@ -36,6 +36,8 @@ class FakeTuya:
         self.device_online = False          # what GET /v1.0/devices/dev123 reports
         self.fail_temp_password = False     # simulate Tuya refusing a normal PIN (e.g. lock offline)
         self.offline_requests = []          # bodies sent to the offline-PIN API
+        self.record_status = []             # status list inside the device record
+        self.status_list = None             # override GET .../status (None = default)
 
     def __call__(self, method, path, access_token=None, body=None):
         self.calls.append((method, path, body))
@@ -64,9 +66,11 @@ class FakeTuya:
         if path.endswith("/temp-passwords/rest-password"):
             return {"result": True}
         if path.endswith("/status"):
+            if self.status_list is not None:
+                return {"result": self.status_list}
             return {"result": [{"code": "residual_electricity", "value": 64}, {"code": "closed_opened", "value": "closed"}]}
         if method == "GET" and path == "/v1.0/devices/dev123":
-            return {"result": {"id": "dev123", "online": self.device_online}}
+            return {"result": {"id": "dev123", "online": self.device_online, "status": self.record_status}}
         raise AssertionError(f"Unexpected Tuya call: {method} {path}")
 
     def deleted_ids(self):

@@ -110,7 +110,7 @@ TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 20)
 # While the app is open, a status check also looks for new door events at most this often.
 LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 10)
 # After an unlock event the lock shows "Unlocked" for this long (most locks relock on their own).
-UNLOCKED_DISPLAY_SECONDS = env_int("UNLOCKED_DISPLAY_SECONDS", 30)
+UNLOCKED_DISPLAY_SECONDS = env_int("UNLOCKED_DISPLAY_SECONDS", 8)
 TUYA_MOTOR_TRUE_IS_LOCKED = os.environ.get("TUYA_MOTOR_TRUE_IS_LOCKED", "true").lower() != "false"
 
 # ---- Guests ----

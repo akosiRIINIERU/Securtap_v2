@@ -199,3 +199,25 @@ class OfflineLockTests(TransactionTestCase):
         self.status()
         self.lock.refresh_from_db()
         self.assertIsNotNone(self.lock.last_seen_at)
+
+    # ---- battery and lock state ---------------------------------------------------
+    def test_battery_from_an_unusual_code(self):
+        from locks import tuya as t
+        self.assertEqual(t.battery_level([{"code": "battery_percentage_x", "value": 77}]), 77)
+        self.assertEqual(t.battery_level([{"code": "residual_electricity", "value": "55"}]), 55)
+        self.assertEqual(t.battery_level([{"code": "battery_state", "value": "low"}]), 15)
+        self.assertIsNone(t.battery_level([{"code": "closed_opened", "value": "closed"}]))
+
+    def test_battery_falls_back_to_the_device_record(self):
+        self.tuya.device_online = True
+        self.tuya.status_list = [{"code": "closed_opened", "value": "closed"}]   # no battery here
+        self.tuya.record_status = [{"code": "residual_electricity", "value": 42}]
+        data = self.status()
+        self.assertEqual(data["lock"]["battery_level"], 42)
+        self.lock.refresh_from_db()
+        self.assertEqual(self.lock.battery_level, 42)
+
+    def test_unlocked_is_shown_only_briefly_after_an_unlock(self):
+        from django.conf import settings
+        self.assertLessEqual(settings.UNLOCKED_DISPLAY_SECONDS, 10)
+
