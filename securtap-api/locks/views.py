@@ -47,6 +47,18 @@ def _authorized_lock(user_id, device_id):
     raise ApiError("You do not have access to this smart lock.", 403)
 
 
+def _log_missing_battery(lock, status):
+    """Writes what the lock reported to the server log (Render > Logs), at most every
+    10 minutes per lock, so an unknown battery format can be added. PINs are never in it."""
+    key = f"battery-missing-logged:{lock.id}"
+    if cache.get(key):
+        return
+    cache.set(key, True, 600)
+    codes = [f"{it.get('code')}={it.get('value')!r}" for it in (status or []) if isinstance(it, dict)]
+    logger.warning("NO BATTERY VALUE for lock %s (%s). Lock status codes: %s",
+                   lock.lock_name, lock.device_id, ", ".join(codes) or "none")
+
+
 def _save_lock_status(lock, status, online):
     """Store state/battery on the lock, touching updated_at only when they change.
 
@@ -162,6 +174,8 @@ class TuyaLockView(APIView):
             if tuya.battery_level(status) is None:
                 # Some locks only report the battery in the device record.
                 status = tuya.merge_status(status, tuya.get_device_record_status(verified_device_id, token))
+            if tuya.battery_level(status) is None:
+                _log_missing_battery(lock, status)
             # Look for new door events first, so a fresh unlock shows as "Unlocked".
             _maybe_check_events(lock, token, changed=tuya.lock_state(status, online) != lock.status)
             saved = _save_lock_status(lock, status, online)
