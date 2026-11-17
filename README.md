@@ -2,7 +2,7 @@
 
 **Smart-lock management for short-term rentals, boarding houses and small properties.**
 
-> **Made exclusively for Mesa Verde.** All admin accounts share one workspace, and new admins join by invitation only.
+> **Made exclusively for Mesa Verte.** All admin accounts share one workspace, and new admins join by invitation only.
 
 SecurTap is an Android app built with **React Native (Expo)** and a Django cloud backend that connects to **Tuya smart locks**. Guests book through a Google Form. Their door PIN is created and emailed automatically just before check-in, and the locks are cleaned up automatically after check-out. The owner manages all of it from their phone.
 
@@ -17,7 +17,7 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 
 ## Features
 
-### 🏢 One shared Mesa Verde account
+### 🏢 One shared Mesa Verte account
 - **Every admin account shares everything**: properties, locks, guests, complaints, entry logs and activity. A change
   by one admin shows up for the others within seconds, and every admin gets the alerts
 - **Invite-only sign-up**: an admin invites an email in **Settings › Admin accounts**; anyone else who installs the
