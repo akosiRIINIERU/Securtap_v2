@@ -9,9 +9,9 @@ databases:
     databaseName: securtap
     user: securtap
     region: singapore
-    # Free Postgres expires 30 days after creation (then a 14-day grace period).
-    # Switch to basic-256mb (paid) before storing real guest data.
-    plan: free
+    # Paid plan (about $6/month): does not expire and includes backups.
+    # (The free plan is deleted 30 days after creation, so never use it for real guest data.)
+    plan: basic-256mb
     ipAllowList: []   # only reachable from your Render services
 
 services:
@@ -20,7 +20,8 @@ services:
     runtime: python
     rootDir: securtap-api
     region: singapore
-    plan: free
+    # Paid plan (about $7/month): always on, no 15-minute sleep.
+    plan: starter
     buildCommand: pip install -r requirements.txt
     # Migrations run at start-up because free instances cannot use preDeployCommand.
     startCommand: python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
