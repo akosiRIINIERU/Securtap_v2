@@ -28,7 +28,8 @@ CONTENTS
   18.  App updates and configuration
   19.  Troubleshooting
   20.  Privacy and data
-  21.  Quick reference
+  21.  Advantages, limitations and costs
+  22.  Quick reference
 
 
 ===============================================================================
@@ -731,7 +732,83 @@ NOTIFICATIONS
 
 
 ===============================================================================
-21. QUICK REFERENCE
+21. ADVANTAGES, LIMITATIONS AND COSTS
+===============================================================================
+
+  ADVANTAGES
+  ----------
+  - Hands-off guests: they book with a form, get their PIN by email 5 minutes
+    before check-in, and are checked in and out automatically.
+  - Safer doors: check-out resets EVERY PIN on the door, so old codes stop
+    working.
+  - Monitoring: entry logs; wrong PIN, fingerprint and NFC alerts; low-battery
+    and offline alerts; push notifications even while the app is closed.
+  - Payments built in: cash or GCash (QR code and proof-of-payment form).
+  - Works with common Tuya-compatible smart locks.
+  - Privacy: guest records are deleted automatically (3 years by default), and
+    you can delete a single record any time.
+  - Secure: lock keys stay on the server, sign-ins expire, and you can turn on
+    the fingerprint or face app lock.
+  - Low cost: most of the services it uses are free.
+
+  LIMITATIONS
+  -----------
+  - Needs internet (see section 17). Without Wi-Fi, the lock's keypad and
+    fingerprint reader still work, but remote PINs, unlocking and logs do not.
+  - Near real-time, not instant: alerts can arrive about 1 minute late.
+  - Android only. There is no iPhone version.
+  - Depends on Tuya's cloud service and its free-plan limits (see below).
+  - Depends on free services: cron-job.org (automation and alerts while the app
+    is closed), Brevo (300 emails a day), Gmail (about 100 PIN emails a day).
+  - One owner per account. There are no staff accounts yet.
+  - PINs are sent by email only (no SMS). Ask guests to check their Spam and
+    Trash folders.
+
+  RENDER (THE SERVER HOST)
+  ------------------------
+  Good:
+    + Updates go live automatically when the code is pushed to GitHub.
+    + HTTPS, logs and settings are included.
+    + Singapore region, close to the Philippines.
+  Watch out:
+    - FREE web service: sleeps after 15 minutes without use and takes about a
+      minute to wake (the cron-job.org job keeps it awake).
+    - FREE database: deleted about 30 days after it is created. Do NOT keep
+      real guest data on the free database. Use the paid Basic plan.
+    - No built-in SQL editor or table viewer (use DBeaver).
+
+  ESTIMATED MONTHLY COST (approximate, November 2026, about P58 = $1)
+  ------------------------------------------------------------------
+    Render web service (Starter, always on) ............. $7
+    Render database (Basic-256mb, does not expire) ...... $6
+    Brevo emails (free, 300 a day) ...................... $0
+    Google Forms / Apps Script / Gmail .................. $0
+    cron-job.org ........................................ $0
+    Push notifications (Firebase / Expo) ................ $0
+    Tuya Cloud API (trial, renewable) ................... $0 while within limits
+                                                         -----
+    TOTAL ............................. about $13 a month (about P750)
+
+  One-time costs:
+    - Google Play developer account: $25 (about P1,450), only if you publish on
+      the Play Store. Sharing the APK file directly is free.
+    - The smart locks.
+
+  TUYA API LIMIT (IMPORTANT)
+  --------------------------
+  Tuya's free Trial reportedly allows about 26,000 API calls a month and must
+  be renewed from time to time. The every-minute server check uses up to 4
+  calls per lock each run, which can reach about 170,000 calls per lock each
+  month. If the limit is reached, lock features stop until the next month.
+    1. Check usage at platform.tuya.com > Cloud > your project.
+    2. If you are near the limit, set the cron-job.org job to every 5 minutes
+       (alerts then arrive up to 5 minutes late).
+    3. Renew the trial when Tuya asks, or upgrade to a paid Tuya plan for many
+       locks.
+
+
+===============================================================================
+22. QUICK REFERENCE
 ===============================================================================
 
   Add a property ............ PROPERTIES > Add Property > name, address, units > Save

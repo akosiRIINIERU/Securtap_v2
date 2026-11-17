@@ -137,6 +137,68 @@ DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 
 ---
 
+## Advantages and limitations
+
+### ✅ Advantages
+- **Hands-off guest flow:** book by form, PIN emailed 5 minutes before check-in, automatic check-in and check-out.
+- **Safer doors:** check-out resets **every** PIN on the door, so old codes stop working.
+- **Monitoring:** entry logs; wrong PIN, fingerprint and NFC alerts; low-battery and offline alerts; push notifications while the app is closed.
+- **Payments built in:** cash or GCash (QR code and proof-of-payment form).
+- **Common hardware:** works with Tuya-compatible smart locks.
+- **Privacy:** automatic data retention (3 years by default) and deletion of single records.
+- **Secure design:** Tuya keys stay on the server, short-lived login tokens, biometric app lock.
+- **Low cost and easy to maintain:** mostly free services; server settings change on Render without rebuilding the app; 74 automated backend tests.
+
+### ⚠️ Limitations
+- **Needs internet:** the phone, server and lock must be online. Without Wi-Fi the lock's keypad and fingerprint reader still work, but remote PINs, unlocking and logs do not.
+- **Near real-time, not instant:** door events arrive through the every-minute server check, so alerts can lag by about a minute.
+- **Android only:** no iPhone version.
+- **Depends on Tuya Cloud:** API changes or limits on Tuya's free plan affect the lock features (see [Tuya API limit](#tuya-api-limit)).
+- **Depends on free services:** cron-job.org (automation and closed-app alerts), Brevo (300 emails a day), Gmail sending limits (about 100 PIN emails a day on a normal account).
+- **One owner per account:** no staff accounts or roles yet.
+- **PIN delivery by email only:** no SMS, and a PIN email can land in spam.
+
+### Render hosting
+
+| Advantages | Disadvantages |
+|---|---|
+| Deploys automatically on every `git push` | **Free web service sleeps** after 15 minutes idle (about a minute to wake); cron-job.org keeps it awake |
+| One `render.yaml` sets up the API and database | **Free Postgres expires 30 days after creation**, so it isn't for real data |
+| HTTPS, logs and environment variables included | Free plan: no shell, SMTP ports blocked (we use Brevo), slow CPU |
+| Singapore region, close to the Philippines | No built-in SQL editor or table viewer (use DBeaver, see [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) |
+
+---
+
+## Estimated monthly cost
+
+Approximate prices as of November 2026, at about ₱58 = $1. Check each provider's pricing page before launch.
+
+| Item | Plan | Per month |
+|---|---|---|
+| Render web service (API) | Starter: always on, 512 MB | **$7** |
+| Render PostgreSQL | Basic-256mb: does not expire, 1 GB | **$6** |
+| Render workspace | Hobby | $0 |
+| Brevo (sign-up and reset emails) | Free, 300 a day | $0 |
+| Google Forms, Apps Script, Gmail | Free | $0 |
+| cron-job.org | Free | $0 |
+| Firebase / Expo push notifications | Free | $0 |
+| EAS Build (APK) | Free tier, or build locally | $0 |
+| Tuya Cloud API | Trial: free, renewable | $0 while within limits |
+| **Total** | | **about $13 a month (about ₱750)** |
+
+**One-time costs:**
+- **$25 (about ₱1,450):** a Google Play developer account, only if you publish on the Play Store. Sharing the APK directly is free.
+- **The smart locks.**
+
+### Tuya API limit
+Tuya's free Trial reportedly allows **about 26,000 API calls a month** and must be renewed periodically. Check the current quota in the Tuya console. The every-minute server check makes up to **4 Tuya calls per lock** each run (lock online status, battery, unlock logs, alarm logs). That is up to about **170,000 calls per lock each month**, more than the trial allows. Options:
+1. Check real usage in the Tuya console (**Cloud › project › resource usage**).
+2. Run the cron-job.org check **every 5 minutes** (up to about 35,000 calls per lock; alerts up to 5 minutes late).
+3. Check battery and online status less often, to reduce the calls per run.
+4. Upgrade to a paid Tuya plan for larger deployments.
+
+---
+
 ## Documentation
 - 📘 [USER_MANUAL.txt](USER_MANUAL.txt): how to use the app, connect a Tuya lock and register guests
 - ⚙️ [SETUP.md](SETUP.md): deploying the backend, forms and scheduler
