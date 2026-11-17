@@ -76,8 +76,43 @@ def canonical_url(path_and_query):
     return path + "?" + "&".join(sorted(pairs, key=lambda p: p.split("=", 1)[0]))
 
 
+def _usage_keys():
+    now = time.gmtime()
+    return f"tuya-calls:{time.strftime('%Y-%m-%d', now)}", f"tuya-calls:{time.strftime('%Y-%m', now)}"
+
+
+def _count_call():
+    """Count every request sent to Tuya (today and this month, UTC). The counter lives in
+    the server's memory, so it starts again from 0 after a deploy or restart."""
+    for key, ttl in zip(_usage_keys(), (2 * 86400, 32 * 86400)):
+        try:
+            cache.add(key, 0, ttl)
+            cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, ttl)
+
+
+def usage():
+    """Tuya calls this server has sent today and this month (since its last restart)."""
+    day_key, month_key = _usage_keys()
+    budget = settings.TUYA_DAILY_BUDGET
+    today = cache.get(day_key) or 0
+    return {
+        "today": today, "thisMonth": cache.get(month_key) or 0,
+        "dailyBudget": budget or None, "overBudget": bool(budget) and today >= budget,
+    }
+
+
+def over_budget():
+    """True once today's calls reach TUYA_DAILY_BUDGET (0 = no limit). Background work
+    (live status polls, scheduled checks) then pauses; PINs and lock/unlock still go through."""
+    budget = settings.TUYA_DAILY_BUDGET
+    return budget > 0 and (cache.get(_usage_keys()[0]) or 0) >= budget
+
+
 def request(method, path_and_query, access_token=None, body=None):
     path_and_query = canonical_url(path_and_query)  # the signed URL and the sent URL must match
+    _count_call()
     timestamp = str(int(time.time() * 1000))
     nonce = str(uuid.uuid4())
 
@@ -149,15 +184,27 @@ def get_access_token():
         return token
 
 
-def try_attempts(attempts, access_token):
-    """Try each (name, method, path, body) in turn while the error means 'wrong API for this device'."""
+def try_attempts(attempts, access_token, remember=None):
+    """Try each (name, method, path, body) in turn while the error means 'wrong API for this device'.
+
+    With `remember` (a cache key), the API that worked last time is tried first, so a lock
+    that only answers on a fallback API does not cost a failed call on every request."""
     last_error = None
     tried = []
 
-    for name, method, path, body in attempts:
+    order = list(range(len(attempts)))
+    known = cache.get(remember) if remember else None
+    if known in order:
+        order.remove(known)
+        order.insert(0, known)
+
+    for idx in order:
+        name, method, path, body = attempts[idx]
         try:
             result = request(method, path, access_token, body)
             logger.info("Tuya device API succeeded: %s", name)
+            if remember and known != idx:
+                cache.set(remember, idx, 24 * 3600)
             return result
         except TuyaApiError as error:
             tried.append({"api": name, "path": path.split("?")[0], "code": error.code, "message": error.tuya_message})
@@ -194,6 +241,7 @@ def get_device_status(device_id, access_token):
             ("iot-core-v2-properties", "GET", f"/v2.0/cloud/thing/{i}/shadow/properties", None),
         ],
         access_token,
+        remember=f"tuya-api:status:{device_id}",
     )
     return normalize_status(data)
 
@@ -284,6 +332,7 @@ def get_device_online(device_id, access_token):
                 ("iot-core-v2-device", "GET", f"/v2.0/cloud/thing/{i}", None),
             ],
             access_token,
+            remember=f"tuya-api:device:{device_id}",
         )
     except Exception as error:
         logger.warning("Could not read online state for device: %s", error)
@@ -317,6 +366,36 @@ def merge_status(primary, extra):
     return primary + [it for it in (extra or []) if isinstance(it, dict) and it.get("code") not in have]
 
 
+def _snapshot_key(device_id):
+    return f"tuya-snapshot:{device_id}"
+
+
+def cached_snapshot(device_id):
+    """(status, online, age_seconds) from the last live read of this lock, or None.
+    Shared by every phone, every screen and the scheduled check."""
+    snap = cache.get(_snapshot_key(device_id))
+    if not snap:
+        return None
+    return snap["status"], snap["online"], time.time() - snap["at"]
+
+
+def fetch_snapshot(device_id, access_token):
+    """Read the lock's live status and online state from Tuya and keep it for others."""
+    status = get_device_status(device_id, access_token)
+    online = get_device_online(device_id, access_token)
+    if battery_level(status) is None:
+        # Some locks only report the battery in the device record.
+        status = merge_status(status, get_device_record_status(device_id, access_token))
+    # Kept for an hour so it can stand in (marked as old) while the daily budget is used up.
+    cache.set(_snapshot_key(device_id), {"status": status, "online": online, "at": time.time()}, 3600)
+    return status, online
+
+
+def forget_snapshot(device_id):
+    """After lock/unlock from the app, the next status check must read the lock again."""
+    cache.delete(_snapshot_key(device_id))
+
+
 def send_device_command(device_id, access_token, code, value):
     i = encode_id(device_id)
     commands = {"commands": [{"code": code, "value": value}]}
@@ -332,5 +411,6 @@ def send_device_command(device_id, access_token, code, value):
             ),
         ],
         access_token,
+        remember=f"tuya-api:command:{device_id}",
     )
     return data.get("result")

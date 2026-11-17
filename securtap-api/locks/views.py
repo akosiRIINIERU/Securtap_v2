@@ -95,7 +95,7 @@ def _maybe_check_events(lock, token, changed):
     """While someone has the app open, pick up door events quickly instead of
     waiting for the every-minute sync: right away when the lock state changed,
     otherwise at most every LIVE_EVENT_CHECK_SECONDS per lock."""
-    key = f"live-events:{lock.id}"
+    key = events.LIVE_EVENTS_KEY.format(lock.id)
     if not changed and cache.get(key):
         return
     cache.set(key, True, settings.LIVE_EVENT_CHECK_SECONDS)
@@ -139,6 +139,46 @@ class TuyaLockView(APIView):
             logger.exception("Lock operation failed")
             return Response({"error": f"Smart lock operation failed: {str(error)[:200]}"}, status=502)
 
+    def _status(self, lock, device_id, token, fresh=False):
+        """Live status for the app. Every phone and screen polls this, so one Tuya read is
+        shared for TUYA_STATUS_CACHE_SECONDS (the Refresh button can ask for a newer one).
+        Once the daily Tuya budget is used up, the last read (or the saved state) is shown."""
+        snap = tuya.cached_snapshot(device_id)
+        max_age = settings.TUYA_REFRESH_MIN_SECONDS if fresh else settings.TUYA_STATUS_CACHE_SECONDS
+        limited = False
+
+        if snap and snap[2] < max_age:
+            status, online, _ = snap
+            fetched = False
+        elif tuya.over_budget():
+            limited = True
+            if not snap:
+                # Nothing read recently: answer with what is saved on the lock.
+                return {
+                    "success": True, "action": "status", "deviceId": device_id, "status": [], "online": None,
+                    "budgetLimited": True,
+                    "lock": {"id": str(lock.id), "status": lock.status, "battery_level": lock.battery_level,
+                             "online": None, "last_seen_at": lock.last_seen_at, "last_unlock": events.last_unlock(lock)},
+                }
+            status, online, _ = snap
+            fetched = False
+        else:
+            status, online = tuya.fetch_snapshot(device_id, token)
+            fetched = True
+
+        if fetched and tuya.battery_level(status) is None:
+            _log_missing_battery(lock, status)
+        if not limited:
+            # Look for new door events first, so a fresh unlock shows as "Unlocked".
+            changed = fetched and tuya.lock_state(status, online) != lock.status
+            _maybe_check_events(lock, token, changed=changed)
+        saved = _save_lock_status(lock, status, online)
+        return {
+            "success": True, "action": "status", "deviceId": device_id,
+            "status": status, "online": online, "lock": saved,
+            **({"budgetLimited": True} if limited else {}),
+        }
+
     def _handle(self, request):
         if not (settings.TUYA_ACCESS_ID and settings.TUYA_ACCESS_SECRET):
             raise ApiError("Server configuration is incomplete.", 500)
@@ -166,20 +206,7 @@ class TuyaLockView(APIView):
             return Response(result)
 
         if action == "status":
-            status = tuya.get_device_status(verified_device_id, token)
-            online = tuya.get_device_online(verified_device_id, token)
-            if tuya.battery_level(status) is None:
-                # Some locks only report the battery in the device record.
-                status = tuya.merge_status(status, tuya.get_device_record_status(verified_device_id, token))
-            if tuya.battery_level(status) is None:
-                _log_missing_battery(lock, status)
-            # Look for new door events first, so a fresh unlock shows as "Unlocked".
-            _maybe_check_events(lock, token, changed=tuya.lock_state(status, online) != lock.status)
-            saved = _save_lock_status(lock, status, online)
-            return Response({
-                "success": True, "action": "status", "deviceId": verified_device_id,
-                "status": status, "online": online, "lock": saved,
-            })
+            return Response(self._status(lock, verified_device_id, token, fresh=body.get("fresh") is True))
 
         prefix = "TUYA_LOCK" if action == "lock" else "TUYA_UNLOCK"
         code = os.environ.get(f"{prefix}_COMMAND_CODE")
@@ -188,6 +215,7 @@ class TuyaLockView(APIView):
 
         value = _json_secret(f"{prefix}_COMMAND_VALUE")
         result = tuya.send_device_command(verified_device_id, token, code, value)
+        tuya.forget_snapshot(verified_device_id)
         try:
             from .actor import display_name
             from .models import ActivityLog
@@ -206,6 +234,14 @@ class TuyaLockView(APIView):
         except Exception:
             logger.exception("Recording the app lock/unlock failed")
         return Response({"success": True, "action": action, "deviceId": verified_device_id, "result": result})
+
+
+class TuyaUsageView(APIView):
+    """GET (signed in): Tuya calls this server sent today / this month since its last restart.
+    Compare with the Tuya console, which has the real monthly total."""
+
+    def get(self, request):
+        return Response(tuya.usage())
 
 
 class SyncEventsView(APIView):

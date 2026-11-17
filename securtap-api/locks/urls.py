@@ -5,6 +5,7 @@ from . import complaints, data, guest_views, guests, log_views, payments, views
 urlpatterns = [
     path("health/", views.health),
     path("tuya-lock/", views.TuyaLockView.as_view()),
+    path("tuya-usage/", views.TuyaUsageView.as_view()),
     path("guest-registration/", guests.GuestRegistrationView.as_view()),
     path("complaint/", complaints.ComplaintView.as_view()),
     path("form/properties/", guests.FormPropertiesView.as_view()),

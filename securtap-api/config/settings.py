@@ -6,6 +6,25 @@ import dj_database_url
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_dotenv(path):
+    """Local development: read securtap-api/.env (KEY=value lines). Variables that are
+    already set win, and there is no .env on Render, so production is unaffected."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        os.environ.setdefault(key.strip(), value)
+
+
+_load_dotenv(BASE_DIR / ".env")
+
+
 def env_int(name, default):
     """Read an integer setting from the environment, falling back to the default."""
     try:
@@ -111,10 +130,22 @@ EXPO_PUSH_URL = os.environ.get("EXPO_PUSH_URL", "https://exp.host/--/api/v2/push
 HTTP_TIMEOUT_TUYA = env_int("HTTP_TIMEOUT_TUYA", 20)        # seconds, Tuya API calls
 HTTP_TIMEOUT_PUSH = env_int("HTTP_TIMEOUT_PUSH", 15)        # seconds, Expo push
 TUYA_TOKEN_DEFAULT_LIFETIME = env_int("TUYA_TOKEN_DEFAULT_LIFETIME", 7200)
-# Fast app polling saves Tuya API quota by reusing these for a while (seconds).
-TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 20)
-# While the app is open, a status check also looks for new door events at most this often.
-LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 10)
+# ---- Tuya API quota savers (seconds unless noted) ----
+# Online state changes slowly; one read is reused this long.
+TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 60)
+# One live status read is shared by every phone and screen for this long.
+TUYA_STATUS_CACHE_SECONDS = env_int("TUYA_STATUS_CACHE_SECONDS", 15)
+# The Refresh button reads the lock again only if the last read is older than this.
+TUYA_REFRESH_MIN_SECONDS = env_int("TUYA_REFRESH_MIN_SECONDS", 5)
+# While the app is open, a status check also looks for new door events at most this often
+# (right away when the lock state changes).
+LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 20)
+# The scheduled check reads online state / battery at most this often per lock
+# (door events are still checked on every run).
+SYNC_DEVICE_CHECK_SECONDS = env_int("SYNC_DEVICE_CHECK_SECONDS", 600)
+# Stop background Tuya use (live polls, scheduled checks) after this many calls a day (UTC).
+# PINs and lock/unlock always go through. 0 = no limit.
+TUYA_DAILY_BUDGET = env_int("TUYA_DAILY_BUDGET", 0)
 # After an unlock event the lock shows "Unlocked" for this long (most locks relock on their own).
 UNLOCKED_DISPLAY_SECONDS = env_int("UNLOCKED_DISPLAY_SECONDS", 8)
 TUYA_MOTOR_TRUE_IS_LOCKED = os.environ.get("TUYA_MOTOR_TRUE_IS_LOCKED", "true").lower() != "false"

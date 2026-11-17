@@ -146,6 +146,62 @@ class ApiTests(TransactionTestCase):
         self.lock.refresh_from_db()
         self.assertEqual(self.lock.updated_at, first_update)     # nothing changed -> no reload trigger
 
+    # ---- Tuya quota savers ----------------------------------------------------
+    def _status_reads(self):
+        return sum(1 for m, p, _ in self.tuya.calls if p.endswith("/status"))
+
+    def test_one_status_read_is_shared_by_every_phone(self):
+        self.call({"action": "status", "deviceId": "dev123"})
+        data = self.call({"action": "status", "deviceId": "dev123"}, user=OTHER).json()
+        self.assertEqual(self._status_reads(), 1)
+        self.assertEqual(data["lock"]["battery_level"], 64)
+        self.assertIs(data["online"], False)
+
+    @override_settings(TUYA_REFRESH_MIN_SECONDS=0)
+    def test_refresh_button_reads_the_lock_again(self):
+        self.call({"action": "status", "deviceId": "dev123"})
+        self.call({"action": "status", "deviceId": "dev123", "fresh": True})
+        self.assertEqual(self._status_reads(), 2)
+
+    @override_settings(TUYA_DAILY_BUDGET=5)
+    def test_used_up_budget_shows_saved_state_without_calling_tuya(self):
+        SmartLock.objects.filter(id=self.lock.id).update(status="locked", battery_level=55)
+        cache.set(tuya._usage_keys()[0], 5)
+        data = self.call({"action": "status", "deviceId": "dev123"}).json()
+        self.assertTrue(data["budgetLimited"])
+        self.assertEqual((data["lock"]["status"], data["lock"]["battery_level"]), ("locked", 55))
+        self.assertEqual([p for _, p, _ in self.tuya.calls if not p.startswith("/v1.0/token")], [])
+        self.assertTrue(tuya.usage()["overBudget"])
+
+    def test_usage_counter(self):
+        tuya._count_call()
+        tuya._count_call()
+        self.assertEqual(tuya.usage()["today"], 2)
+        token = make_access_token(self.users[ADMIN])
+        response = self.client.get("/api/tuya-usage/", HTTP_AUTHORIZATION=f"Bearer {token}")
+        self.assertEqual(response.json()["today"], 2)
+
+    def test_known_log_style_is_trusted_when_nothing_new(self):
+        cache.set(f"log-variant:open-logs:{self.lock.id}", 1)
+        asked = []
+
+        def empty(method, path, token=None, body=None):
+            asked.append(path)
+            return {"result": {"logs": []}}
+
+        with mock.patch.object(tuya, "request", empty):
+            events._fetch_recent("open-logs", self.lock.id, "dev123", 0, 1, 20, "tok", [])
+        self.assertEqual(len(asked), 1)   # not all five request styles
+        self.assertTrue(asked[0].startswith("/v1.0/"))
+
+    def test_scheduled_check_reuses_the_apps_recent_read(self):
+        self.call({"action": "status", "deviceId": "dev123"})
+        before = len(self.tuya.calls)
+        with mock.patch.object(events, "send_notices", lambda n: None):
+            events.sync_all()
+        new = [p for _, p, _ in self.tuya.calls[before:] if not p.startswith("/v1.0/token")]
+        self.assertEqual(new, [])   # snapshot reused, door events checked moments ago
+
     def test_status_check_picks_up_door_events_quickly(self):
         now_s = int(datetime.now(timezone.utc).timestamp())
         original = self.tuya.__call__

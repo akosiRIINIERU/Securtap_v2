@@ -181,6 +181,10 @@ def _fetch_recent(kind, lock_id, i, since, now_ms, size, token, errors, probe=No
     for idx in order:
         try:
             items = _read_log_pages(variants[idx], size, token, errors, kind)
+            if probe is None and idx == cached:
+                # This style returned records before, so an empty answer just means nothing
+                # new happened. Trying the other styles would cost up to 4 more calls each time.
+                return items
         except Exception as error:
             errors.append({"api": kind, **_err(error)})
             if probe is not None:
@@ -242,7 +246,10 @@ def check_events_now(lock, token):
     return _sync_lock(lock, recipients, token, debug=False, device_checks=False)
 
 
-def _sync_lock(lock, recipients, token, debug, device_checks=True):
+LIVE_EVENTS_KEY = "live-events:{}"
+
+
+def _sync_lock(lock, recipients, token, debug, device_checks=True, check_door_events=True):
     i = encode_id(lock.device_id)
     name = lock.lock_name or "Your lock"
     notices, errors, updates = [], [], {}
@@ -250,15 +257,30 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
     now_ms = int(time.time() * 1000)
     now = datetime.now(timezone.utc)
 
-    # ---- online / offline ----
+    # Online state and battery come from the shared snapshot (also filled by the app's live
+    # status checks) and are read from Tuya at most every SYNC_DEVICE_CHECK_SECONDS.
     online = None
     status = None
-    record = {}
+    if device_checks:
+        snap = tuya.cached_snapshot(lock.device_id)
+        try:
+            if snap and (snap[2] < settings.SYNC_DEVICE_CHECK_SECONDS or tuya.over_budget()):
+                status, online = snap[0], snap[1]
+                report["deviceCheck"] = "reused"
+            elif tuya.over_budget():
+                device_checks = False
+                report["deviceCheck"] = "skipped (daily Tuya budget used up)"
+            else:
+                status, online = tuya.fetch_snapshot(lock.device_id, token)
+                report["deviceCheck"] = "read"
+        except Exception as error:
+            errors.append({"api": "device", **_err(error)})
+            device_checks = False
+
+    # ---- online / offline ----
     try:
         if not device_checks:
             raise _Skip()
-        record = tuya.request("GET", f"/v1.0/devices/{i}", token).get("result") or {}
-        online = record.get("online")
         report["online"] = online
         if online is False and not lock.offline_notified:
             updates["offline_notified"] = True
@@ -280,10 +302,7 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
     try:
         if not device_checks:
             raise _Skip()
-        status = tuya.request("GET", f"/v1.0/devices/{i}/status", token).get("result")
-        level = tuya.battery_level(status)
-        if level is None:  # some locks only report the battery in the device record
-            level = tuya.battery_level(record.get("status") if isinstance(record, dict) else None)
+        level = tuya.battery_level(status)  # the snapshot already includes the device record's battery
         report["batteryRaw"] = level
 
         if level is not None:
@@ -309,8 +328,14 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
     size = settings.EVENT_PAGE_SIZE
     open_probe = [] if debug else None
     alarm_probe = [] if debug else None
-    open_logs = _fetch_recent("open-logs", lock.id, i, since, now_ms, size, token, errors, open_probe)
-    alarm_logs = _fetch_recent("alarm-logs", lock.id, i, since, now_ms, size, token, errors, alarm_probe)
+    if check_door_events:
+        open_logs = _fetch_recent("open-logs", lock.id, i, since, now_ms, size, token, errors, open_probe)
+        alarm_logs = _fetch_recent("alarm-logs", lock.id, i, since, now_ms, size, token, errors, alarm_probe)
+        # The app's live check skips its own door-event read for a while after this one.
+        cache.set(LIVE_EVENTS_KEY.format(lock.id), True, settings.LIVE_EVENT_CHECK_SECONDS)
+    else:
+        open_logs, alarm_logs = [], []
+        report["doorEvents"] = "skipped (checked moments ago or daily Tuya budget used up)"
 
     if debug:
         report["openLogsSample"] = open_logs[:2]
@@ -460,8 +485,10 @@ def sync_all(debug=False):
         recipients = recipients_by_property.get(lock.property_id, [])
         if not recipients:
             continue
+        # Skip the door-event read if the app's live check just did it (or the budget is used up).
+        door_events = debug or not (cache.get(LIVE_EVENTS_KEY.format(lock.id)) or tuya.over_budget())
         try:
-            reports.append(_sync_lock(lock, recipients, token, debug))
+            reports.append(_sync_lock(lock, recipients, token, debug, check_door_events=door_events))
         except Exception as error:
             logger.exception("Lock sync failed for %s", lock.id)
             reports.append({"lock": lock.lock_name, "error": _err(error).get("message")})
@@ -475,7 +502,8 @@ def sync_all(debug=False):
         offline_warnings = 0
 
     return {"success": True, "locks": len(reports), "guestsPurged": purged, "guestsCheckedOut": checked_out,
-            "offlineWarnings": offline_warnings, **({"reports": reports} if debug else {})}
+            "offlineWarnings": offline_warnings, "tuyaCalls": tuya.usage(),
+            **({"reports": reports} if debug else {})}
 
 
 def purge_expired_guests():

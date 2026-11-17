@@ -4,14 +4,10 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { invokeTuyaLock } from './tuya';
 import { isAppInBackground } from './api';
-import { LOCK_POLL_INTERVAL_MS } from '../constants';
-
-// While a lock shows "Unlocked", check this often so "Locked" appears soon after the
-// lock relocks (instead of waiting for the normal interval).
-const FAST_POLL_MS = 2000;
+import { LOCK_FAST_POLL_MS as FAST_POLL_MS, LOCK_POLL_INTERVAL_MS } from '../constants';
 
 // Checks every lock's live status with Tuya while this screen is on screen and the app
-// is open: every LOCK_POLL_INTERVAL_MS normally, every 2 s while a lock is unlocked.
+// is open: every LOCK_POLL_INTERVAL_MS normally, every LOCK_FAST_POLL_MS while a lock is unlocked.
 // The server saves any change and also looks for new door events, so other screens
 // update through the normal change check.
 //

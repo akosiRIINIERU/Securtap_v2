@@ -29,8 +29,12 @@ export const CHANGE_POLL_INTERVAL_MS = toInt(process.env.EXPO_PUBLIC_REFRESH_INT
 
 // How often the Dashboard and Lock tab re-check live lock status while they
 // are on screen. Each check uses Tuya API calls, which have a monthly quota on
-// Tuya's free plan: raise this if you get close to the limit.
-export const LOCK_POLL_INTERVAL_MS = toInt(process.env.EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS, 5000);
+// Tuya's free plan: raise this if you get close to the limit. (The server also
+// shares one Tuya read between all phones for TUYA_STATUS_CACHE_SECONDS.)
+export const LOCK_POLL_INTERVAL_MS = toInt(process.env.EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS, 15000);
+
+// While a lock shows "Unlocked", check this often so "Locked" appears soon after it relocks.
+export const LOCK_FAST_POLL_MS = toInt(process.env.EXPO_PUBLIC_LOCK_FAST_POLL_MS, 5000);
 
 function durationLabel(hours) {
   if (hours % 24 === 0) {

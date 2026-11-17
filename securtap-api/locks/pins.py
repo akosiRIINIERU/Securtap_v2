@@ -62,6 +62,7 @@ def get_ticket(device_id, token):
             ("smart-lock-password-ticket", "POST", f"/v1.0/smart-lock/devices/{i}/password-ticket", {}),
         ],
         token,
+        remember=f"tuya-api:ticket:{device_id}",
     )
     result = data.get("result") or {}
     if not isinstance(result.get("ticket_id"), str) or not isinstance(result.get("ticket_key"), str):

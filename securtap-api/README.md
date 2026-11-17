@@ -17,8 +17,7 @@ every time the service starts (see `render.yaml` at the repo root).
 cd securtap-api
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env    # then edit; EMAIL_PROVIDER=console prints codes to the terminal
-export DJANGO_SECRET_KEY=dev DJANGO_DEBUG=true ALLOWED_HOSTS=*
+cp .env.example .env    # then edit (read automatically); EMAIL_PROVIDER=console prints codes to the terminal
 python manage.py migrate
 python manage.py runserver 0.0.0.0:8000
 ```

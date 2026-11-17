@@ -310,7 +310,7 @@ export default function LockManagementScreen() {
 
     setBusyLockId(lock.id);
     try {
-      const result = await invokeTuyaLock({ action: 'status', deviceId });
+      const result = await invokeTuyaLock({ action: 'status', deviceId, fresh: true });
       applyStatus(lock.id, result);
     } catch (error) {
       if (!quiet) {
