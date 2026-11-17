@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -6,7 +6,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Switch,
@@ -15,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -23,8 +23,11 @@ import Constants from 'expo-constants';
 import { registerForPush, unregisterPush } from '../lib/notifications';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
-import { APP_NAME, API_BASE_URL } from '../constants';
+import { useRole } from '../lib/useRole';
+import { APP_NAME, SUPPORT_EMAIL, SUPPORT_PHONE, ORGANIZATION_NAME } from '../constants';
 import { APP_LOCK_KEY } from '../components/AppLock';
+import { PageTitle } from '../components/PageTitle';
+import { openContact } from './AboutUsScreen';
 
 const NOTIFICATIONS_KEY = '@securtap_notifications';
 const THEMES = [
@@ -49,15 +52,15 @@ function retentionLabel(months) {
   return months % 12 === 0 ? `${months / 12} years` : `${months} months`;
 }
 
-export default function SettingsScreen({ onLogout }) {
+export default function SettingsScreen({ navigation, onLogout }) {
   const { colors, themeMode, setThemeMode } = useTheme();
+  const { role, isOwner } = useRole();
   const s = styles(colors);
 
   const [user, setUser] = useState(null);
   const [fullName, setFullName] = useState('');
   const [notifications, setNotifications] = useState(true);
   const [appLock, setAppLock] = useState(false);
-  const [server, setServer] = useState({ state: 'checking' });
   const [retention, setRetention] = useState(36);
   const [retentionModal, setRetentionModal] = useState(false);
 
@@ -67,6 +70,14 @@ export default function SettingsScreen({ onLogout }) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Reset password with an emailed 6-digit code: 'send' -> 'code' -> 'password'
+  const [resetModal, setResetModal] = useState(false);
+  const [resetStep, setResetStep] = useState('send');
+  const [resetCode, setResetCode] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirm, setResetConfirm] = useState('');
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -96,24 +107,6 @@ export default function SettingsScreen({ onLogout }) {
       }
     })();
   }, []);
-
-  const checkServer = useCallback(async () => {
-    setServer({ state: 'checking' });
-    const started = Date.now();
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 60000);
-      const res = await fetch(`${API_BASE_URL}/api/health/`, { signal: controller.signal });
-      clearTimeout(timer);
-      setServer(res.ok ? { state: 'online', ms: Date.now() - started } : { state: 'error', code: res.status });
-    } catch {
-      setServer({ state: 'offline' });
-    }
-  }, []);
-
-  useEffect(() => {
-    checkServer();
-  }, [checkServer]);
 
   // ---- actions ----------------------------------------------------------
 
@@ -226,14 +219,104 @@ export default function SettingsScreen({ onLogout }) {
     }
   };
 
-  const showPrivacy = () =>
-    Alert.alert(
-      'Privacy & data',
-      `${APP_NAME} stores accounts, properties, locks, guests, payments and door activity on the private ${APP_NAME} ` +
-        'server. API keys stay on the server, never in the app.\n\n' +
-        `Checked-out guest records are deleted automatically after ${retentionLabel(retention)} (Settings > Data retention). ` +
-        'Door PINs never appear in notifications or the activity history.'
-    );
+  const confirmLogout = () =>
+    Alert.alert('Log out?', `You will need your email and password to sign in to ${APP_NAME} again.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log Out', style: 'destructive', onPress: onLogout },
+    ]);
+
+  // ---- reset password with code ----------------------------------------
+
+  const openReset = () => {
+    setResetStep('send');
+    setResetCode('');
+    setResetPassword('');
+    setResetConfirm('');
+    setResetModal(true);
+  };
+
+  const closeReset = () => {
+    if (saving) return;
+    setResetModal(false);
+  };
+
+  const sendResetCode = async () => {
+    if (!user?.email) {
+      Alert.alert('No email', 'Your account email could not be loaded. Please try again.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { error } = await api.auth.resetPasswordForEmail(user.email);
+      if (error) throw error;
+      setResetStep('code');
+    } catch (error) {
+      Alert.alert('Could not send code', getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const resendResetCode = async () => {
+    setResending(true);
+    try {
+      const { error } = await api.auth.resend({ type: 'recovery', email: user?.email });
+      if (error) throw error;
+      setResetCode('');
+      Alert.alert('New code sent', 'Check your inbox and spam folder. Use the latest code you receive.');
+    } catch (error) {
+      Alert.alert('Could not resend', getErrorMessage(error));
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const verifyResetCode = async () => {
+    if (!/^\d{6}$/.test(resetCode)) {
+      Alert.alert('Invalid code', 'Enter the 6-digit code from your email.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { error } = await api.auth.verifyOtp({
+        email: user?.email,
+        token: resetCode,
+        type: 'recovery',
+        inApp: true,
+      });
+      if (error) throw error;
+      setResetStep('password');
+    } catch (error) {
+      Alert.alert('Verification failed', getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveResetPassword = async () => {
+    if (resetPassword.length < 8) {
+      Alert.alert('Password too short', 'Use at least 8 characters.');
+      return;
+    }
+    if (resetPassword !== resetConfirm) {
+      Alert.alert('Passwords do not match', 'Enter the same password twice.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { error } = await api.auth.updateUser({ password: resetPassword });
+      if (error) throw error;
+      setResetModal(false);
+      Alert.alert(
+        'Password reset',
+        'Your password has been changed. Other devices signed in to your account have been signed out.'
+      );
+    } catch (error) {
+      Alert.alert('Could not reset password', getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // ---- UI pieces --------------------------------------------------------
 
@@ -254,20 +337,15 @@ export default function SettingsScreen({ onLogout }) {
     </Pressable>
   );
 
-  const serverText = {
-    checking: 'Checking…',
-    online: `Online${server.ms ? ` · ${server.ms} ms` : ''}`,
-    offline: 'Not reachable · check your internet',
-    error: `Error ${server.code || ''}`,
-  }[server.state];
-  const serverColor = { online: colors.success, checking: colors.muted }[server.state] || colors.danger;
-
   const initial = (fullName || user?.email || '?').trim().charAt(0).toUpperCase();
 
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView style={s.screen} edges={['top']}>
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-        <Text style={s.title}>Settings</Text>
+        <View style={s.titleWrap}>
+          <PageTitle>SETTINGS</PageTitle>
+          <Text style={s.subtitle}>App preferences and Records</Text>
+        </View>
 
         {/* Profile */}
         <Pressable style={s.profile} onPress={() => setProfileModal(true)} accessibilityRole="button">
@@ -280,6 +358,41 @@ export default function SettingsScreen({ onLogout }) {
           </View>
           <Ionicons name="create-outline" size={20} color={colors.secondaryText} />
         </Pressable>
+
+        {/* Records */}
+        <Text style={s.section}>RECORDS</Text>
+        <View style={s.card}>
+          <Row
+            icon="document-text-outline"
+            tint={colors.info}
+            title="Entry Logs"
+            subtitle="Every door event: unlocks, denied attempts, alerts"
+            onPress={() => navigation?.navigate('EntryLogs')}
+          />
+          <Row
+            icon="chatbox-ellipses-outline"
+            tint={colors.warning}
+            title="Complaints"
+            subtitle="Guest concerns from the complaints form"
+            onPress={() => navigation?.navigate('Complaints')}
+            last
+          />
+        </View>
+
+        {/* Team */}
+        <Text style={s.section}>TEAM</Text>
+        <View style={s.card}>
+          <Row
+            icon="people-outline"
+            tint={colors.success}
+            title="Admin accounts"
+            subtitle={`${ORGANIZATION_NAME} staff who share everything in this app.${
+              role ? ` You are ${role === 'owner' ? 'an Owner' : 'Staff'}.` : ''
+            }`}
+            onPress={() => navigation?.navigate('Team')}
+            last
+          />
+        </View>
 
         {/* Security */}
         <Text style={s.section}>SECURITY</Text>
@@ -297,6 +410,13 @@ export default function SettingsScreen({ onLogout }) {
             title="Change password"
             subtitle="At least 8 characters"
             onPress={() => setPasswordModal(true)}
+          />
+          <Row
+            icon="mail-unread-outline"
+            tint={colors.success}
+            title="Reset password"
+            subtitle="Verify with a 6-digit code sent to your email"
+            onPress={openReset}
             last
           />
         </View>
@@ -325,8 +445,12 @@ export default function SettingsScreen({ onLogout }) {
             icon="time-outline"
             tint={colors.info}
             title="Data retention"
-            subtitle={`Past guest records are deleted after ${retentionLabel(retention)}`}
-            onPress={() => setRetentionModal(true)}
+            subtitle={`Past guest records are deleted after ${retentionLabel(retention)}${isOwner ? '' : ' (owners can change it)'}`}
+            onPress={() =>
+              isOwner
+                ? setRetentionModal(true)
+                : Alert.alert('Owners only', 'Only an owner can change how long guest records are kept.')
+            }
             right={
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Text style={s.rowValue}>{retentionLabel(retention)}</Text>
@@ -361,26 +485,43 @@ export default function SettingsScreen({ onLogout }) {
         <Text style={s.section}>ABOUT</Text>
         <View style={s.card}>
           <Row
-            icon="cloud-outline"
-            tint={serverColor}
-            title="Server"
-            subtitle={serverText}
-            onPress={checkServer}
-            right={
-              server.state === 'checking'
-                ? <ActivityIndicator size="small" color={colors.muted} />
-                : <View style={[s.dot, { backgroundColor: serverColor }]} />
+            icon="information-circle-outline"
+            title={`About Us`}
+            subtitle={`${APP_NAME} · Version ${APP_VERSION}`}
+            onPress={() => navigation?.navigate('AboutUs')}
+          />
+          <Row
+            icon="call-outline"
+            tint={colors.success}
+            title="Contact Us"
+            subtitle={`${SUPPORT_PHONE} · ${SUPPORT_EMAIL}`}
+            onPress={() =>
+              Alert.alert('Contact Us', `Phone: ${SUPPORT_PHONE}\nEmail: ${SUPPORT_EMAIL}`, [
+                { text: 'Call', onPress: () => openContact(`tel:${SUPPORT_PHONE}`, SUPPORT_PHONE) },
+                { text: 'Email', onPress: () => openContact(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL) },
+                { text: 'Close', style: 'cancel' },
+              ])
             }
           />
-          <Row icon="shield-checkmark-outline" tint={colors.success} title="Privacy & data" onPress={showPrivacy} />
           <Row
-            icon="information-circle-outline"
-            title={APP_NAME}
-            subtitle={`Version ${APP_VERSION} · Android`}
-            right={null}
+            icon="book-outline"
+            tint={colors.info}
+            title="User Manual"
+            subtitle="How to use SecurTap, step by step"
+            onPress={() => navigation?.navigate('UserManual')}
             last
           />
         </View>
+
+        {/* Log out */}
+        <TouchableOpacity
+          style={s.logout}
+          onPress={confirmLogout}
+          accessibilityRole="button"
+        >
+          <Ionicons name="log-out-outline" size={21} color={colors.danger} />
+          <Text style={s.logoutText}>Log Out</Text>
+        </TouchableOpacity>
       </ScrollView>
 
       {/* Profile sheet */}
@@ -424,6 +565,92 @@ export default function SettingsScreen({ onLogout }) {
             </TouchableOpacity>
           );
         })}
+      </Sheet>
+
+      {/* Reset password (OTP) sheet */}
+      <Sheet
+        visible={resetModal}
+        onClose={closeReset}
+        colors={colors}
+        title={{ send: 'Reset password', code: 'Enter code', password: 'New password' }[resetStep]}
+      >
+        <View style={s.steps}>
+          {['send', 'code', 'password'].map((step, i) => {
+            const index = ['send', 'code', 'password'].indexOf(resetStep);
+            return <View key={step} style={[s.step, i <= index && { backgroundColor: colors.primary }]} />;
+          })}
+        </View>
+
+        {resetStep === 'send' ? (
+          <>
+            <Text style={s.sheetHint}>
+              We'll email a 6-digit code to the address below. Enter it on the next step to choose a new password.
+            </Text>
+            <View style={s.emailBox}>
+              <Ionicons name="mail-outline" size={18} color={colors.secondaryText} />
+              <Text style={s.emailText} numberOfLines={1}>{user?.email || '—'}</Text>
+            </View>
+            <PrimaryButton colors={colors} busy={saving} label="Send code" onPress={sendResetCode} />
+          </>
+        ) : null}
+
+        {resetStep === 'code' ? (
+          <>
+            <Text style={s.sheetHint}>
+              Enter the 6-digit code sent to {user?.email}. It expires in 15 minutes.
+            </Text>
+            <TextInput
+              style={s.otpInput}
+              value={resetCode}
+              onChangeText={(v) => setResetCode(v.replace(/\D/g, '').slice(0, 6))}
+              placeholder="••••••"
+              placeholderTextColor={colors.muted}
+              keyboardType="number-pad"
+              maxLength={6}
+              autoFocus
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              accessibilityLabel="Six-digit reset code"
+            />
+            <PrimaryButton colors={colors} busy={saving} label="Verify code" onPress={verifyResetCode} />
+            <View style={s.resendRow}>
+              <Text style={s.sheetHint}>Didn't get it?</Text>
+              <TouchableOpacity onPress={resendResetCode} disabled={resending || saving} accessibilityRole="button">
+                {resending
+                  ? <ActivityIndicator size="small" color={colors.text} />
+                  : <Text style={s.resendLink}>Resend code</Text>}
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : null}
+
+        {resetStep === 'password' ? (
+          <>
+            <Text style={s.sheetHint}>Code verified. Choose a new password.</Text>
+            <Text style={s.label}>New password</Text>
+            <TextInput
+              style={s.input}
+              placeholder="At least 8 characters"
+              placeholderTextColor={colors.muted}
+              secureTextEntry
+              autoFocus
+              value={resetPassword}
+              onChangeText={setResetPassword}
+              textContentType="newPassword"
+            />
+            <Text style={s.label}>Confirm new password</Text>
+            <TextInput
+              style={s.input}
+              placeholder="Type it again"
+              placeholderTextColor={colors.muted}
+              secureTextEntry
+              value={resetConfirm}
+              onChangeText={setResetConfirm}
+              textContentType="newPassword"
+            />
+            <PrimaryButton colors={colors} busy={saving} label="Reset password" onPress={saveResetPassword} />
+          </>
+        ) : null}
       </Sheet>
 
       {/* Password sheet */}
@@ -496,7 +723,8 @@ const styles = (c) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     content: { padding: 20, paddingBottom: 110 },
-    title: { fontSize: 30, fontWeight: '800', color: c.text, marginBottom: 16 },
+    titleWrap: { marginTop: 8, marginBottom: 18 },
+    subtitle: { fontSize: 15, color: c.secondaryText, marginTop: 4 },
 
     profile: {
       flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18,
@@ -549,4 +777,18 @@ const styles = (c) =>
       marginBottom: 14, color: c.text, backgroundColor: c.input, fontSize: 16,
     },
     sheetHint: { fontSize: 13, color: c.secondaryText, marginBottom: 8 },
+    steps: { flexDirection: 'row', gap: 6, marginBottom: 16 },
+    step: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.border },
+    emailBox: {
+      flexDirection: 'row', alignItems: 'center', gap: 8, height: 50, paddingHorizontal: 14,
+      borderRadius: 12, backgroundColor: c.secondaryBackground, marginTop: 4, marginBottom: 8,
+    },
+    emailText: { flex: 1, fontSize: 15, fontWeight: '700', color: c.text },
+    otpInput: {
+      height: 62, borderRadius: 14, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.input,
+      fontSize: 28, fontWeight: '800', letterSpacing: 14, textAlign: 'center', color: c.text,
+      marginTop: 4, marginBottom: 8,
+    },
+    resendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 14 },
+    resendLink: { fontSize: 13, fontWeight: '800', color: c.text, marginBottom: 8 },
   });

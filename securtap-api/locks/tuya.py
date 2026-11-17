@@ -201,7 +201,8 @@ def get_device_status(device_id, access_token):
 # Different lock models report battery under different status codes.
 BATTERY_CODES = (
     "residual_electricity", "battery_percentage", "battery_value", "va_battery",
-    "battery_level", "battery", "battery_state",
+    "battery_level", "battery", "battery_percent", "electricity_left", "residual_power",
+    "battery_power", "battery_state",
 )
 
 
@@ -214,13 +215,36 @@ def battery_level(status):
     """Battery percent from a status list. Locks that only report low/middle/high get an estimate."""
     values = _status_map(status)
     raw = next((values[c] for c in BATTERY_CODES if c in values), None)
+    if raw is None:
+        # Unknown model: any status code that looks like a battery level.
+        for code, value in values.items():
+            name = str(code).lower()
+            if any(w in name for w in ("battery", "electric", "power_left", "residual")):
+                raw = value
+                break
+    if isinstance(raw, str) and raw.strip().isdigit():
+        raw = int(raw.strip())  # some locks send the percentage as text
     if isinstance(raw, (int, float)) and not isinstance(raw, bool) and 0 <= raw <= 100:
         return round(raw)
-    return {
-        "low": settings.BATTERY_LEVEL_LOW,
-        "middle": settings.BATTERY_LEVEL_MIDDLE,
-        "high": settings.BATTERY_LEVEL_HIGH,
-    }.get(raw)
+    # Locks that report a bar level instead of a percentage (shown as bars in Smart Life).
+    # Different models use different words for the same level.
+    if isinstance(raw, str):
+        word = raw.strip().lower().replace("-", "_").replace(" ", "_")
+        if word in BATTERY_WORDS_HIGH:
+            return settings.BATTERY_LEVEL_HIGH
+        if word in BATTERY_WORDS_MIDDLE:
+            return settings.BATTERY_LEVEL_MIDDLE
+        if word in BATTERY_WORDS_LOW:
+            return settings.BATTERY_LEVEL_LOW
+        if word in BATTERY_WORDS_EMPTY:
+            return 0
+    return None
+
+
+BATTERY_WORDS_HIGH = {"high", "full", "sufficient", "normal", "good", "highest"}
+BATTERY_WORDS_MIDDLE = {"middle", "medium", "mid", "moderate", "half"}
+BATTERY_WORDS_LOW = {"low", "lower", "weak"}
+BATTERY_WORDS_EMPTY = {"poweroff", "power_off", "empty", "exhausted", "critical", "lowest"}
 
 
 def lock_state(status, online):
@@ -270,9 +294,27 @@ def get_device_online(device_id, access_token):
         online = result["online"]
     elif isinstance(result, dict) and isinstance(result.get("is_online"), bool):
         online = result["is_online"]
+    record_status = result.get("status") if isinstance(result, dict) and isinstance(result.get("status"), list) else []
     # Online state changes slowly; reusing it saves Tuya API quota on fast polls.
-    cache.set(cache_key, {"online": online}, settings.TUYA_ONLINE_CACHE_SECONDS)
+    cache.set(cache_key, {"online": online, "status": record_status}, settings.TUYA_ONLINE_CACHE_SECONDS)
     return online
+
+
+def get_device_record_status(device_id, access_token):
+    """The status list inside Tuya's device record. Some locks put values there (often the
+    battery) that the status endpoint leaves out. Uses the cache filled by get_device_online."""
+    cached = cache.get(f"tuya-online:{device_id}")
+    if cached is None:
+        get_device_online(device_id, access_token)
+        cached = cache.get(f"tuya-online:{device_id}") or {}
+    return cached.get("status") or []
+
+
+def merge_status(primary, extra):
+    """primary plus any codes from extra that primary does not have."""
+    primary = primary if isinstance(primary, list) else []
+    have = {it.get("code") for it in primary if isinstance(it, dict)}
+    return primary + [it for it in (extra or []) if isinstance(it, dict) and it.get("code") not in have]
 
 
 def send_device_command(device_id, access_token, code, value):

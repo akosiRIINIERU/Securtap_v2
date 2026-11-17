@@ -7,7 +7,7 @@ sign-in, and the sign-up / password-reset emails. Supabase is no longer used.
 |---|---|
 | `render.yaml` | Render Blueprint: creates the API and the database |
 | `securtap-api/` | Django REST API (login, data, Tuya locks, PINs, notifications) |
-| `securtap-app/` | Expo / React Native app |
+| `securtap-app/` | React Native app (Expo SDK 58, React Native 0.88) |
 | `google-form/Code.gs` | Google Form script that registers guests |
 
 ## 1. Email sender (Brevo, free)
@@ -48,13 +48,52 @@ automatically, and stay awake on the free plan. Pick one:
   every minute with header `X-Sync-Secret: <SYNC_SECRET>`. Use one or the other, not both.
 
 ## 4. React Native app
-1. `cd securtap-app && npm install` (this also removes the old Supabase packages from `node_modules`).
-2. Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` to your Render URL.
-3. Push notifications: `npx eas init` (writes `extra.eas.projectId` into `app.json`), add your Firebase
-   `google-services.json` and set `"googleServicesFile": "./google-services.json"` under `android` in `app.json`.
-4. `npx expo start -c`, or build with `npx expo run:android` (push does not work in Expo Go).
-5. Create your admin account in the app: Sign Up -> enter the 6-digit code from your email.
-   Accounts from Supabase are not carried over.
+The app is React Native, run and built with Expo.
+
+### 4.1 Install the tools (once per computer)
+- **Node.js 22.13 or newer** (LTS recommended). Check with `node -v`.
+  - Windows / macOS: installer from https://nodejs.org (LTS).
+  - macOS without admin rights or Homebrew: download the `darwin-arm64` (Apple Silicon) or `darwin-x64` tarball
+    from https://nodejs.org/dist/, extract it to `~/.local/node`, and add
+    `export PATH="$HOME/.local/node/bin:$PATH"` to `~/.zshrc`. Then open a new terminal.
+- **Expo Go** on your phone (Play Store / App Store). It must support **SDK 58**, so update it if it is old.
+- Git. You don't need Android Studio for Expo Go or EAS builds.
+
+### 4.2 Set up the project
+```bash
+cd securtap-app
+npm ci                    # installs the exact versions from package-lock.json
+cp .env.example .env      # Windows: copy .env.example .env
+```
+Set `EXPO_PUBLIC_API_URL` in `.env` to your Render URL (for example `https://securtap-api.onrender.com`).
+`.env` is git-ignored. Restart Expo with `npx expo start -c` after changing it.
+
+Optional check: `npx expo-doctor` should report no issues.
+
+### 4.3 Run it on your phone with Expo Go
+1. Connect the phone and the computer to the **same Wi-Fi**.
+2. `npx expo start` (add `-c` to clear the cache after changing `.env` or assets).
+3. Scan the QR code: on Android with Expo Go's **Scan QR code**, on iPhone with the Camera app.
+4. If the phone cannot connect (guest Wi-Fi, office network, firewall), use `npx expo start --tunnel`.
+5. Create your admin account in the app: **Sign Up** -> enter the 6-digit code from your email.
+   The first account needs no invitation. Everyone after that must be invited by an admin in
+   **Settings › Admin accounts** (SecurTap is one shared workspace for Mesa Verde: every admin sees the same
+   properties, locks and guests). If nobody can sign in any more, add the email to `ADMIN_EMAILS` in Render.
+
+Push notifications do not work in Expo Go. Everything else works. Use a build (4.4) to test push.
+
+### 4.4 Push notifications and the APK
+1. `npx eas init` (writes `extra.eas.projectId` into `app.json`).
+2. Put your Firebase `google-services.json` in `securtap-app/`. It is git-ignored, and `app.config.js` picks it up
+   automatically (on EAS, upload it as the file variable `GOOGLE_SERVICES_JSON`; see BUILD.md step 3).
+3. Build with EAS (BUILD.md), or locally with `npx expo run:android` (needs Android Studio).
+
+### 4.5 Branding and the in-app user manual
+- Logos: `assets/Logo.png` (app icon) and `assets/Title_logo.png`. The app uses transparent copies
+  (`assets/logo-mark.png`, `assets/title-logo.png`) so they can change colour in dark mode. If you replace a logo,
+  replace its transparent copy too.
+- The manual in **Settings › User Manual** is generated from `USER_MANUAL.txt` in the repo root. After editing it, run
+  `npm run manual` in `securtap-app/` and reload the app. Never edit `src/content/userManual.js` by hand.
 
 ## 5. Google Forms (guest registration + complaints)
 One Apps Script builds **both** forms in your Google account and sends their answers to the API.
@@ -63,18 +102,22 @@ One Apps Script builds **both** forms in your Google account and sends their ans
 3. **Project Settings** (gear) > **Script properties** > add:
    - `API_URL` = `https://securtap-api.onrender.com`
    - `FORM_SECRET` = same value as `FORM_SECRET` in Render > securtap-api > Environment
-   - `PROPERTY_ID` = the property's id: in the app open **Properties** and tap **ID … · Copy** on the property
-   - optional `PROPERTY_NAME` (shown on the forms and in guest emails), `SEND_GUEST_EMAIL=false` to turn off guest emails
+   - optional `PROPERTY_NAME` (shown on the forms and in guest emails, default "Mesa Verde"), `SEND_GUEST_EMAIL=false`
+     to turn off guest emails
+   - `PROPERTY_ID` is **not needed** any more. The guest and complaint forms get a **"Which property are you staying
+     at?"** dropdown that lists every property in the app. The `refreshPropertyChoices` trigger updates it every
+     5 minutes, so adding, renaming or removing a property in the app needs no script change. Guests who choose
+     "Not sure yet" appear in the app with a **NEEDS PROPERTY** badge, and an admin assigns the property there.
 4. In the toolbar choose **setupForms** > **Run**. Approve the permissions (Google warns because it is your own
    unverified script: Advanced > Go to SecurTap Forms).
 5. Open **Execution log**: it prints each form's link. Share the "share this" links with guests
    (booking messages, QR code at the door, etc.).
 
 What happens:
-- **Guest registration** -> the guest appears in the app's Guests tab as "reserved", admins get a push, and the guest
-  gets an email with their booking reference. No PIN is created automatically: an admin approves the guest and
+- **Guest registration** -> the guest appears in the app's Guests tab as "reserved" at the property they chose (or
+  "NEEDS PROPERTY"), every admin gets a push, and the guest gets an email with their booking reference. No PIN is created automatically: an admin approves the guest and
   generates the PIN in the app.
-- **Complaints** -> the complaint appears in the app under More > Complaints, admins get a push ("Urgent complaint" for
+- **Complaints** -> the complaint appears in the app under Settings › Complaints (and Guests › Complaints), admins get a push ("Urgent complaint" for
   high urgency), it shows in Recent Activities, and the guest gets an email with a reference number.
 - **PIN at check-in time:** every 5 minutes the script asks the server which guests' check-in time has arrived
   (the PIN goes out 5 to 10 minutes before check-in; `PIN_SEND_MINUTES_BEFORE`, default 5). The server creates a new PIN on the guest's lock(s), valid
@@ -87,12 +130,29 @@ What happens:
   server check from step 3: Apps Script or cron-job.org). Checked-out guest records are deleted after 3 years.
 - **Automatic check-in:** reserved guests move to Checked In at their check-in time (needs the server check from
   step 3). The Check In button still works for early arrivals.
+- **Offline locks (power or internet outage):**
+  - **Warning:** if a guest who checks in within `OFFLINE_CHECKIN_WARN_HOURS` (default 3) has an offline lock, the
+    owner gets one push notification and a Recent Activity ("Lock offline before check-in"). It needs the server check
+    from step 3.
+  - **Offline PIN:** if the lock is still offline when the PIN is due, the server asks Tuya for an **offline PIN**,
+    which the lock checks by itself without internet, and the script emails that to the guest. The owner also gets an
+    email.
+  - Offline PINs are rounded to whole hours, differ per door, and **cannot be deleted early**. They stop at the
+    booked check-out time.
+  - It needs a lock that supports Tuya offline passwords. Test once with the lock's Wi-Fi switched off. Turn it off
+    with `OFFLINE_PIN_FALLBACK=false` on Render.
+  - **After updating to this version, paste the new `google-form/Code.gs` into your Apps Script project and save.**
+    The old script cannot show offline PINs in the guest email.
 - **Payment:** the guest form asks for the mode of payment (face to face cash, or GCash). GCash guests get an email
   with your QR code (Script property `GCASH_QR` = Drive share link of the image, plus optional `GCASH_NAME`,
   `GCASH_NUMBER`, `PAYMENT_INSTRUCTIONS`) and a pre-filled link to the **GCash Payment Proof** form. When they send
-  their GCash reference number, the booking is marked **paid** in the app (you can still mark it unpaid). For
-  screenshots, add a "File upload" question titled `Screenshot of receipt` to the payment form yourself (Apps Script
-  cannot create upload questions; guests must sign in to Google to upload).
+  their GCash reference number, the booking is marked **paid** in the app (you can still mark it unpaid).
+  - **Receipt screenshots:** add a "File upload" question titled `Upload the proof of payment receipt` (any title works) to the payment form
+    yourself (Apps Script cannot create upload questions). Set it to images only, 1 file, 10 MB. Guests must sign in
+    to Google to upload.
+  - The script copies each uploaded image (JPG, PNG, WEBP or GIF, up to 10 MB) to the server, and the owner sees it in
+    the app under **Guests › guest › Payment**. Other files (PDF, HEIC) only get the Drive link.
+  - **Paste the new `Code.gs`** for this to work.
 - **Cancel Booking:** a reserved guest (not checked in yet) can be cancelled in the app. Any PIN already emailed is
   deleted from the lock, the guest moves to Past Guests, and the record is deleted after the retention period.
 - Guests pick a check-in/check-out **date** (calendar) and a **time** from a 12-hour dropdown (12:00 AM to 11:30 PM,
@@ -113,7 +173,7 @@ To rebuild a form from scratch, delete `GUEST_FORM_ID` or `COMPLAINT_FORM_ID` in
 
 | Where | How | What you can change |
 |---|---|---|
-| Render (backend) | Dashboard > Environment | Email sender, sign-in timings, PIN length/limits, battery alert levels, sync look-back, timeouts, Tuya region URL. See `securtap-api/.env.example` for every name and default. |
+| Render (backend) | Dashboard > Environment | Email sender, sign-in timings, PIN length/limits, battery alert levels, sync look-back, timeouts, Tuya region URL, offline PIN backup (`OFFLINE_PIN_FALLBACK`), offline warning lead time (`OFFLINE_CHECKIN_WARN_HOURS`). See `securtap-api/.env.example` for every name and default. |
 | Expo app | `.env` file or `eas.json` "env" (names start with `EXPO_PUBLIC_`) | API URL, app name, refresh interval, request timeout, lock polling interval, PIN duration choices. See `securtap-app/.env.example`. |
 | Google Forms | Apps Script > Project Settings > Script properties | API URL, secret, property ID and name, guest emails on/off, time zone, check-in/out times, retries. |
 

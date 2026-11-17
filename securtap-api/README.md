@@ -46,12 +46,34 @@ Make any scheduler send this once a minute (for example a free cron-job.org job)
 POST https://<your-service>.onrender.com/api/internal/sync-events/
 Header: X-Sync-Secret: <your SYNC_SECRET>
 ```
-This also deletes guest records past their retention date and keeps the free service awake
+This also checks guests in and out automatically, warns the owner when a guest's lock is offline before
+check-in (`OFFLINE_CHECKIN_WARN_HOURS`, default 3, `0` = off), deletes guest records past their retention date, and keeps the free service awake
 (free services sleep after 15 idle minutes and take about a minute to wake).
 Add `{"debug": true}` as the JSON body once to see what Tuya returns for your lock.
 
 ## API
-Auth (`/api/auth/`): `signup/`, `verify/`, `resend/`, `recover/`, `login/`, `refresh/`, `logout/`, `user/` (GET, PATCH).
+Auth (`/api/auth/`): `signup/`, `verify/`, `resend/`, `recover/`, `login/`, `refresh/`, `logout/`, `user/` (GET, PATCH),
+`team/` (GET list admins + invitations, POST `{email}` invite, DELETE `{email}` cancel invite / `{userId}` remove admin).
+
+**One shared workspace (Mesa Verde).** Every active, verified admin sees every property, lock, guest, complaint,
+entry log and activity, and every admin is notified (`locks/workspace.py`). Only invited emails can sign up
+(`accounts/team.py`); the first account and emails in `ADMIN_EMAILS` need no invitation. Removing an admin
+deactivates the account, signs it out and deletes its push tokens. Per-admin rows stay private: notifications,
+settings and push tokens. Set the organization name with `ORGANIZATION_NAME` (default "Mesa Verde").
+
+**Roles.** `users.role` is `owner` or `staff` (`team/` PATCH `{userId, role}`, owners only; one owner always remains).
+Owner-only: managing admins, deleting properties / locks / guests / complaints (`Table.owner_ops`), entry-log
+deletion, and `admin_settings.guest_data_retention_months` (`Table.owner_columns`). Refusals are HTTP 403 with
+`"code": "owner_only"`.
+
+**Who did it.** The signed-in admin is remembered per request (`locks/actor.py`), and `ActivityLog.save()` stamps
+`actor_id` / `actor_name`. Push notices sent during that request end with "(by name)". App unlocks also name the
+admin on the matching entry log ("by name" in `guest_name`).
+
+**Forms.** `GET /api/form/properties/` (header `X-Form-Secret`) returns the property names for the forms' dropdown.
+`/api/guest-registration/` and `/api/complaint/` take `propertyName` (the chosen name) or the older `propertyId`;
+an unknown or missing property saves the guest without one (`property_id` null) for an admin to assign. Such guests
+are never auto-checked-in and get no PIN until assigned. `/api/payment-proof/` finds the booking by reference alone.
 
 Data (`/api/data/<table>/`, header `Authorization: Bearer <access token>`):
 ```
@@ -66,3 +88,28 @@ Tables: properties, property_units, smart_locks, lock_passcodes (read-only), gue
 
 Locks: `POST /api/tuya-lock/` with
 `{ "action": "status|lock|unlock|pin_create|pin_modify|pin_revoke|pin_regenerate|pin_reset_all", "deviceId": "...", ... }`
+
+### Check-in PINs and offline locks
+`POST /api/internal/guest-pins/` (header `X-Form-Secret`, body `{"minutesBefore": 10}`) is called by the Google
+Forms script. For each guest whose check-in has arrived, it creates one PIN on every lock the guest uses and returns
+it for the script to email:
+```json
+{"pins": [{"guestName": "...", "email": "...", "pin": "4829137", "locks": ["Room 2"],
+           "validFrom": "...", "validUntil": "...", "partialFailures": [],
+           "offlinePins": [{"lock": "Front door", "pin": "8271940356", "validFrom": "...", "validUntil": "..."}]}],
+ "problems": [{"guest": "...", "email": "...", "errors": [{"lock": "...", "error": "..."}]}]}
+```
+If a lock is **offline** (Tuya says it is not online) and the normal PIN fails, the server asks Tuya for an
+**offline PIN** (`POST /v1.1/devices/{id}/door-lock/offline-temp-password`, type `multiple`) and returns it in
+`offlinePins`. The lock checks offline PINs by itself, so they work without internet. Tuya works in whole hours (the
+start is rounded down and the end rounded up) and chooses the digits, so they differ per door. They cannot be deleted
+early: `pin_revoke` and `pin_modify` refuse them, and cancelling or checking out reports that they keep working until
+they expire. Turn the fallback off with `OFFLINE_PIN_FALLBACK=false`. Guests with no PIN at all stay in `problems`
+and are retried on the next call.
+
+### GCash receipts
+The payment form's script posts `/api/payment-proof/` with an optional
+`"receipt": {"contentType": "image/png", "name": "...", "data": "<base64>"}` (JPG, PNG, WEBP or GIF, up to
+`RECEIPT_MAX_BYTES`, default 10 MB). It is stored in `payment_receipts`, and `guests.payment_receipt_type` is set.
+The owner's app loads it with `GET /api/guests/<guest id>/receipt/` (header `Authorization: Bearer <token>`). Other
+users get 404. Receipts are deleted together with the guest (in-app delete or data retention).

@@ -76,6 +76,10 @@ class LockPasscode(models.Model):
     valid_from = models.DateTimeField(null=True, blank=True)
     valid_until = models.DateTimeField(null=True, blank=True)
     tuya_password_id = models.TextField(null=True, blank=True)
+    # "online": a normal Tuya temporary PIN (can be changed or deleted on the lock).
+    # "offline": a Tuya offline PIN made while the lock had no internet. The lock checks
+    # it by itself; it cannot be deleted early and stops working at valid_until.
+    kind = models.TextField(default="online")
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -120,10 +124,21 @@ class ActivityLog(models.Model):
     description = models.TextField(null=True, blank=True)
     authentication_method = models.TextField(null=True, blank=True)
     status = models.TextField(null=True, blank=True)
+    # The admin who did it (empty for automatic events such as door unlocks or the sync).
+    actor_id = models.UUIDField(null=True, blank=True)
+    actor_name = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         db_table = "activity_logs"
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.actor_id is None:
+            from .actor import current, display_name
+            user = current()
+            if user is not None:
+                self.actor_id, self.actor_name = user.id, display_name(user)
+        super().save(*args, **kwargs)
 
 
 class AppNotification(models.Model):
@@ -186,10 +201,14 @@ class Guest(models.Model):
     deletion_scheduled_at = models.DateTimeField(null=True, blank=True)
     # When the check-in PIN was created and handed to the email script.
     pin_sent_at = models.DateTimeField(null=True, blank=True)
+    # When the owner was warned that a lock was offline before this guest's check-in.
+    offline_warning_sent_at = models.DateTimeField(null=True, blank=True)
     payment_method = models.TextField(null=True, blank=True)  # cash | gcash
     payment_reference = models.TextField(null=True, blank=True)  # GCash reference / receipt number
     payment_proof_url = models.TextField(null=True, blank=True)  # receipt screenshot link
     payment_submitted_at = models.DateTimeField(null=True, blank=True)
+    # Set when the receipt screenshot itself is stored (PaymentReceipt), e.g. "image/jpeg".
+    payment_receipt_type = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -203,7 +222,8 @@ class Complaint(models.Model):
     STATUSES = ["open", "in_progress", "resolved"]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4)
-    property_id = models.UUIDField(db_index=True)
+    # Empty when the guest did not say which property and no booking matched.
+    property_id = models.UUIDField(null=True, blank=True, db_index=True)
     guest_id = models.UUIDField(null=True, blank=True)
     reference = models.TextField(unique=True)
     full_name = models.TextField()
@@ -223,3 +243,20 @@ class Complaint(models.Model):
 
     class Meta:
         db_table = "complaints"
+
+
+class PaymentReceipt(models.Model):
+    """The guest's GCash receipt screenshot, copied from the payment form's upload so the
+    owner can view it in the app. Kept out of the guests table so guest lists stay small,
+    never exposed through /api/data/, and deleted together with the guest."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    guest_id = models.UUIDField(unique=True)
+    content_type = models.TextField()
+    file_name = models.TextField(null=True, blank=True)
+    size = models.IntegerField()
+    data = models.BinaryField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "payment_receipts"

@@ -17,18 +17,16 @@ import * as Clipboard from 'expo-clipboard';
 
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { useRole } from '../lib/useRole';
 import { APP_NAME } from '../constants';
+import { PageTitle } from '../components/PageTitle';
+import { propertyStatus } from '../lib/propertyStatus';
 
-// The property ID is needed for the Google Forms script (PROPERTY_ID).
+// Only needed for troubleshooting now: the Google Forms list properties by name.
 async function copyPropertyId(property) {
   try {
     await Clipboard.setStringAsync(property.id);
-    Alert.alert(
-      'Property ID copied',
-      `${property.id}
-
-Paste it as PROPERTY_ID in the Google Forms script properties.`
-    );
+    Alert.alert('Property ID copied', property.id);
   } catch {
     Alert.alert('Property ID', property.id);
   }
@@ -36,8 +34,11 @@ Paste it as PROPERTY_ID in the Google Forms script properties.`
 
 export default function PropertiesScreen({ navigation }) {
   const { colors } = useTheme();
+  const { isOwner } = useRole(); // only owners may remove properties
 
   const [properties, setProperties] = useState([]);
+  // Current and upcoming guests, for each property's AVAILABLE / RESERVED / OCCUPIED status.
+  const [guests, setGuests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -67,18 +68,25 @@ export default function PropertiesScreen({ navigation }) {
         return;
       }
 
-      const { data, error } = await api
-        .from('properties')
-        .select('*')
-        .order('created_at', {
-          ascending: false,
-        });
+      const [{ data, error }, guestResult] = await Promise.all([
+        api
+          .from('properties')
+          .select('*')
+          .order('created_at', {
+            ascending: false,
+          }),
+        api
+          .from('guests')
+          .select('id,property_id,status,check_in,check_out,first_name,last_name')
+          .in('status', ['reserved', 'checked_in']),
+      ]);
 
       if (error) {
         throw error;
       }
 
       setProperties(data || []);
+      if (!guestResult.error) setGuests(guestResult.data || []);
     } catch (error) {
       console.error('Load properties error:', error);
 
@@ -108,6 +116,9 @@ export default function PropertiesScreen({ navigation }) {
           loadProperties();
         }
       )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guests' }, () => {
+        loadProperties();
+      })
       .subscribe((status, error) => {
         console.log('Properties realtime status:', status);
 
@@ -254,6 +265,44 @@ export default function PropertiesScreen({ navigation }) {
     }
   };
 
+  // Removes the property with its rooms and its locks (from SecurTap only; the locks
+  // stay paired in Smart Life). The server refuses while guests are booked or staying.
+  const removeProperty = (property) => {
+    const label = property.property_name || property.name || 'this property';
+    Alert.alert(
+      'Remove property?',
+      `"${label}" will be removed from ${APP_NAME}, together with its rooms and its smart locks and their PINs.\n\n` +
+        'The locks stay paired in the Smart Life app. Past guest records are kept until their retention date. ' +
+        'If this property is used by your Google Forms (PROPERTY_ID), new registrations for it will fail.\n\n' +
+        'This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setAdding(true);
+              const { error } = await api.from('properties').delete().eq('id', property.id);
+              if (error) throw error;
+              if (editingProperty?.id === property.id) {
+                setEditingProperty(null);
+                setName(''); setAddress(''); setUnitNumber('');
+              }
+              await loadProperties();
+              Alert.alert('Property Removed', `"${label}" was removed.`);
+            } catch (error) {
+              console.error('Remove property error:', error);
+              Alert.alert('Unable to Remove Property', getErrorMessage(error));
+            } finally {
+              setAdding(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleCancelAdd = () => {
     if (adding) {
       return;
@@ -277,14 +326,7 @@ export default function PropertiesScreen({ navigation }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Text
-          style={[
-            styles.brandTitle,
-            { color: colors.text },
-          ]}
-        >
-          {APP_NAME.toUpperCase()}
-        </Text>
+        <PageTitle>PROPERTY</PageTitle>
 
         <Text
           style={[
@@ -292,7 +334,7 @@ export default function PropertiesScreen({ navigation }) {
             { color: colors.secondaryText },
           ]}
         >
-          Your Properties
+          Properties Management
         </Text>
 
         {editingProperty && (
@@ -310,7 +352,8 @@ export default function PropertiesScreen({ navigation }) {
                 {editingProperty.id}
               </Text>
               <Text style={[styles.idBoxHelp, { color: colors.secondaryText }]}>
-                Used as PROPERTY_ID in the Google Forms setup, so guest registrations and complaints go to this property.
+                Not needed for the Google Forms: guests pick this property by its name in the form, and the list updates
+                by itself within 5 minutes. Keep the name clear (for example "Mesa Verde Unit 3").
               </Text>
               <TouchableOpacity style={styles.idCopyButton} onPress={() => copyPropertyId(editingProperty)}>
                 <Ionicons name="copy-outline" size={18} color="#fff" />
@@ -328,6 +371,17 @@ export default function PropertiesScreen({ navigation }) {
             <TouchableOpacity style={[styles.primaryButton, adding && styles.disabledButton]} onPress={handleSaveProperty} disabled={adding}>
               {adding ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Save Changes</Text>}
             </TouchableOpacity>
+            {isOwner ? (
+              <TouchableOpacity
+                style={[styles.removeButton, adding && styles.disabledButton]}
+                onPress={() => removeProperty(editingProperty)}
+                disabled={adding}
+                accessibilityRole="button"
+              >
+                <Ionicons name="trash-outline" size={18} color="#b42318" />
+                <Text style={styles.removeButtonText}>Remove Property</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         )}
 
@@ -499,6 +553,7 @@ export default function PropertiesScreen({ navigation }) {
               property.property_name ||
               property.name ||
               'Unnamed Property';
+            const { status, detail } = propertyStatus(property.id, guests);
 
             return (
               <TouchableOpacity
@@ -537,18 +592,28 @@ export default function PropertiesScreen({ navigation }) {
                     {property.address || 'No address provided'}
                   </Text>
 
-                  <TouchableOpacity
-                    style={styles.idChip}
-                    onPress={() => copyPropertyId(property)}
-                    accessibilityLabel="Copy property ID"
+                  <View
+                    style={[styles.statusChip, { backgroundColor: status.bg }]}
+                    accessibilityLabel={`Status: ${status.label}. ${detail}`}
                   >
-                    <Ionicons name="copy-outline" size={14} color="#555" />
-                    <Text style={styles.idChipText} numberOfLines={1}>
-                      ID {property.id.slice(0, 8)}… · Copy
-                    </Text>
-                  </TouchableOpacity>
+                    <Ionicons name={status.icon} size={13} color={status.color} />
+                    <Text style={[styles.statusChipText, { color: status.color }]}>{status.label}</Text>
+                  </View>
+                  <Text style={[styles.statusDetail, { color: colors.secondaryText }]} numberOfLines={1}>
+                    {detail}
+                  </Text>
                 </View>
 
+                {isOwner ? <TouchableOpacity
+                  onPress={() => removeProperty(property)}
+                  disabled={adding}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  style={styles.cardRemove}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${propertyName}`}
+                >
+                  <Ionicons name="trash-outline" size={20} color="#b42318" />
+                </TouchableOpacity> : null}
                 <Ionicons
                   name="chevron-forward"
                   size={20}
@@ -564,6 +629,32 @@ export default function PropertiesScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  removeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#b42318',
+    backgroundColor: 'rgba(180,35,24,0.08)',
+    marginTop: 10,
+  },
+  removeButtonText: { color: '#b42318', fontSize: 15, fontWeight: '800' },
+  cardRemove: { padding: 6, marginRight: 4 },
+  statusChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginTop: 8,
+  },
+  statusChipText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
+  statusDetail: { fontSize: 12, marginTop: 4 },
   container: {
     flex: 1,
   },
@@ -632,12 +723,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingBottom: 100,
-  },
-
-  brandTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: 2,
   },
 
   welcomeSub: {

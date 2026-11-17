@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from django.conf import settings
 from django.core.cache import cache
 
-from . import tuya
+from . import tuya, workspace
 from .models import ActivityLog, EntryLog, Guest, Property, SmartLock
 from .notify import Notice, send_notices
 from .tuya import TuyaApiError, encode_id
@@ -200,6 +200,11 @@ def _fetch_recent(kind, lock_id, i, since, now_ms, size, token, errors, probe=No
     return best
 
 
+# Set by the app's Unlock button (views.py): who unlocked this lock from the app just now.
+APP_UNLOCK_KEY = "app-unlock-by:{}"
+APP_METHODS = {"unlock_app", "unlock_phone_remote", "unlock_remote", "remote_no_dp_key", "unlock_remote_no_pwd"}
+
+
 def last_unlock(lock):
     """The most recent unlock event saved for this lock: {at, method, guest} or None."""
     row = (EntryLog.objects.filter(lock_device_id=lock.id, event_type="unlock")
@@ -231,7 +236,7 @@ class _Skip(Exception):
 def check_events_now(lock, token):
     """Look for new door events on one lock right away (used by the app's live status check)."""
     prop = Property.objects.filter(id=lock.property_id).first()
-    recipients = list(dict.fromkeys(a for a in (prop.created_by, prop.admin_id) if a)) if prop else []
+    recipients = workspace.recipients(prop) if prop else []
     if not recipients:
         return None
     return _sync_lock(lock, recipients, token, debug=False, device_checks=False)
@@ -248,10 +253,12 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
     # ---- online / offline ----
     online = None
     status = None
+    record = {}
     try:
         if not device_checks:
             raise _Skip()
-        online = (tuya.request("GET", f"/v1.0/devices/{i}", token).get("result") or {}).get("online")
+        record = tuya.request("GET", f"/v1.0/devices/{i}", token).get("result") or {}
+        online = record.get("online")
         report["online"] = online
         if online is False and not lock.offline_notified:
             updates["offline_notified"] = True
@@ -275,6 +282,8 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
             raise _Skip()
         status = tuya.request("GET", f"/v1.0/devices/{i}/status", token).get("result")
         level = tuya.battery_level(status)
+        if level is None:  # some locks only report the battery in the device record
+            level = tuya.battery_level(record.get("status") if isinstance(record, dict) else None)
         report["batteryRaw"] = level
 
         if level is not None:
@@ -329,6 +338,9 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
         value = status_obj.get("value", item.get("value", ""))
         label = METHOD_LABELS.get(code, code.removeprefix("unlock_").replace("_", " "))
         guest = _user_name(item)
+        if not guest and (code in APP_METHODS or "remote" in code or code.endswith("_app")):
+            who = cache.get(APP_UNLOCK_KEY.format(lock.id))
+            guest = f"by {who}" if who else None
         rid = item.get("log_id") or item.get("id") or item.get("record_id") or f"{code}|{value}|{t}"
         events.append({
             "record_id": f"open:{rid}", "time_ms": t, "type": "unlock", "method": code, "result": "success",
@@ -358,7 +370,13 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
 
     report["eventsInWindow"] = len(events)
 
+    # One shared workspace: each door event is stored once and every admin is notified.
+    seen = set(EntryLog.objects.filter(
+        lock_device_id=lock.id, tuya_record_id__in=[ev["record_id"] for ev in events]
+    ).values_list("tuya_record_id", flat=True)) if events else set()
     for ev in events:
+        if ev["record_id"] in seen:
+            continue
         rows = [
             EntryLog(
                 admin_id=a, lock_device_id=lock.id, property_id=lock.property_id, guest_name=ev["guest"],
@@ -367,7 +385,7 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
                 event_time=datetime.fromtimestamp(ev["time_ms"] / 1000, tz=timezone.utc),
                 tuya_record_id=ev["record_id"], raw_event=ev["raw"],
             )
-            for a in recipients
+            for a in recipients[:1]
         ]
         try:
             # Rows that already exist are skipped (unique index), so only new events are notified.
@@ -381,7 +399,7 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True):
         if not inserted:
             continue
 
-        notices += [Notice(r["admin_id"], ev["title"], ev["body"], ev["notif"], r["id"]) for r in inserted]
+        notices += [Notice(a, ev["title"], ev["body"], ev["notif"], r["id"]) for r in inserted for a in recipients]
 
         _activity(
             lock, recipients[0], ev["kind"], ev["title"], ev["body"], method=ev["method"], status=ev["result"],
@@ -432,9 +450,8 @@ def sync_all(debug=False):
     locks = list(SmartLock.objects.exclude(device_id__isnull=True).exclude(device_id=""))
 
     property_ids = {l.property_id for l in locks if l.property_id}
-    recipients_by_property = {}
-    for prop in Property.objects.filter(id__in=property_ids):
-        recipients_by_property[prop.id] = list(dict.fromkeys(a for a in (prop.created_by, prop.admin_id) if a))
+    admins = workspace.admin_ids()
+    recipients_by_property = {pid: admins for pid in Property.objects.filter(id__in=property_ids).values_list("id", flat=True)}
 
     reports = []
     token = tuya.get_access_token() if locks else None
@@ -449,14 +466,29 @@ def sync_all(debug=False):
             logger.exception("Lock sync failed for %s", lock.id)
             reports.append({"lock": lock.lock_name, "error": _err(error).get("message")})
 
-    return {"success": True, "locks": len(reports), "guestsPurged": purged, "guestsCheckedOut": checked_out, **({"reports": reports} if debug else {})}
+    # After the lock loop, so offline states are fresh.
+    try:
+        from .guest_ops import warn_offline_checkins
+        offline_warnings = warn_offline_checkins()
+    except Exception:
+        logger.exception("Offline check-in warnings failed")
+        offline_warnings = 0
+
+    return {"success": True, "locks": len(reports), "guestsPurged": purged, "guestsCheckedOut": checked_out,
+            "offlineWarnings": offline_warnings, **({"reports": reports} if debug else {})}
 
 
 def purge_expired_guests():
     """Delete checked-out guest records whose retention period has ended."""
     try:
-        deleted, _ = Guest.objects.filter(deletion_scheduled_at__isnull=False,
-                                          deletion_scheduled_at__lte=datetime.now(timezone.utc)).delete()
+        expired = Guest.objects.filter(deletion_scheduled_at__isnull=False,
+                                       deletion_scheduled_at__lte=datetime.now(timezone.utc))
+        from .payments import delete_receipts
+        delete_receipts(expired.values_list("id", flat=True))
+        deleted, _ = expired.delete()
+        # Receipts whose guest was removed some other way.
+        from .models import PaymentReceipt
+        PaymentReceipt.objects.exclude(guest_id__in=Guest.objects.values("id")).delete()
         return deleted
     except Exception:
         logger.exception("Purging expired guests failed")

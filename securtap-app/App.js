@@ -1,10 +1,11 @@
-import { Alert, StyleSheet, View, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, ActivityIndicator } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import LoginScreen from './src/screens/LoginScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
@@ -17,76 +18,20 @@ import NetworkStatus from './src/components/NetworkStatus';
 import SignUpScreen from './src/screens/SignUpScreen';
 import EntryLogsScreen from './src/screens/EntryLogsScreen';
 import ComplaintsScreen from './src/screens/ComplaintsScreen';
+import AboutUsScreen from './src/screens/AboutUsScreen';
+import UserManualScreen from './src/screens/UserManualScreen';
+import TeamScreen from './src/screens/TeamScreen';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import AppLock from './src/components/AppLock';
 import { api } from './src/lib/api';
 import { registerForPush, unregisterPush } from './src/lib/notifications';
 import { APP_NAME } from './src/constants';
+import { LogoMark, TitleLogo } from './src/components/BrandLogo';
 
 const Tab = createBottomTabNavigator();
 
-const MORE_ITEMS = [
-  { route: 'EntryLogs', icon: 'document-text-outline', title: 'Entry Logs', text: 'Every door event: unlocks, denied attempts, alerts' },
-  { route: 'Complaints', icon: 'chatbox-ellipses-outline', title: 'Complaints', text: 'Guest concerns from the complaints form' },
-  { route: 'Settings', icon: 'settings-outline', title: 'Settings', text: 'Profile, app lock, notifications, data retention, theme' },
-];
-
-const MoreStack = createNativeStackNavigator();
-
-function MoreMenuScreen({ navigation, onLogout }) {
-  const { colors } = useTheme();
-
-  const confirmLogout = () =>
-    Alert.alert('Log out?', `You will need your email and password to sign in to ${APP_NAME} again.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log Out', style: 'destructive', onPress: onLogout },
-    ]);
-
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.background, padding: 20 }}>
-      <Text style={{ fontSize: 30, fontWeight: '800', color: colors.text, marginTop: 8 }}>More</Text>
-      <Text style={{ fontSize: 15, color: colors.secondaryText, marginTop: 4, marginBottom: 20 }}>
-        Logs, complaints and account settings
-      </Text>
-      {MORE_ITEMS.map((item) => (
-        <TouchableOpacity
-          key={item.route}
-          onPress={() => navigation.navigate(item.route)}
-          accessibilityRole="button"
-          style={{
-            backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, padding: 16,
-            borderRadius: 18, flexDirection: 'row', alignItems: 'center', marginBottom: 12,
-          }}
-        >
-          <View style={{
-            width: 42, height: 42, borderRadius: 13, backgroundColor: colors.secondaryBackground,
-            alignItems: 'center', justifyContent: 'center',
-          }}>
-            <Ionicons name={item.icon} size={22} color={colors.text} />
-          </View>
-          <View style={{ marginLeft: 14, flex: 1 }}>
-            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{item.title}</Text>
-            <Text style={{ fontSize: 13, color: colors.secondaryText, marginTop: 3 }}>{item.text}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </TouchableOpacity>
-      ))}
-
-      <TouchableOpacity
-        onPress={confirmLogout}
-        accessibilityRole="button"
-        style={{
-          marginTop: 'auto', marginBottom: 90, height: 54, borderRadius: 16, borderWidth: 1.5,
-          borderColor: colors.danger, backgroundColor: colors.dangerSoft,
-          flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-        }}
-      >
-        <Ionicons name="log-out-outline" size={21} color={colors.danger} />
-        <Text style={{ color: colors.danger, fontSize: 16, fontWeight: '800' }}>Log Out</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
+// Settings tab: the Settings page, plus the pages it opens.
+const SettingsStack = createNativeStackNavigator();
 
 function MainAppTabs({ onLogout }) {
   const { colors } = useTheme();
@@ -112,7 +57,7 @@ function MainAppTabs({ onLogout }) {
           else if (route.name === 'Properties') iconName = 'business';
           else if (route.name === 'Guests') iconName = 'people';
           else if (route.name === 'Lock') iconName = 'lock-closed';
-          else if (route.name === 'More') iconName = 'ellipsis-horizontal-circle';
+          else if (route.name === 'Settings') iconName = 'settings';
 
           return <Ionicons name={focused ? iconName : `${iconName}-outline`} size={size} color={color} />;
         },
@@ -122,18 +67,18 @@ function MainAppTabs({ onLogout }) {
       <Tab.Screen name="Properties" component={PropertiesScreen} />
       <Tab.Screen name="Guests" component={GuestsScreen} />
       <Tab.Screen name="Lock" component={LockManagementScreen} />
-      <Tab.Screen name="More">
+      <Tab.Screen name="Settings">
         {() => (
-          <MoreStack.Navigator screenOptions={{ headerShown: false }}>
-            <MoreStack.Screen name="MoreMenu">
-              {(props) => <MoreMenuScreen {...props} onLogout={onLogout} />}
-            </MoreStack.Screen>
-            <MoreStack.Screen name="EntryLogs" component={EntryLogsScreen} />
-            <MoreStack.Screen name="Complaints" component={ComplaintsScreen} />
-            <MoreStack.Screen name="Settings">
-              {() => <SettingsScreen onLogout={onLogout} />}
-            </MoreStack.Screen>
-          </MoreStack.Navigator>
+          <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
+            <SettingsStack.Screen name="SettingsHome">
+              {(props) => <SettingsScreen {...props} onLogout={onLogout} />}
+            </SettingsStack.Screen>
+            <SettingsStack.Screen name="EntryLogs" component={EntryLogsScreen} />
+            <SettingsStack.Screen name="Complaints" component={ComplaintsScreen} />
+            <SettingsStack.Screen name="AboutUs" component={AboutUsScreen} />
+            <SettingsStack.Screen name="UserManual" component={UserManualScreen} />
+            <SettingsStack.Screen name="Team" component={TeamScreen} />
+          </SettingsStack.Navigator>
         )}
       </Tab.Screen>
     </Tab.Navigator>
@@ -265,8 +210,9 @@ export default function App() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#111111" />
-        <Text style={styles.loadingText}>{APP_NAME}</Text>
+        <LogoMark size={96} color="#111111" />
+        <TitleLogo width={210} color="#111111" style={{ marginTop: 22 }} />
+        <ActivityIndicator size="small" color="#111111" style={{ marginTop: 28 }} />
       </View>
     );
   }
@@ -301,10 +247,12 @@ export default function App() {
   }
 
   return (
-    <ThemeProvider>
-      <NetworkStatus />
-      <NavigationContainer>{content}</NavigationContainer>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <NetworkStatus />
+        <NavigationContainer>{content}</NavigationContainer>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
 
@@ -314,11 +262,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontWeight: '800',
-    letterSpacing: 2,
-    color: '#111111',
   },
 });

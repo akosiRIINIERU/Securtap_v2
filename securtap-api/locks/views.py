@@ -5,7 +5,6 @@ import os
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
 from rest_framework.exceptions import ParseError, UnsupportedMediaType
@@ -13,7 +12,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import events, pins, tuya
+from . import events, pins, tuya, workspace
 from .errors import ApiError
 from .models import Property, SmartLock
 from .tuya import TuyaApiError
@@ -28,7 +27,7 @@ def health(request):
 
 
 def _authorized_lock(user_id, device_id):
-    """The signed-in admin must own the property the lock belongs to (same rule as before)."""
+    """Any admin may use a lock that belongs to a property (one shared workspace)."""
     locks = list(SmartLock.objects.filter(device_id=device_id))
     if not locks:
         raise ApiError("Smart lock not found.", 404)
@@ -37,14 +36,24 @@ def _authorized_lock(user_id, device_id):
     if not property_ids:
         raise ApiError("Smart lock has no associated property.", 403)
 
-    owned = {
-        p.id: p for p in Property.objects.filter(id__in=property_ids).filter(Q(created_by=user_id) | Q(admin_id=user_id))
-    }
+    owned = {p.id: p for p in Property.objects.filter(id__in=property_ids)}
     for lock in locks:
         if lock.property_id in owned:
             return lock, owned[lock.property_id]
 
     raise ApiError("You do not have access to this smart lock.", 403)
+
+
+def _log_missing_battery(lock, status):
+    """Writes what the lock reported to the server log (Render > Logs), at most every
+    10 minutes per lock, so an unknown battery format can be added. PINs are never in it."""
+    key = f"battery-missing-logged:{lock.id}"
+    if cache.get(key):
+        return
+    cache.set(key, True, 600)
+    codes = [f"{it.get('code')}={it.get('value')!r}" for it in (status or []) if isinstance(it, dict)]
+    logger.warning("NO BATTERY VALUE for lock %s (%s). Lock status codes: %s",
+                   lock.lock_name, lock.device_id, ", ".join(codes) or "none")
 
 
 def _save_lock_status(lock, status, online):
@@ -64,7 +73,9 @@ def _save_lock_status(lock, status, online):
     if battery is not None and battery != lock.battery_level:
         changes["battery_level"] = battery
 
-    seen = {} if online is False else {"last_seen_at": now}
+    # Only a clear "online" from Tuya counts as seen. None means Tuya did not say,
+    # which must not make an unplugged lock look online.
+    seen = {"last_seen_at": now} if online is True else {}
     if changes:
         SmartLock.objects.filter(id=lock.id).update(**changes, **seen, updated_at=now)
     elif seen:
@@ -148,7 +159,7 @@ class TuyaLockView(APIView):
         if action in pins.PIN_ACTIONS:
             result = pins.handle_pin_action(action, body, lock, verified_device_id, token)
             try:
-                recipients = list(dict.fromkeys(a for a in (owner.created_by, owner.admin_id, request.user.id) if a))
+                recipients = list(dict.fromkeys([*workspace.recipients(owner), request.user.id]))
                 pins.record_pin_activity(action, body, lock, request.user.id, recipients)
             except Exception:
                 logger.exception("Recording PIN activity failed")
@@ -157,6 +168,11 @@ class TuyaLockView(APIView):
         if action == "status":
             status = tuya.get_device_status(verified_device_id, token)
             online = tuya.get_device_online(verified_device_id, token)
+            if tuya.battery_level(status) is None:
+                # Some locks only report the battery in the device record.
+                status = tuya.merge_status(status, tuya.get_device_record_status(verified_device_id, token))
+            if tuya.battery_level(status) is None:
+                _log_missing_battery(lock, status)
             # Look for new door events first, so a fresh unlock shows as "Unlocked".
             _maybe_check_events(lock, token, changed=tuya.lock_state(status, online) != lock.status)
             saved = _save_lock_status(lock, status, online)
@@ -172,6 +188,23 @@ class TuyaLockView(APIView):
 
         value = _json_secret(f"{prefix}_COMMAND_VALUE")
         result = tuya.send_device_command(verified_device_id, token, code, value)
+        try:
+            from .actor import display_name
+            from .models import ActivityLog
+            who = display_name(request.user)
+            word = "Locked" if action == "lock" else "Unlocked"
+            ActivityLog.objects.create(
+                admin_id=request.user.id, property_id=lock.property_id, unit_id=lock.unit_id, lock_id=lock.id,
+                activity_type=f"app_{action}", title=f"{word} from the app",
+                description=f"{lock.lock_name or 'The lock'} was {word.lower()} from the SecurTap app.",
+                authentication_method="app", status="success",
+            )
+            if action == "unlock":
+                # The lock reports this unlock a moment later as "unlocked with the app";
+                # the entry log then shows who pressed the button (events.APP_UNLOCK_KEY).
+                cache.set(events.APP_UNLOCK_KEY.format(lock.id), who, 300)
+        except Exception:
+            logger.exception("Recording the app lock/unlock failed")
         return Response({"success": True, "action": action, "deviceId": verified_device_id, "result": result})
 
 

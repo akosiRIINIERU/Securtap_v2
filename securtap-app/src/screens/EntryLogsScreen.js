@@ -19,6 +19,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
+import { useRole } from '../lib/useRole';
+import { BackButton, PageTitle } from '../components/PageTitle';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -115,8 +117,9 @@ function timeText(date) {
   return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
-export default function EntryLogsScreen() {
+export default function EntryLogsScreen({ navigation }) {
   const { colors } = useTheme();
+  const { isOwner } = useRole(); // only owners may delete entry logs
   const s = useMemo(() => styles(colors), [colors]);
 
   const [logs, setLogs] = useState([]);
@@ -305,10 +308,12 @@ export default function EntryLogsScreen() {
             {item.access_method ? (
               <Detail s={s} label="Lock code" value={String(item.access_method).replace(/_/g, ' ')} />
             ) : null}
-            <TouchableOpacity style={s.deleteRow} onPress={() => deleteOne(item)} accessibilityRole="button">
-              <Ionicons name="trash-outline" size={16} color={colors.danger} />
-              <Text style={s.deleteRowText}>Delete entry</Text>
-            </TouchableOpacity>
+            {isOwner ? (
+              <TouchableOpacity style={s.deleteRow} onPress={() => deleteOne(item)} accessibilityRole="button">
+                <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                <Text style={s.deleteRowText}>Delete entry</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : null}
       </Pressable>
@@ -336,8 +341,9 @@ export default function EntryLogsScreen() {
         ListHeaderComponent={
           <View>
             <View style={s.titleRow}>
-              <Text style={[s.title, { flex: 1 }]}>Entry Logs</Text>
-              {shownIds.length ? (
+              {navigation?.canGoBack?.() ? <BackButton onPress={() => navigation.goBack()} /> : null}
+              <PageTitle style={{ flex: 1 }}>ENTRY LOGS</PageTitle>
+              {shownIds.length && isOwner ? (
                 <TouchableOpacity style={s.clearBtn} onPress={clearShown} accessibilityLabel="Delete shown entries">
                   <Ionicons name="trash-outline" size={16} color={colors.danger} />
                   <Text style={s.clearText}>{filtered ? 'Delete shown' : 'Clear all'}</Text>
@@ -471,7 +477,7 @@ const styles = (c) =>
     screen: { flex: 1, backgroundColor: c.background },
     list: { padding: 16, paddingBottom: 110 },
     title: { fontSize: 30, fontWeight: '800', color: c.text, marginTop: 4 },
-    titleRow: { flexDirection: 'row', alignItems: 'center' },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
     clearBtn: {
       flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 36,
       borderRadius: 18, borderWidth: 1, borderColor: c.danger, backgroundColor: c.dangerSoft, marginTop: 4,

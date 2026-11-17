@@ -38,6 +38,12 @@ services:
           property: connectionString
       - key: APP_NAME
         value: SecurTap
+      # One shared workspace: every admin account sees the same properties, locks and guests.
+      - key: ORGANIZATION_NAME
+        value: Mesa Verde
+      # Optional safety net: emails that may sign up without an invitation (comma separated).
+      - key: ADMIN_EMAILS
+        sync: false
 
       # ---- Email for sign-up / password-reset codes ----
       # Brevo works on the free plan (Render blocks SMTP ports on free instances).
@@ -87,3 +93,9 @@ services:
         value: "365"
       - key: PIN_DEFAULT_HOURS
         value: "24"
+      # Offline lock at PIN time: email the guest a Tuya offline PIN instead (lock must support it)
+      - key: OFFLINE_PIN_FALLBACK
+        value: "true"
+      # Warn the owner when a guest's lock is offline this many hours before check-in (0 = off)
+      - key: OFFLINE_CHECKIN_WARN_HOURS
+        value: "3"

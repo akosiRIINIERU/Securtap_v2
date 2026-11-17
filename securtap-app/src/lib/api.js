@@ -254,13 +254,17 @@ const auth = {
   },
 
   // type: 'signup' (confirm a new account) or 'recovery' (forgot password).
-  async verifyOtp({ email, token, type = 'signup' }) {
+  // inApp: true when a signed-in user resets their password from Settings, so
+  // App.js keeps showing the app instead of switching to the reset screen.
+  async verifyOtp({ email, token, type = 'signup', inApp = false }) {
     return wrap(async () => {
       const result = await request('/api/auth/verify/', {
         method: 'POST',
         body: { email, token, type },
       });
-      await saveSession(result.session, type === 'recovery' ? 'PASSWORD_RECOVERY' : 'SIGNED_IN');
+      let event = 'SIGNED_IN';
+      if (type === 'recovery') event = inApp ? 'TOKEN_REFRESHED' : 'PASSWORD_RECOVERY';
+      await saveSession(result.session, event);
       return { user: result.user, session: result.session };
     });
   },
@@ -461,13 +465,19 @@ class Query {
 // Live updates (polling)
 // ---------------------------------------------------------------------------
 
+// Only skip work when the app is really in the background. At launch Android can report
+// "unknown" / "uninitialized" for a moment; that must not count as background.
+export function isAppInBackground() {
+  const state = AppState.currentState;
+  return state === 'background' || state === 'inactive';
+}
+
 class Channel {
   constructor(name) {
     this.name = name;
     this.handlers = [];
     this.timer = null;
     this.stamps = null;
-    this.appState = AppState.currentState;
     this.appStateSub = null;
   }
 
@@ -479,7 +489,9 @@ class Channel {
   }
 
   async check() {
-    if (this.appState !== 'active' || !this.handlers.length) return;
+    // Read the app state live: in a built APK the first screen opens before Android
+    // reports "active", so a value saved at that moment would stop all updates.
+    if (isAppInBackground() || !this.handlers.length) return;
     const tables = [...new Set(this.handlers.map((h) => h.table))];
     try {
       const stamps = await authed(`/api/data/changes/?tables=${encodeURIComponent(tables.join(','))}`);
@@ -509,9 +521,7 @@ class Channel {
     this.check();
     this.timer = setInterval(() => this.check(), CHANGE_POLL_INTERVAL_MS);
     this.appStateSub = AppState.addEventListener('change', (state) => {
-      const resumed = this.appState !== 'active' && state === 'active';
-      this.appState = state;
-      if (resumed) this.check();
+      if (state === 'active') this.check();
     });
     if (typeof statusCallback === 'function') statusCallback('SUBSCRIBED');
     return this;
@@ -529,6 +539,9 @@ export const api = {
   auth,
   // Signed-in POST to a server action, e.g. api.post('/api/guests/checkout/', {...}).
   post: (path, body) => wrap(() => authed(path, { method: 'POST', body: body ?? {} })),
+  get: (path) => wrap(() => authed(path)),
+  del: (path, body) => wrap(() => authed(path, { method: 'DELETE', body: body ?? {} })),
+  patch: (path, body) => wrap(() => authed(path, { method: 'PATCH', body: body ?? {} })),
   from: (table) => new Query(table),
   channel: (name) => new Channel(name),
   removeChannel: (channel) => channel?.unsubscribe?.(),

@@ -3,7 +3,8 @@
               Smart lock and guest management for property owners
 ===============================================================================
 
-Version 1.0                                                    For Android only
+Version 1.4 (November 2026)                                    For Android only
+Made exclusively for Mesa Verde.
 
 
 CONTENTS
@@ -21,7 +22,7 @@ CONTENTS
   11.  Complaints
   12.  Dashboard, activities and notifications
   13.  Entry logs
-  14.  Settings
+  14.  Settings (also: Entry Logs, Complaints, About Us, this manual)
   15.  What your guests see
   16.  Owner setup (one time, for the person who runs the system)
   17.  Internet connection (important)
@@ -50,6 +51,10 @@ SecurTap lets you run short-stay rentals with Tuya-compatible smart locks:
   - Accept payment face to face (cash) or by GCash, with proof of payment.
   - Receive guest complaints through a Google Form.
   - Get alerts for unlocks, failed PIN attempts, tampering, low battery and more.
+  - Keep guests able to get in during power or internet outages:
+      * a warning a few hours before check-in if the guest's lock is offline,
+      * an "offline PIN" emailed to the guest if the lock is still offline when
+        the PIN is due (for locks that support it).
 
 
 ===============================================================================
@@ -105,6 +110,10 @@ C. UNINSTALLING
 
 A. CREATE AN ACCOUNT
 --------------------
+  SecurTap is for Mesa Verde staff only. Before you sign up, an existing admin
+  must invite your email (SETTINGS > Admin accounts, section 4-F). The very
+  first account needs no invitation.
+
   1. Open SecurTap and tap "Sign Up".
   2. Enter your full name, email address and a password (at least 8 characters).
      Enter the password again to confirm.
@@ -115,42 +124,120 @@ A. CREATE AN ACCOUNT
   6. You are signed in.
 
   Did not get the code? Wait about a minute and tap "Resend".
+  "Invitation Needed"? Your email was not invited yet. Ask an admin to invite
+  the exact email you typed.
 
 B. SIGN IN
 ----------
   1. Enter your email address and password.
-  2. Tap "Sign In".
-  You stay signed in until you tap "Log Out" in Settings.
+  2. Tap "Log In".
+  You stay signed in until you tap "Log Out" at the bottom of the SETTINGS tab.
 
 C. FORGOT YOUR PASSWORD
 -----------------------
+  Use this when you are signed out and cannot remember your password.
   1. On the sign-in screen, type your email address.
-  2. Tap "Forgot Password?".
+  2. Tap "Forgot password?" (under the password box).
   3. Open your email and copy the 6-digit reset code.
-  4. Enter the code in the app, then your new password twice.
-  5. Tap "Continue". You can now sign in with the new password.
+  4. Enter the code in the app and tap "Continue".
+  5. Enter your new password twice and tap "Update Password".
+  6. Sign in with the new password.
+
+  Already signed in? Use Settings > Reset password instead (section 4-E).
 
 D. APP LOCK WITH FINGERPRINT / FACE (OPTIONAL)
 -----------------------------------------------
-  More > Settings > Security > turn on "App lock" and confirm with your
-  fingerprint. SecurTap then asks for your fingerprint, face or phone PIN each
-  time it opens. Your phone must already have a fingerprint or face registered.
+  SETTINGS > Security > turn on "App lock" and confirm with your fingerprint.
+  SecurTap then asks for your fingerprint, face or phone PIN each time it
+  opens. Your phone must already have a fingerprint or face registered.
+
+E. RESET YOUR PASSWORD WHILE SIGNED IN (WITH A CODE)
+----------------------------------------------------
+  1. Open the SETTINGS tab > Security > "Reset password".
+  2. Check that the email shown is yours and tap "Send code".
+  3. Open your email and copy the 6-digit code (check Spam if needed).
+  4. Type the code in the app and tap "Verify code".
+     Did not get it? Tap "Resend code" (wait about a minute between codes).
+  5. Enter your new password twice (at least 8 characters) and tap
+     "Reset password".
+  You stay signed in on this phone. Every other phone signed in to your
+  account is signed out and must sign in with the new password.
+
+  "Change password" (just above it) changes the password without a code.
+
+F. ADMIN ACCOUNTS (ONE SHARED MESA VERDE ACCOUNT)
+--------------------------------------------------
+  Every admin account shares the same properties, locks, guests, complaints,
+  entry logs and activities. What one admin adds or changes, every admin sees
+  within a few seconds, and every admin gets the alerts. Each person still signs
+  in with their own email and password.
+
+  ROLES: every admin is an OWNER or STAFF.
+    OWNER   Everything, including inviting / removing admins and changing
+            roles, removing properties and locks, deleting guest records,
+            complaints and entry logs, and the data retention period.
+    STAFF   Day-to-day work: guests, check-in and check-out, PINs, lock and
+            unlock, complaints, adding and editing properties and locks.
+            Buttons staff cannot use are hidden.
+  The first account is an Owner. Accounts made before roles existed are
+  Owners too. New admins are Staff unless the owner picks Owner when inviting.
+  There is always at least one Owner.
+
+  WHO DID WHAT: every action done in the app shows the admin's name, for
+  example "PIN created ... by Maria" or "Unlocked from the app ... by Juan" in
+  Recent Activities, and push notifications end with "(by Juan)". An unlock
+  from the app also shows "(by Juan)" in the Entry Logs. Automatic events
+  (a guest's PIN, the lock going offline, auto check-out) have no name.
+  Deleting entry logs is itself recorded ("Entry logs deleted ... by ...").
+
+  Invite an admin (owners):
+    1. SETTINGS > Team > "Admin accounts".
+    2. Type their email, choose Staff or Owner, and tap "Send invitation".
+    3. They get an email. They install SecurTap, tap "Sign Up" and use that
+       exact email address. Until then they are listed under "Waiting to sign
+       up" (tap the X to cancel the invitation).
+
+  Change a role or remove an account (owners only):
+    Under each account there are two buttons:
+      "Make Owner" / "Make Staff"   change their role.
+      "Remove" (red)                remove the account, Staff or Owner.
+    Staff do not see these buttons.
+
+  PASSWORD CHECK: changing a role, removing an account and inviting someone
+  as an Owner ask for YOUR password first ("Confirm with your password").
+  A wrong password changes nothing. After 5 wrong tries, wait 5 minutes.
+  This way nobody can take over the account with a phone that was left
+  unlocked. Inviting Staff and cancelling an invitation need no password. They are signed out at
+    once, stop getting alerts and can no longer sign in. Invite the same email
+    again to give access back (they keep their old password).
+    You cannot remove yourself, and at least one Owner always remains.
+
+  Personal settings stay per person: name, password, app lock, push
+  notifications on this phone, theme and the "Clear" of Recent Activities.
 
 
 ===============================================================================
 5. THE MAIN SCREENS
 ===============================================================================
 
-The bar at the bottom has five tabs:
+The bar at the bottom has five tabs. Each page shows its name in capital
+letters at the top:
 
-  HOME        Dashboard: lock status, battery, current guests, recent activities.
-  PROPERTIES  Your properties and their units / rooms, and each Property ID.
-  GUESTS      Current guests, past guests and complaints.
-  LOCK        Your smart locks and their PINs.
-  MORE        Entry Logs, Complaints and Settings.
+  HOME         DASHBOARD page: property status (available / reserved /
+               occupied), lock status, battery, current guests, recent
+               activities.
+  PROPERTIES   PROPERTY page: your properties, their status and their
+               units / rooms.
+  GUESTS       GUESTS page: current guests, past guests and complaints.
+  LOCK         LOCK page: your smart locks and their PINs.
+  SETTINGS     SETTINGS page: your profile, Entry Logs, Complaints, Admin
+               accounts, security,
+               notifications, data retention, theme, About Us, this User
+               Manual, and Log Out.
 
 Screens refresh by themselves every few seconds while open. You can also pull
-down on a list to refresh it.
+down on a list to refresh it. Pages opened from Settings (Entry Logs,
+Complaints, About Us, User Manual) have a back arrow at the top left.
 
 
 ===============================================================================
@@ -171,9 +258,35 @@ B. EDIT A PROPERTY
 
 C. PROPERTY ID
 --------------
-  Every property has a Property ID (a long code). Tap the property to see it,
-  and tap "Copy Property ID" to copy it. The Google Forms need this ID
-  (see section 16).
+  Every property has a Property ID (a long code). Tap the property to see it.
+  The Google Forms do NOT need it any more: guests choose the property by its
+  name (section 15), so give every property a clear name, for example
+  "Mesa Verde Unit 3". A new or renamed property shows up in the forms within
+  5 minutes, without changing the script.
+
+D. REMOVE A PROPERTY
+--------------------
+  Tap the red trash icon on the property card, or open the property and tap
+  "Remove Property", then confirm.
+    - Its rooms and its smart locks (with their PINs) are removed from
+      SecurTap too. The locks stay paired in the Smart Life app.
+    - Past guest records are kept until their retention date.
+    - Not possible while the property has guests who are reserved or checked
+      in: check them out or cancel their bookings first.
+    - It disappears from the Google Forms' property list within 5 minutes.
+    - This cannot be undone.
+
+E. PROPERTY STATUS
+------------------
+  Every property card (PROPERTIES tab) and the "Property Status" list on HOME
+  show one of:
+    AVAILABLE (green)   Nobody is booked or staying. Free for rental.
+    RESERVED (orange)   A guest is booked and has not checked in yet. Shows the
+                        next guest and their check-in time.
+    OCCUPIED (red)      A guest is checked in right now. Shows until when.
+  It changes by itself when guests are registered, checked in, checked out or
+  cancelled. HOME also shows the totals, and warns when guests from the form
+  still need a property.
 
 
 ===============================================================================
@@ -273,14 +386,66 @@ D. ADD THE LOCK IN SECURTAP
 
 E. LOCK CARD
 ------------
-  - Lock: Locked / Unlocked. "Unlocked" shows for about 30 seconds after the
-    door is opened.
-  - Battery: percentage, red when low.
-  - Online / Offline: offline means the lock is asleep or has no internet.
+  - Online / Offline (first pill, green or red dot): whether the lock is
+    connected to Wi-Fi and Tuya Cloud right now. Checked every few seconds
+    while the LOCK page is open.
+  - Lock: Locked / Unlocked. "Unlocked" shows for about 8 seconds after the
+    door is opened, then the lock's own state. While a lock is unlocked the
+    app checks it every 2 seconds, so "Locked" appears soon after it relocks
+    (how fast the door relocks is the lock's Auto-lock setting in Smart Life). While the lock is offline this shows the last known state
+    in grey, for example "Last: Locked".
+  - Battery: percentage, red when low. Locks that only show battery bars in
+    Smart Life (high / medium / low) are shown as an estimate: about 90%,
+    50% or 15%. A lock that was just reset may show "--" until it sends its
+    first battery reading (unlock it once or wait a while, then Refresh).
+  - Technical details (inside the lock): everything the lock reports, for
+    troubleshooting battery or Locked / Unlocked problems.
+  - When offline, the card also shows when the lock was last online, and that
+    PINs already on the lock still work.
   - Last opened: date and time of the last unlock.
+  - Tap the card for details: a "Device online" / "Device offline" banner at
+    the top, with what to check when it is offline.
   - Refresh: checks the lock right now.
   - Remove: removes the lock from SecurTap only. It does not unpair it from
     Smart Life / Tuya.
+
+F. KEEPING LOCKS CONNECTED (WI-FI AND ROUTER CHANGES)
+-----------------------------------------------------
+  Your phone does NOT need to be on the same Wi-Fi as the lock. SecurTap
+  reaches the lock through the SecurTap server and Tuya Cloud, so it works on
+  any Wi-Fi or mobile data. Only the LOCK needs internet at the property.
+
+  Clients and guests never need the Smart Life / Tuya app. Set the system up
+  like this:
+
+  1. The owner (or installer) pairs each lock ONCE, at the property, on the
+     property's Wi-Fi, with the owner's own Smart Life account (the one linked
+     to the Tuya Cloud project, part B). Then add it in SecurTap (part D).
+     From then on everyone uses SecurTap only.
+  2. Use a Wi-Fi network for the locks that never changes: for example a
+     separate 2.4 GHz network on the router named "SecurTap-Locks". Do not
+     change its name or password.
+  3. If you replace the router, give the new one EXACTLY the same Wi-Fi name
+     and password (2.4 GHz). The locks reconnect by themselves: no pairing,
+     no Smart Life, no changes in SecurTap.
+  4. Best for new installations: locks that work with a Tuya gateway (hub),
+     with the gateway plugged into the router by an Ethernet cable. The locks
+     connect to the gateway instead of Wi-Fi, so a Wi-Fi change does not
+     affect them at all. A new router only means plugging the gateway into it.
+  5. Keep the router (and gateway) on a small UPS so brownouts do not take the
+     locks offline (see section 17).
+
+  IF A LOCK REALLY MUST MOVE TO A DIFFERENT WI-FI
+    (new Wi-Fi name or password, lock moved to another building)
+    a. The owner pairs the lock again in Smart Life on the new Wi-Fi (part A).
+    b. This gives the lock a NEW Device ID (part C).
+    c. In SecurTap: LOCK > Remove the old lock > Add Lock with the new Device
+       ID. Then create new PINs for current guests (section 8).
+    The client does not have to do anything.
+
+  Setting up Wi-Fi from inside SecurTap (without Smart Life) would need
+  Tuya's paid app SDK and a different kind of app build, so it is not part of
+  SecurTap. Steps 1-4 above give clients the same result.
 
 
 ===============================================================================
@@ -332,6 +497,35 @@ E. TIPS
   - PINs made in the Smart Life app or typed on the keypad as permanent codes
     are not managed by SecurTap.
 
+F. OFFLINE PINS
+---------------
+  If a guest's lock has no internet when their check-in PIN is due (for
+  example during a brownout), a normal PIN cannot reach the lock. SecurTap
+  then asks Tuya for an OFFLINE PIN and emails that to the guest instead.
+
+  How offline PINs differ from normal PINs:
+    - The lock checks them by itself, so they work without internet.
+    - Tuya chooses the digits (often 10 digits), and each door gets its own
+      offline PIN.
+    - Tuya works in whole hours: the PIN starts at the start of the hour and
+      stops at the end of the hour of the booked check-out (for example a
+      11:20 AM check-out gives a PIN that works until 12:00 PM).
+    - They CANNOT be changed or deleted early. If you cancel the booking or
+      check the guest out early, the offline PIN keeps working until its end
+      time. The app tells you this each time.
+    - In Manage PINs they show "OFFLINE PIN · WORKS WITHOUT INTERNET" and have
+      no Revoke button.
+
+  You get a notification and a Recent Activity "Offline PIN sent", and an
+  email from the forms script.
+
+  Offline PINs need a lock model that supports them (most Tuya Wi-Fi keypad
+  locks do). Test it once: with the lock's Wi-Fi off, register a test guest
+  whose check-in is now, and try the emailed PIN on the keypad. If your lock
+  does not support them, you get the usual "PIN could not be created" email
+  and the script keeps trying every 5 minutes until the lock is back online.
+  The owner can turn this off on the server (OFFLINE_PIN_FALLBACK=false).
+
 
 ===============================================================================
 9. GUESTS
@@ -380,7 +574,10 @@ E. DOOR PIN EMAIL (AUTOMATIC)
   5 to 10 minutes before check-in, SecurTap creates a new PIN on the guest's
   door(s) and emails it to the guest from the owner's Gmail. The PIN works from
   that moment until the check-out time. Each guest receives it once.
-  If it cannot be created (no lock, lock offline), the owner gets an email.
+  If the lock is offline at that moment, the guest gets an offline PIN for
+  that door instead (section 8-F). If no PIN can be created at all (no lock,
+  or the lock does not support offline PINs), the owner gets an email and the
+  script tries again every 5 minutes.
   Guests without an email address: create a PIN by hand (section 8-A).
 
 F. CHECK-OUT
@@ -402,14 +599,29 @@ G. CANCEL A BOOKING
      CANCELLED badge.
   4. Optional: tap "Email guest" to send a ready-made cancellation email.
 
+I. GUESTS WHO DID NOT CHOOSE A PROPERTY
+---------------------------------------
+  In the registration form, guests pick the property from a list. A guest who
+  picks "Not sure yet (the host will assign it)" is still saved, with an orange
+  "NEEDS PROPERTY" badge, and every admin gets a "New guest: assign a property"
+  notification.
+    1. GUESTS > open the guest > "Assign Property".
+    2. Choose the property.
+  SecurTap then creates and emails their door PIN for that property's lock
+  before check-in, and resets it at check-out, as usual. Until a property is
+  assigned, no PIN is sent and the guest cannot be checked in.
+
+  "Change Property" moves a reserved guest whose PIN was not sent yet. Once a
+  PIN was sent, check the guest out (or cancel) and register them again.
+
 H. DATA RETENTION
 -----------------
   Checked-out and cancelled guest records are kept for 3 years (default), then
   deleted automatically. Past Guests shows the days remaining.
   To remove one booking sooner, open the past guest > "Delete record" > Delete.
   This cannot be undone. The retention
-  period can be changed in More > Settings > Data retention (6 months, 1, 2, 3 or
-  5 years; default 3 years).
+  period can be changed in SETTINGS > Guest data > Data retention (6 months,
+  1, 2, 3 or 5 years; default 3 years).
 
 
 ===============================================================================
@@ -426,20 +638,36 @@ The guest form asks for the mode of payment:
        code (and account name / number if set).
     2. The guest pays in the GCash app (scan the QR, or save it and use
        Pay QR > Upload QR).
-    3. The guest taps "I have paid: send my receipt" in the email and enters the
-       GCash reference number (and a screenshot, if your form has the upload
-       question).
+    3. The guest taps "I have paid: send my receipt" in the email, enters the
+       GCash reference number and uploads a screenshot of the GCash receipt
+       (if your form has the upload question, see below). Google asks the
+       guest to sign in to a Google account before uploading.
     4. SecurTap marks the booking PAID, notifies you, and emails the guest a
        confirmation.
 
 In the guest's details, the payment box shows:
   - PAID (green) or PAYMENT PENDING (orange), and the payment method.
   - GCash reference number and when the proof was sent.
-  - "View receipt": opens the screenshot (sign in to the owner's Google account).
+  - The receipt screenshot itself, right in the payment box. Tap it to see it
+    full screen (with "Open original in Google Drive" at the bottom). Only you,
+    the property owner, can see it.
+  - "View receipt (Drive)": shown instead for older receipts or files the app
+    cannot display (PDF, HEIC). It opens in Google Drive; sign in to the
+    owner's Google account.
   - "Mark paid" / "Mark unpaid": change it yourself, for example after receiving
     cash, or if a GCash receipt turns out to be wrong.
 
 Always check the reference number in your own GCash transaction history.
+
+ADDING THE SCREENSHOT UPLOAD TO THE PAYMENT FORM (ONCE)
+  Google does not let the setup script add upload questions, so add it by hand:
+  1. Open the "GCash Payment Proof" form's edit link (from the setupForms log).
+  2. Add question > "File upload". Title it: Upload the proof of payment receipt (any title works)
+  3. Leave "Required" off. Set: Allow only specific file types = Image,
+     Maximum number of files = 1, Maximum file size = 10 MB.
+  4. Done. New screenshots appear in the app automatically. They are also
+     kept in your Google Drive, and deleted from SecurTap together with the
+     guest record (data retention).
 
 
 ===============================================================================
@@ -449,7 +677,7 @@ Always check the reference number in your own GCash transaction history.
 Guests send complaints with the Complaints Google Form. You get a notification
 ("Urgent complaint" for high urgency).
 
-  Open: GUESTS > Complaints card, or MORE > Complaints.
+  Open: GUESTS > Complaints card, or SETTINGS > Records > Complaints.
   Filters: Open, Resolved, All.
   Tap a complaint to see the details, then:
     - Call / Text / Email the guest,
@@ -471,13 +699,14 @@ with date and time, for example:
   Wrong face alarm, Tamper alert,
   Door left open, Low battery, Lock offline / online, PIN created / revoked /
   reset, New guest registration, Guest checked in / out, Booking cancelled,
-  GCash payment received, Complaint received.
+  GCash payment received, Complaint received, Lock offline before check-in,
+  Offline PIN sent.
 
   - "View all": full list (last 200).
   - "Clear": hides the current list (new activities still appear).
 
-Push notifications arrive even when the app is closed. Turn categories on or off
-in More > Settings > Push notifications.
+Push notifications arrive even when the app is closed. Turn them on or off for
+this phone in SETTINGS > Notifications > Push notifications.
 Alerts usually arrive within a few seconds of the event while the lock is online.
 
 
@@ -485,7 +714,8 @@ Alerts usually arrive within a few seconds of the event while the lock is online
 13. ENTRY LOGS
 ===============================================================================
 
-MORE > Entry Logs lists every door event, grouped by day (Today, Yesterday, ...):
+SETTINGS > Records > Entry Logs lists every door event, grouped by day
+(Today, Yesterday, ...):
 
   - Unlocks, shown as "Unlocked with PIN / fingerprint / NFC card / face /
     the app / mechanical key" (green).
@@ -512,27 +742,56 @@ MORE > Entry Logs lists every door event, grouped by day (Today, Yesterday, ...)
 14. SETTINGS
 ===============================================================================
 
-MORE > Settings:
+Tap the SETTINGS tab (gear icon, last tab). Everything is on this one page,
+from top to bottom:
 
   Profile card      Tap to change your name. Shows the email you sign in with.
+
+  RECORDS
+  Entry Logs        Every door event: unlocks, denied attempts, alerts
+                    (section 13).
+  Complaints        Guest concerns from the complaints form (section 11).
+
+  TEAM
+  Admin accounts    Everyone who shares this Mesa Verde account. Invite a new
+                    admin by email, cancel an invitation, or remove an admin
+                    (section 4-F).
+
+  SECURITY
   App lock          Ask for your fingerprint, face or phone PIN every time
                     SecurTap opens or comes back after 30 seconds in the
                     background. Turn it on, confirm once with your fingerprint.
-  Change password   New password twice (at least 8 characters).
+  Change password   New password twice (at least 8 characters). No code needed.
+  Reset password    Choose a new password after confirming a 6-digit code sent
+                    to your email (section 4-E).
+
+  NOTIFICATIONS
   Push notifications
                     On: this phone receives door, guest, payment and complaint
                     alerts even when the app is closed. Off: this phone stops
                     receiving them (other phones signed in to your account still
                     do).
-  Appearance        Light, Dark, or System (follows the phone's setting).
-  Server            Shows whether the SecurTap server is online and how fast it
-                    answers. Tap to check again.
+
+  GUEST DATA
   Data retention    How long checked-out / cancelled guest records are kept
                     before automatic deletion: 6 months, 1, 2, 3 or 5 years
                     (default 3 years). Applies to guests checked out from now on.
-  Privacy & data    What is stored and for how long.
 
-  Log Out is on the MORE page (below Settings): it signs you out of this phone.
+  APPEARANCE        Light, Dark, or System (follows the phone's setting).
+
+  ABOUT
+  About Us          The SecurTap logo, "Exclusive to Mesa Verde", what the app
+                    does, privacy and data,
+                    how to contact us, server status (online / offline and how
+                    fast it answers; tap it to check again) and the app version.
+  Contact Us        Phone 09971681197 and email securtap.capstone@gmail.com.
+                    Tap it, then "Call" or "Email". The About Us page also has
+                    Call us, Text us and Email us buttons.
+  User Manual       This manual inside the app. Tap a chapter to open it, or
+                    type in the search box to find a topic.
+
+  Log Out           Red button at the bottom. Signs you out of this phone after
+                    you confirm.
 
 
 ===============================================================================
@@ -542,7 +801,8 @@ MORE > Settings:
 Share these links with guests (your administrator gets them from the setup log):
 
   1. GUEST REGISTRATION FORM
-     Name, email, phone, address, check-in date + time, check-out date + time
+     Which property (a list of every property in the app, plus "Not sure
+     yet"), name, email, phone, address, check-in date + time, check-out date + time
      (times are chosen from a 12-hour list, e.g. 2:00 PM), mode of payment,
      number of guests, notes, privacy consent.
      -> Guest receives a confirmation email with their booking reference.
@@ -550,14 +810,18 @@ Share these links with guests (your administrator gets them from the setup log):
 
   2. DOOR PIN EMAIL
      5 to 10 minutes before check-in: the PIN in large numbers, the door(s),
-     and from / until times.
+     and from / until times. If a door had no internet, the email shows a
+     separate PIN for that door ("Your PIN for Front door is ...").
 
   3. GCASH PAYMENT PROOF FORM
      Opened from the GCash email (booking reference and email already filled
-     in). Guest enters the GCash reference number and optional screenshot.
+     in). Guest enters the GCash reference number and can upload a screenshot
+     of the receipt (needs a Google sign-in).
 
   4. COMPLAINTS FORM
-     Name, email, booking reference, room, category, urgency, date, description.
+     Which property, name, email, booking reference, room, category, urgency,
+     date, description. (No property chosen: the booking reference tells
+     SecurTap which property it is.)
      -> Guest receives a reference number by email.
 
 Guests do not need to install anything.
@@ -585,13 +849,14 @@ and publishing the app). Summary:
      It keeps the server awake and runs automatic check-in/out, alerts and
      cleanup.
   4. GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs.
-     Script properties: API_URL, FORM_SECRET (from Render), PROPERTY_ID (from the
-     app). Optional: PROPERTY_NAME, GCASH_QR (Drive link of the QR image),
+     Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not
+     needed: the forms list the properties from the app by themselves.
+     Optional: PROPERTY_NAME (default "Mesa Verde"), GCASH_QR (Drive link of the QR image),
      GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE.
      Run "setupForms" (copy the form links from the log), then "checkSetup"
      (all lines should say OK).
-     Optional: add a "File upload" question titled "Screenshot of receipt" to
-     the payment form.
+     Optional: add a "File upload" question titled "Upload the proof of payment receipt" to
+     the payment form (section 10), so receipts show in the app.
   5. APP: build the Android APK with EAS (BUILD.md, "preview" profile) and give
      users the install link (section 3).
 
@@ -605,6 +870,12 @@ guests and PINs live on the SecurTap server, and the locks are reached through
 Tuya Cloud.
 
 WITHOUT INTERNET ON YOUR PHONE
+  - SecurTap warns you, also when you open the app without internet:
+      * a "No Internet Connection" message appears once, and
+      * a red bar stays at the top of the screen ("No internet connection")
+        until you are back online. Tap "Retry" on the bar to check again.
+    When the connection returns, the bar disappears and "Connection Restored"
+    appears.
   - The app cannot sign in, load or refresh data. Screens show an error such as
     "Request failed", "Network request failed" or stay loading.
   - You cannot create, share, extend or revoke PINs, register or check out
@@ -614,14 +885,38 @@ WITHOUT INTERNET ON YOUR PHONE
   - Nothing is lost: when the connection returns, pull down to refresh or reopen
     the app.
 
-WITHOUT INTERNET AT THE LOCK (Wi-Fi down, gateway off)
-  - The lock shows "Offline" in SecurTap.
-  - PINs already on the lock KEEP WORKING on the keypad, until their end time.
+WITHOUT INTERNET AT THE LOCK (Wi-Fi down, gateway off, power outage)
+  - The lock shows a red "Offline" on the LOCK page, and you get a
+    "Lock offline" notification.
+  - The lock runs on batteries, so PINs already on the lock KEEP WORKING on
+    the keypad until their end time. A guest who is already staying can still
+    get in.
   - New PINs, PIN changes, resets and unlock alerts cannot reach the lock or
     the app until it is back online. Some changes are queued and applied when
     the lock reconnects.
   - Guests can still enter with a PIN they already received, a key, or the
     lock's other methods (fingerprint, card) if set up.
+
+A GUEST CHECKS IN WHILE THE LOCK IS OFFLINE
+  1. Up to 3 hours before check-in, SecurTap warns you once:
+     "Lock offline before check-in: Front door is offline and Maria Cruz
+     checks in in 2 h 15 min." Use that time to fix the Wi-Fi or power.
+  2. If the lock is still offline when the PIN is due, the guest is emailed an
+     offline PIN instead (section 8-F).
+  3. If the lock cannot make offline PINs, you get an email; SecurTap retries
+     every 5 minutes and sends the normal PIN as soon as the lock is back.
+
+AVOIDING OUTAGES (RECOMMENDED)
+  - Put the Wi-Fi router / modem (and Tuya gateway) on a small UPS, so Wi-Fi
+    keeps running during brownouts.
+  - For internet outages, use a router with an LTE/5G backup, or a pocket
+    Wi-Fi on the same UPS.
+  - When replacing a router, give the new one EXACTLY the same Wi-Fi name and
+    password (2.4 GHz). The lock then reconnects by itself. A different name or
+    password means pairing the lock again in Smart Life, which gives it a new
+    Device ID (section 7-C).
+  - Keep a backup way in: a key lockbox, NFC cards, or a caretaker who knows
+    the lock's master code. Put your phone number in your booking messages.
 
 WHAT KEEPS RUNNING WITHOUT YOUR PHONE
   The server, the Google Forms script and the cron-job.org job run in the cloud.
@@ -676,18 +971,44 @@ SIGN-UP / LOGIN
   "Request failed" on first open   The free server was asleep. Wait 30-60
                                    seconds and try again.
   "Network request failed"         No internet on the phone (section 17).
+  Red "No internet" bar            Turn on Wi-Fi or mobile data, then tap
+                                   Retry on the bar.
+  Server offline?                  SETTINGS > About Us > Server shows whether
+                                   the server answers. Tap it to check again.
 
 LOCKS
+  Any PIN / fingerprint opens      The lock is in factory mode (after a reset
+  the door                         no administrator is set, so it accepts
+                                   anything) or in Passage / Normally-open
+                                   mode. Set the admin code / fingerprint on
+                                   the keypad (see the lock's manual) and turn
+                                   Passage mode off in Smart Life. SecurTap
+                                   cannot change this: the lock checks PINs.
+  Door takes long to relock        That is the lock's Auto-lock time (Smart
+                                   Life > lock > Settings). The app shows
+                                   "Unlocked" for about 8 seconds after an
+                                   unlock, then the lock's own state.
+  Battery shows "--" or Locked /   Open the lock > Technical details > Refresh,
+  Unlocked looks wrong             and send a screenshot to your SecurTap
+                                   administrator (Settings > Contact Us).
+  Lock was reset / re-paired       It has a new Device ID: remove the old lock
+                                   in SecurTap and add it again (section 7-F).
   Lock shows offline               Touch the keypad; check the lock's Wi-Fi /
                                    gateway and batteries (section 17).
+  Router replaced, lock offline    Set the new router's Wi-Fi name and
+                                   password exactly as before (2.4 GHz). If
+                                   that is not possible, re-pair the lock
+                                   (section 7-F).
   Lock not in Tuya "All Devices"   Link the Smart Life account (section 7-B)
                                    and use the same Smart Life account.
   Error "1106" / permission        The Device ID changed (lock re-paired) or is
                                    wrong. Copy it again from Smart Life, remove
                                    and re-add the lock.
   Status always "Locked"           Normal for door-sensor locks: "Unlocked"
-                                   shows for 30 seconds after an unlock event.
-  Battery blank                    Tap Refresh with the lock awake.
+                                   shows for about 8 seconds after an unlock.
+  Battery blank                    Touch the keypad, then tap Refresh. After a
+                                   factory reset the lock may need to report
+                                   its battery first (unlock it once).
 
 PINS
   New PIN does not work            Touch the keypad so the lock receives it;
@@ -699,21 +1020,40 @@ PINS
                                    - Owner: Apps Script > Executions, sendDuePins
                                      should run every 5 minutes.
   "Some PINs are still on the lock" See section 8-D.
+  Guest got an offline PIN         The lock was offline at PIN time (section
+                                   8-F). Fix the Wi-Fi / power; the PIN works
+                                   either way.
+  Offline PIN does not work        Check the guest typed all digits (offline
+                                   PINs are often 10 digits) and the time is
+                                   inside the from / until hours. If it never
+                                   works, the lock may not support offline
+                                   PINs: create a PIN by hand once it is
+                                   online.
+  "Lock offline before check-in"   Check the router / gateway power and touch
+                                   the keypad. The lock goes back online by
+                                   itself when the Wi-Fi returns.
 
 GUESTS / FORMS
   Form answers not in the app      Owner: run checkSetup in Apps Script.
                                    "WRONG FORM_SECRET": copy it again from
-                                   Render. "WRONG PROPERTY_ID": copy it again
-                                   from the app.
+                                   Render. Also look for guests with the
+                                   "NEEDS PROPERTY" badge (section 9-I).
+  New property not in the form     Wait 5 minutes, or run
+                                   refreshPropertyChoices in Apps Script.
+  Cannot sign up                   Ask an admin to invite your email
+                                   (SETTINGS > Admin accounts).
+  "No longer has access"           An admin removed your account. Ask to be
+                                   invited again.
   Guest not checked in/out on time Owner: check the cron-job.org job history
                                    shows 200 OK.
 
 NOTIFICATIONS
   No push notifications            Allow notifications for SecurTap in the
-                                   phone settings; sign in once after
-                                   installing; check More > Settings >
-                                   Notifications. Built APKs need the
-                                   Firebase setup (BUILD.md step 3).
+                                   phone settings; log out and sign in once
+                                   after installing or updating; check
+                                   SETTINGS > Notifications. (Owner: the APK
+                                   needs the Firebase setup in BUILD.md step
+                                   3; already done for the current APK.)
 
 
 ===============================================================================
@@ -726,9 +1066,18 @@ NOTIFICATIONS
   - Guest records are deleted automatically after the retention period
     (default 3 years after check-out or cancellation).
   - PINs are never shown in notifications or activity history.
-  - Receipt screenshots are stored in the owner's Google Drive and open only for
-    the owner.
-  - Do not share your SecurTap password. Use "Log Out" (MORE page) on shared phones.
+  - Receipt screenshots are stored in the owner's Google Drive and a private
+    copy on the SecurTap server, so the owner can view them in the app. Only
+    the property owner can open them, and they are deleted with the guest
+    record.
+  - SecurTap is exclusive to Mesa Verde. It is not on the Play Store or any
+    public site: only Mesa Verde's owner and admins get a copy of the app.
+    Even if someone outside gets the app and signs up with their own Gmail,
+    they are refused, because only emails invited by an admin
+    (SETTINGS > Admin accounts) can create an account. Without an account
+    they cannot see or open any lock, PIN or guest.
+  - Do not share your SecurTap password. Use "Log Out" (bottom of SETTINGS) on shared
+    phones.
 
 
 ===============================================================================
@@ -812,8 +1161,13 @@ NOTIFICATIONS
 ===============================================================================
 
   Add a property ............ PROPERTIES > Add Property > name, address, units > Save
-  Copy Property ID .......... PROPERTIES > tap property > Copy Property ID
+  Property status ........... PROPERTIES (card chip) or HOME > Property Status
+  Assign a form guest ....... GUESTS > guest > Assign Property
+  Invite an admin ........... SETTINGS > Admin accounts > Send invitation (owners)
+  Change role / remove ...... SETTINGS > Admin accounts > Make Owner / Remove (owners)
+  Remove a property ......... PROPERTIES > trash icon (or Remove Property)
   Pair a lock ............... Smart Life > + > Add Device (section 7-A)
+  Lock on a new Wi-Fi ....... Re-pair, then Remove + Add Lock (section 7-F)
   Add a lock ................ LOCK > Add Lock > name, property, Device ID >
                               Save and Connect
   Make a PIN ................ LOCK > lock > Manage PINs > label >
@@ -825,18 +1179,29 @@ NOTIFICATIONS
   Check out / early ......... GUESTS > guest > Check Out / Check Out Early
   Cancel a booking .......... GUESTS > guest > Cancel Booking
   Mark payment .............. GUESTS > guest > Mark paid / Mark unpaid
-  View complaints ........... GUESTS > Complaints, or MORE > Complaints
+  View GCash receipt ........ GUESTS > guest > Payment > tap the screenshot
+  View complaints ........... GUESTS > Complaints, or SETTINGS > Complaints
+  View entry logs ........... SETTINGS > Entry Logs
   Clear activities .......... HOME > Recent Activities > Clear
-  Change password ........... MORE > Settings > Change password
-  Data retention ............ MORE > Settings > Data retention
-  Log out ................... MORE > Log Out
+  Change password ........... SETTINGS > Change password
+  Reset password (code) ..... SETTINGS > Reset password > Send code
+  Forgot password ........... Sign-in screen > Forgot password?
+  Data retention ............ SETTINGS > Data retention
+  Server status ............. SETTINGS > About Us > Server
+  Read this manual .......... SETTINGS > User Manual
+  Contact SecurTap .......... SETTINGS > Contact Us (09971681197,
+                              securtap.capstone@gmail.com)
+  Log out ................... SETTINGS > Log Out (bottom)
 
   Automatic timeline for one guest:
-    Registers (form) -> confirmation email (+ GCash QR email)
-    5-10 min before check-in -> new PIN emailed, works immediately
-    Check-in time -> status CHECKED IN
-    Check-out time + 30 min -> CHECKED OUT, all PINs on the door reset
-    3 years later -> guest record deleted
+    - Registers (form) -> confirmation email (+ GCash QR email)
+      ("Not sure" property -> an admin assigns it in GUESTS)
+    - Up to 3 h before check-in -> warning if the lock is offline
+    - 5-10 min before check-in -> new PIN emailed, works immediately
+      (an offline PIN if the lock has no internet)
+    - Check-in time -> status CHECKED IN
+    - Check-out time + 30 min -> CHECKED OUT, all PINs on the door reset
+    - 3 years later -> guest record deleted
 
 ===============================================================================
                                End of manual

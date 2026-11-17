@@ -35,6 +35,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "locks.actor.ActorMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -69,6 +70,11 @@ REST_FRAMEWORK = {
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 APP_NAME = os.environ.get("APP_NAME", "SecurTap")
+# SecurTap runs as one shared workspace for this organization (see locks/workspace.py).
+ORGANIZATION_NAME = os.environ.get("ORGANIZATION_NAME", "Mesa Verde")
+# Emails that may always create an admin account, even without an invitation (comma
+# separated). A safety net in case nobody can sign in to invite a new admin.
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
 
 # ---- Sign-in ----
 ACCESS_TOKEN_SECONDS = env_int("ACCESS_TOKEN_SECONDS", 3600)   # app refreshes it automatically
@@ -106,17 +112,26 @@ HTTP_TIMEOUT_TUYA = env_int("HTTP_TIMEOUT_TUYA", 20)        # seconds, Tuya API 
 HTTP_TIMEOUT_PUSH = env_int("HTTP_TIMEOUT_PUSH", 15)        # seconds, Expo push
 TUYA_TOKEN_DEFAULT_LIFETIME = env_int("TUYA_TOKEN_DEFAULT_LIFETIME", 7200)
 # Fast app polling saves Tuya API quota by reusing these for a while (seconds).
-TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 60)
+TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 20)
 # While the app is open, a status check also looks for new door events at most this often.
 LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 10)
 # After an unlock event the lock shows "Unlocked" for this long (most locks relock on their own).
-UNLOCKED_DISPLAY_SECONDS = env_int("UNLOCKED_DISPLAY_SECONDS", 30)
+UNLOCKED_DISPLAY_SECONDS = env_int("UNLOCKED_DISPLAY_SECONDS", 8)
 TUYA_MOTOR_TRUE_IS_LOCKED = os.environ.get("TUYA_MOTOR_TRUE_IS_LOCKED", "true").lower() != "false"
 
 # ---- Guests ----
 GUEST_RETENTION_MONTHS = env_int("GUEST_RETENTION_MONTHS", 36)        # keep checked-out guests 3 years
 RESET_PINS_ON_CHECKOUT = os.environ.get("RESET_PINS_ON_CHECKOUT", "true").lower() != "false"  # wipe the lock's PINs at check-out
 AUTO_CHECKOUT_GRACE_MINUTES = env_int("AUTO_CHECKOUT_GRACE_MINUTES", 30)  # after the booked check-out time
+# If a guest's lock is offline when their check-in PIN is due, ask Tuya for an offline PIN
+# instead (the lock checks it without internet). Needs a lock model that supports it.
+OFFLINE_PIN_FALLBACK = os.environ.get("OFFLINE_PIN_FALLBACK", "true").lower() != "false"
+# GCash receipt screenshots stored for viewing in the app (bytes; Google Forms allows up to 10 MB).
+RECEIPT_MAX_BYTES = env_int("RECEIPT_MAX_BYTES", 10 * 1024 * 1024)
+# The payment form sends the screenshot base64-encoded (about 4/3 of its size) in one JSON body.
+DATA_UPLOAD_MAX_MEMORY_SIZE = RECEIPT_MAX_BYTES * 4 // 3 + 1024 * 1024
+# Warn the owner when a guest's lock is offline this many hours before check-in (0 = off).
+OFFLINE_CHECKIN_WARN_HOURS = env_int("OFFLINE_CHECKIN_WARN_HOURS", 3)
 
 EVENT_LOOKBACK_MINUTES = env_int("EVENT_LOOKBACK_MINUTES", 15)  # how far back each sync looks
 EVENT_PAGE_SIZE = env_int("EVENT_PAGE_SIZE", 20)

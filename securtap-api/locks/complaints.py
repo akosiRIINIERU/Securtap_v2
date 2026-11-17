@@ -1,17 +1,16 @@
 """Guest complaints from a Google Form (via Apps Script)."""
-import hmac
 import logging
 import re
 import secrets
 import string
-import uuid
 from datetime import date, datetime, timezone
 
-from django.conf import settings
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import workspace
+from .guests import _secret_ok, resolve_property
 from .models import ActivityLog, Complaint, Guest, Property
 from .notify import Notice, send_notices
 
@@ -71,7 +70,7 @@ def _reference():
 
 
 def _find_guest(property_id, booking_reference, email):
-    guests = Guest.objects.filter(property_id=property_id)
+    guests = Guest.objects.filter(property_id=property_id) if property_id else Guest.objects.all()
     if booking_reference:
         guest = guests.filter(booking_reference__iexact=booking_reference).first()
         if guest:
@@ -88,21 +87,11 @@ class ComplaintView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        secret = settings.FORM_SECRET
-        provided = request.headers.get("X-Form-Secret", "")
-        if not secret or not hmac.compare_digest(provided.encode(), secret.encode()):
+        if not _secret_ok(request):
             return Response({"error": "Unauthorized."}, status=401)
 
         body = request.data if isinstance(request.data, dict) else {}
-
-        try:
-            property_id = uuid.UUID(str(body.get("propertyId")))
-        except ValueError:
-            return Response({"error": "Invalid property."}, status=400)
-
-        prop = Property.objects.filter(id=property_id).first()
-        if prop is None:
-            return Response({"error": "Property not found."}, status=404)
+        prop = resolve_property(body)
 
         name = _text(body, "fullName", 120)
         description = _text(body, "description", 3000)
@@ -114,7 +103,14 @@ class ComplaintView(APIView):
             return Response({"error": "Invalid email."}, status=400)
 
         booking_reference = _text(body, "bookingReference", 40)
-        guest = _find_guest(property_id, booking_reference, email)
+        if prop is None and not booking_reference and not email:
+            guest = None
+        else:
+            guest = _find_guest(prop.id if prop else None, booking_reference, email)
+        if prop is None and guest is not None and guest.property_id:
+            # No property chosen: use the property of the guest's booking.
+            prop = Property.objects.filter(id=guest.property_id).first()
+        property_id = prop.id if prop else None
         category = _category(body.get("category"))
         urgency = _urgency(body.get("urgency"))
 
@@ -125,12 +121,12 @@ class ComplaintView(APIView):
             incident_date=_date(body.get("incidentDate")),
         )
 
-        place = prop.name or prop.property_name or "your property"
+        place = (prop.name or prop.property_name or "your property") if prop else "an unknown property"
         label = CATEGORIES[category]
         title = "Urgent complaint" if urgency == "high" else "New complaint"
         room = f" (room {complaint.room})" if complaint.room else ""
         text = f"{name}{room} at {place}: {label}. {description[:140]}"
-        recipients = list(dict.fromkeys(a for a in (prop.created_by, prop.admin_id) if a))
+        recipients = workspace.recipients(prop)
         try:
             ActivityLog.objects.create(
                 admin_id=recipients[0] if recipients else None, property_id=property_id,

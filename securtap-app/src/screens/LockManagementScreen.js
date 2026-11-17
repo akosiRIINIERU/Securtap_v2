@@ -25,6 +25,8 @@ import {
 import { invokeTuyaLock } from '../lib/tuya';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 import { useTheme } from '../context/ThemeContext';
+import { useRole } from '../lib/useRole';
+import { PageTitle } from '../components/PageTitle';
 import { APP_NAME, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
 
 const LOCK_COLUMNS = [
@@ -48,6 +50,7 @@ const LOCK_COLUMNS = [
   'tuya_product_id',
   'tuya_region',
   'last_synced_at',
+  'offline_notified',
 ].join(', ');
 
 // ---- display helpers ------------------------------------------------------
@@ -88,9 +91,57 @@ function lastOpenedText(unlock) {
   return `Last opened ${formatDateTime(unlock.at)} · ${unlock.method || 'unlock'}${who}`;
 }
 
+// Locked / Unlocked. While the lock is offline its last state may be out of
+// date, so it is shown as "Last: Locked" etc.
 function statusInfo(lock) {
-  if (lock?.online === false) return STATUS_INFO.offline;
-  return STATUS_INFO[lock?.status] || { label: 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' };
+  // Offline or not reported: the last lock state may be out of date.
+  const offline = ['offline', 'unknown'].includes(connectionInfo(lock).state);
+  const info = STATUS_INFO[lock?.status];
+  if (!info || lock?.status === 'offline' || lock?.status === 'online') {
+    return { label: offline ? 'State unknown' : 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' };
+  }
+  return offline ? { ...info, label: `Last: ${info.label}`, color: '#8a8a8a' } : info;
+}
+
+// Device connection (Wi-Fi / gateway to Tuya Cloud).
+// `online` comes from the live check that runs every few seconds on this tab;
+// until the first check answers, use what the server saved last.
+const CONNECTION = {
+  online: { state: 'online', label: 'Online', icon: 'wifi', color: '#16A34A' },
+  offline: { state: 'offline', label: 'Offline', icon: 'cloud-offline-outline', color: '#DC2626' },
+  unknown: { state: 'unknown', label: 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' },
+  checking: { state: 'checking', label: 'Checking…', icon: 'sync-outline', color: '#8a8a8a' },
+};
+
+// Before the first live check: a lock seen online in the last few minutes.
+const RECENTLY_SEEN_MS = 5 * 60 * 1000;
+
+function connectionInfo(lock) {
+  if (lock?.online === true) return CONNECTION.online;
+  if (lock?.online === false) return CONNECTION.offline;
+  if (lock?.status === 'offline' || lock?.offline_notified) return CONNECTION.offline;
+  // The live check answered, but Tuya would not say: do not guess "online".
+  if (lock?.online === null) return CONNECTION.unknown;
+  const seen = lock?.last_seen_at ? new Date(lock.last_seen_at).getTime() : 0;
+  if (seen && Date.now() - seen < RECENTLY_SEEN_MS) return CONNECTION.online;
+  return CONNECTION.checking;
+}
+
+// "Online now" / "Offline · last online Nov 15, 2:05 PM".
+function connectionDetail(lock) {
+  const c = connectionInfo(lock);
+  if (c.state === 'online') {
+    return 'Connected to Wi-Fi and Tuya Cloud. Tuya can take a few minutes to notice a lock that just lost Wi-Fi or power.';
+  }
+  if (c.state === 'checking') return 'Checking connection…';
+  if (c.state === 'unknown') {
+    return lock?.last_seen_at
+      ? `Tuya did not report the connection. Last online ${formatDateTime(lock.last_seen_at)}`
+      : 'Tuya did not report the connection.';
+  }
+  return lock?.last_seen_at
+    ? `Last online ${formatDateTime(lock.last_seen_at)}`
+    : 'Not connected yet';
 }
 
 function batteryInfo(level) {
@@ -102,7 +153,9 @@ function batteryInfo(level) {
 
 export default function LockManagementScreen() {
   const { colors } = useTheme();
+  const { isOwner } = useRole(); // only owners may remove locks
 
+  const [showTech, setShowTech] = useState(false);
   const [locks, setLocks] = useState([]);
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -233,7 +286,12 @@ export default function LockManagementScreen() {
             battery_level: saved.battery_level ?? item.battery_level,
             last_seen_at: saved.last_seen_at ?? item.last_seen_at,
             last_unlock: saved.last_unlock ?? item.last_unlock,
-            online: result?.online,
+            // true / false from Tuya, or null when Tuya could not say (never "online" by default).
+            online: typeof result?.online === 'boolean' ? result.online : null,
+            checked_at: Date.now(),
+            // What the lock itself reported (shown under "Technical details" to diagnose
+            // locks whose battery / lock state codes are unusual).
+            raw_status: Array.isArray(result?.status) ? result.status : item.raw_status,
           }
         : item;
 
@@ -374,7 +432,7 @@ export default function LockManagementScreen() {
   const reloadPins = async (lock) => {
     const { data, error } = await api
       .from('lock_passcodes')
-      .select('id, label, passcode, status, valid_from, valid_until, created_at, guest_id, tuya_password_id')
+      .select('id, label, passcode, status, valid_from, valid_until, created_at, guest_id, tuya_password_id, kind')
       .eq('lock_id', lock.id)
       .order('created_at', { ascending: false });
 
@@ -606,9 +664,7 @@ Enter it on the lock keypad.`,
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={[styles.title, { color: colors.text }]}>
-          Smart Lock
-        </Text>
+        <PageTitle>LOCK</PageTitle>
 
         <Text
           style={[
@@ -616,7 +672,7 @@ Enter it on the lock keypad.`,
             { color: colors.secondaryText },
           ]}
         >
-          Connect your Tuya lock to {APP_NAME}
+          {APP_NAME} Lock Management
         </Text>
 
         <TouchableOpacity
@@ -690,6 +746,7 @@ Enter it on the lock keypad.`,
 
             const st = statusInfo(lock);
             const bat = batteryInfo(lock.battery_level);
+            const conn = connectionInfo(lock);
 
             return (
               <TouchableOpacity
@@ -726,6 +783,10 @@ Enter it on the lock keypad.`,
                     ) : null}
 
                     <View style={styles.pillRow}>
+                      <View style={[styles.pill, { backgroundColor: `${conn.color}1f` }]}>
+                        <View style={[styles.connDot, { backgroundColor: conn.color }]} />
+                        <Text style={[styles.pillText, { color: conn.color }]}>{conn.label}</Text>
+                      </View>
                       <View style={[styles.pill, { backgroundColor: `${st.color}1f` }]}>
                         <Ionicons name={st.icon} size={14} color={st.color} />
                         <Text style={[styles.pillText, { color: st.color }]}>{st.label}</Text>
@@ -735,6 +796,11 @@ Enter it on the lock keypad.`,
                         <Text style={[styles.pillText, { color: bat.color }]}>{bat.label}</Text>
                       </View>
                     </View>
+                    {conn.state === 'offline' ? (
+                      <Text style={styles.offlineHint} numberOfLines={2}>
+                        {connectionDetail(lock)}. PINs already on the lock still work; new PINs wait until it reconnects.
+                      </Text>
+                    ) : null}
                   </View>
 
                   <Ionicons name="chevron-forward" size={22} color={colors.secondaryText} />
@@ -745,9 +811,11 @@ Enter it on the lock keypad.`,
                     <Ionicons name="key-outline" size={17} color="#fff" />
                     <Text style={styles.primaryActionText}>Manage PINs</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.secondaryAction, { borderColor: '#b42318' }]} onPress={() => removeLock(lock)}>
-                    <Text style={[styles.secondaryActionText, { color: '#b42318' }]}>Remove</Text>
-                  </TouchableOpacity>
+                  {isOwner ? (
+                    <TouchableOpacity style={[styles.secondaryAction, { borderColor: '#b42318' }]} onPress={() => removeLock(lock)}>
+                      <Text style={[styles.secondaryActionText, { color: '#b42318' }]}>Remove</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               </TouchableOpacity>
             );
@@ -776,6 +844,26 @@ Enter it on the lock keypad.`,
             </View>
 
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {/* Connection */}
+              {selectedLock ? (() => {
+                const conn = connectionInfo(selectedLock);
+                return (
+                  <View style={[styles.connBanner, { backgroundColor: `${conn.color}14`, borderColor: `${conn.color}55` }]}>
+                    <Ionicons name={conn.icon} size={22} color={conn.color} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.connTitle, { color: conn.color }]}>Device {conn.label.toLowerCase()}</Text>
+                      <Text style={[styles.connText, { color: colors.secondaryText }]}>{connectionDetail(selectedLock)}</Text>
+                      {conn.state === 'offline' ? (
+                        <Text style={[styles.connText, { color: colors.secondaryText, marginTop: 4 }]}>
+                          Touch the keypad to wake it, and check the Wi-Fi router / gateway power. PINs already on the
+                          lock keep working; new PINs and changes are sent when it reconnects.
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })() : null}
+
               {/* Status and battery */}
               {(() => {
                 const st = statusInfo(selectedLock);
@@ -822,6 +910,35 @@ Enter it on the lock keypad.`,
                 </Text>
               ) : null}
 
+              {/* What the lock reports, for troubleshooting (battery "--", wrong Locked/Unlocked) */}
+              <TouchableOpacity
+                onPress={() => setShowTech((v) => !v)}
+                style={styles.techToggle}
+                accessibilityRole="button"
+              >
+                <Ionicons name={showTech ? 'chevron-up' : 'code-slash-outline'} size={16} color={colors.secondaryText} />
+                <Text style={[styles.techToggleText, { color: colors.secondaryText }]}>
+                  {showTech ? 'Hide technical details' : 'Technical details (for troubleshooting)'}
+                </Text>
+              </TouchableOpacity>
+              {showTech ? (
+                <View style={[styles.techBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Text selectable style={[styles.techText, { color: colors.text }]}>
+                    {`Device ID: ${selectedLock?.device_id || selectedLock?.tuya_device_id || '-'}\n` +
+                      `Online (Tuya): ${selectedLock?.online === true ? 'yes' : selectedLock?.online === false ? 'no' : 'not reported'}\n` +
+                      `Shown state: ${selectedLock?.status || '-'}\n` +
+                      `Battery: ${selectedLock?.battery_level ?? 'not reported'}\n\n` +
+                      'Lock status codes:\n' +
+                      ((selectedLock?.raw_status || []).length
+                        ? selectedLock.raw_status.map((st) => `${st?.code} = ${JSON.stringify(st?.value)}`).join('\n')
+                        : 'none yet. Tap Refresh above (touch the keypad first to wake the lock).')}
+                  </Text>
+                  <Text style={[styles.techHint, { color: colors.secondaryText }]}>
+                    Take a screenshot of this to get help with the battery or Locked/Unlocked display.
+                  </Text>
+                </View>
+              ) : null}
+
               {/* Current PIN, shown big */}
               {(() => {
                 const current = activePins[0];
@@ -838,10 +955,11 @@ Enter it on the lock keypad.`,
                 }
                 const isCurrent = current?.passcode === pin;
                 const until = isCurrent ? current?.valid_until : null;
+                const offlinePin = isCurrent && current?.kind === 'offline';
                 return (
                   <View style={styles.pinHero}>
                     <Text style={styles.pinHeroLabel}>
-                      {newPin ? 'NEW PIN · SENT TO LOCK' : 'CURRENT PIN'}
+                      {newPin ? 'NEW PIN · SENT TO LOCK' : offlinePin ? 'OFFLINE PIN · WORKS WITHOUT INTERNET' : 'CURRENT PIN'}
                     </Text>
                     <Text
                       selectable
@@ -855,6 +973,7 @@ Enter it on the lock keypad.`,
                       <Text style={styles.pinHeroMeta}>
                         {current.label} · {timeLeft(until)}
                         {until ? `\nUntil ${formatDateTime(until)}` : ''}
+                        {offlinePin ? "\nMade while the lock had no internet. It can't be deleted early: it stops at the time above." : ''}
                       </Text>
                     ) : null}
                     <View style={styles.pinHeroActions}>
@@ -915,7 +1034,7 @@ Enter it on the lock keypad.`,
                         <Text style={[styles.pinRowCode, { color: colors.text }]}>{p.passcode}</Text>
                         <Text style={[styles.pinRowMeta, { color: colors.secondaryText }]}>
                           {p.label} · {timeLeft(p.valid_until)}
-                          {p.tuya_password_id ? '' : ' · not on lock'}
+                          {p.kind === 'offline' ? " · offline PIN, can't be deleted early" : p.tuya_password_id ? '' : ' · not on lock'}
                         </Text>
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 10 }}>
@@ -924,9 +1043,11 @@ Enter it on the lock keypad.`,
                             <Text style={[styles.pinRowAction, { color: colors.text }]}>New PIN</Text>
                           </TouchableOpacity>
                         ) : null}
-                        <TouchableOpacity disabled={pinBusy} onPress={() => revokePin(p)}>
-                          <Text style={[styles.pinRowAction, { color: '#b42318' }]}>Revoke</Text>
-                        </TouchableOpacity>
+                        {p.kind !== 'offline' ? (
+                          <TouchableOpacity disabled={pinBusy} onPress={() => revokePin(p)}>
+                            <Text style={[styles.pinRowAction, { color: '#b42318' }]}>Revoke</Text>
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     </View>
                   ))}
@@ -1259,6 +1380,19 @@ const styles = StyleSheet.create({
   helpText: { fontSize: 14, lineHeight: 20, marginBottom: 10 },
 
   tileRow: { flexDirection: 'row', gap: 10 },
+  techToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, paddingVertical: 6 },
+  techToggleText: { fontSize: 13, fontWeight: '600' },
+  techBox: { borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 4 },
+  techText: { fontSize: 12, lineHeight: 18, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+  techHint: { fontSize: 12, marginTop: 8 },
+  connDot: { width: 8, height: 8, borderRadius: 4 },
+  offlineHint: { color: '#DC2626', fontSize: 12, lineHeight: 17, marginTop: 8, fontWeight: '600' },
+  connBanner: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14,
+    borderRadius: 16, borderWidth: 1, marginBottom: 12,
+  },
+  connTitle: { fontSize: 16, fontWeight: '800' },
+  connText: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   tile: { flex: 1, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center' },
   tileValue: { fontSize: 17, fontWeight: '800', marginTop: 6 },
   tileLabel: { fontSize: 12, marginTop: 2 },

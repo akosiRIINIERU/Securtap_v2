@@ -22,6 +22,9 @@ class User(models.Model):
     full_name = models.TextField(blank=True, default="")
     email_verified = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    # owner: everything, including admin accounts and removals. staff: day-to-day work.
+    OWNER, STAFF = "owner", "staff"
+    role = models.TextField(default=STAFF)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -45,7 +48,12 @@ class User(models.Model):
             "email_confirmed_at": self.updated_at.isoformat() if self.email_verified else None,
             "created_at": self.created_at.isoformat(),
             "user_metadata": {"full_name": self.full_name},
+            "role": self.role,
         }
+
+    @property
+    def is_owner(self):
+        return self.role == self.OWNER
 
 
 class RefreshToken(models.Model):
@@ -74,3 +82,17 @@ class EmailCode(models.Model):
 
     class Meta:
         db_table = "auth_email_codes"
+
+
+class AdminInvite(models.Model):
+    """An email allowed to create an admin account (SecurTap is for Mesa Verde staff only).
+    Removed once that person verifies their email."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    email = models.EmailField(unique=True)
+    invited_by = models.UUIDField(null=True, blank=True)
+    role = models.TextField(default="staff")  # the role they get when they join
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "auth_admin_invites"

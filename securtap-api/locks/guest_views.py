@@ -4,7 +4,6 @@ import logging
 import uuid
 
 from django.conf import settings
-from django.db.models import Q
 from django.utils import timezone
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -23,8 +22,7 @@ def _owned_guest(request, body):
     except ValueError:
         return None, Response({"error": "Invalid guest."}, status=400)
     guest = Guest.objects.filter(
-        Q(property_id__in=owned_property_ids(request.user)) | Q(created_by=request.user.id), id=guest_id
-    ).first()
+id=guest_id).first()  # one shared workspace
     if guest is None:
         return None, Response({"error": "Guest not found."}, status=404)
     return guest, None
@@ -140,7 +138,8 @@ class GuestPinsDueView(APIView):
                 logger.exception("Issuing PIN for guest %s failed", guest.id)
                 result = {"pin": None, "locks": [], "failed": [{"lock": None, "error": str(error)[:200]}]}
 
-            if not result["pin"]:
+            offline = result.get("offline") or []
+            if not result["pin"] and not offline:
                 problems.append({"guest": name, "email": guest.email, "errors": result["failed"]})
                 continue
 
@@ -148,11 +147,21 @@ class GuestPinsDueView(APIView):
             guest.save(update_fields=["pin_sent_at"])
             prop = properties.get(guest.property_id)
             place = (prop.name or prop.property_name) if prop else None
-            guest_ops._activity(
-                prop, guest, "pin_created", "Check-in PIN sent",
-                f"A PIN for {name} was put on {', '.join(result['locks'])} and emailed to the guest.",
-                status="success",
-            )
+            if result["pin"]:
+                guest_ops._activity(
+                    prop, guest, "pin_created", "Check-in PIN sent",
+                    f"A PIN for {name} was put on {', '.join(result['locks'])} and emailed to the guest.",
+                    status="success",
+                )
+            if offline:
+                doors = ", ".join(o["lock"] for o in offline)
+                guest_ops._activity(
+                    prop, guest, "pin_offline", "Offline PIN sent",
+                    f"{doors} had no internet, so {name} was emailed an offline PIN for it. It works without "
+                    "internet but cannot be deleted early: it stops at the booked check-out time (rounded up to "
+                    "the hour).",
+                    status="warning",
+                )
             sent.append({
                 "guestId": str(guest.id),
                 "guestName": name,
@@ -165,6 +174,7 @@ class GuestPinsDueView(APIView):
                 "validFrom": result["validFrom"],
                 "validUntil": result["validUntil"],
                 "partialFailures": result["failed"],
+                "offlinePins": offline,
             })
 
         return Response({"success": True, "pins": sent, "problems": problems})

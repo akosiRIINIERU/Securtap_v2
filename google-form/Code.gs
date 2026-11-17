@@ -1,5 +1,8 @@
 /**
  * SecurTap Google Forms: builds and runs three forms.
+ * SecurTap is set up for Mesa Verde: one shared workspace, so every admin account sees the
+ * same properties and guests.
+ *
  *   1. Guest registration  -> creates a "reserved" guest in the SecurTap app
  *                             (guests choose face-to-face cash or GCash; GCash guests get your QR by email)
  *   2. Complaints          -> creates a complaint in the app and notifies admins
@@ -11,9 +14,13 @@
  *   3. Project Settings (gear) > Script properties > add:
  *        API_URL       https://securtap-api.onrender.com
  *        FORM_SECRET   same value as FORM_SECRET on Render (securtap-api > Environment)
- *        PROPERTY_ID   the property's id: in the SecurTap app, Properties > tap "ID ... Copy"
  *      Optional:
- *        PROPERTY_NAME      shown on the forms, e.g. "Casa Verde Villas" (default "SecurTap")
+ *        PROPERTY_NAME      shown on the forms and in emails (default "Mesa Verde")
+ *        PROPERTY_ID        not needed any more. The guest and complaint forms have a
+ *                           "Which property" dropdown that lists every property in the app and
+ *                           updates itself every 5 minutes (no script changes when you add one).
+ *                           Guests who choose "Not sure yet" appear in the app as
+ *                           "Needs property"; assign it there (Guests > guest > Assign property).
  *        SEND_GUEST_EMAIL   "false" to stop emailing guests their reference number
  *        AUTO_SEND_PINS     "false" to stop emailing guests their door PIN at check-in time
  *        PIN_SEND_MINUTES_BEFORE  email the PIN at least this many minutes before the check-in time
@@ -46,7 +53,7 @@
 // ---------------------------------------------------------------------------
 
 var DEFAULTS = {
-  PROPERTY_NAME: 'SecurTap',
+  PROPERTY_NAME: 'Mesa Verde',
   SEND_GUEST_EMAIL: 'true',
   AUTO_SEND_PINS: 'true',
   PIN_SEND_MINUTES_BEFORE: '5',
@@ -76,7 +83,13 @@ function apiUrl_(path) {
 }
 
 // Question titles. Responses are read by title, so keep these in sync with the forms.
+// The "Which property" dropdown on the guest and complaint forms. Its choices are the
+// property names in the SecurTap app (refreshPropertyChoices, every 5 minutes) plus this one.
+var PROPERTY_Q = 'Which property are you staying at?';
+var NOT_SURE_CHOICE = 'Not sure yet (the host will assign it)';
+
 var GUEST_Q = {
+  property: PROPERTY_Q,
   firstName: 'First name',
   lastName: 'Last name',
   email: 'Email',
@@ -93,6 +106,7 @@ var GUEST_Q = {
 };
 
 var COMPLAINT_Q = {
+  property: PROPERTY_Q,
   fullName: 'Full name',
   email: 'Email',
   phone: 'Phone number',
@@ -112,7 +126,9 @@ var PAYMENT_Q = {
   email: 'Email',
   reference: 'GCash reference number',
   amount: 'Amount paid (PHP)',
-  screenshot: 'Screenshot of receipt', // add this as a "File upload" question yourself (optional)
+  // A "File upload" question you add yourself in the form editor (Google does not let scripts
+  // create upload questions). Any upload question on the payment form works, whatever its title.
+  screenshot: 'Upload the proof of payment receipt',
   note: 'Notes'
 };
 
@@ -139,8 +155,7 @@ var URGENCIES = [
 
 function setupForms() {
   setting_('API_URL');
-  setting_('FORM_SECRET');
-  setting_('PROPERTY_ID'); // fail early if anything is missing
+  setting_('FORM_SECRET'); // fail early if anything is missing
 
   var guestForm = getOrCreateForm_('GUEST_FORM_ID', buildGuestForm_);
   var complaintForm = getOrCreateForm_('COMPLAINT_FORM_ID', buildComplaintForm_);
@@ -152,13 +167,22 @@ function setupForms() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     var fn = t.getHandlerFunction();
     if (fn === 'onGuestSubmit' || fn === 'onComplaintSubmit' || fn === 'onFormSubmit' ||
-        fn === 'sendDuePins' || fn === 'runSync' || fn === 'onPaymentSubmit') {
+        fn === 'sendDuePins' || fn === 'runSync' || fn === 'onPaymentSubmit' || fn === 'refreshPropertyChoices') {
       ScriptApp.deleteTrigger(t);
     }
   });
   ScriptApp.newTrigger('onGuestSubmit').forForm(guestForm).onFormSubmit().create();
   ScriptApp.newTrigger('onComplaintSubmit').forForm(complaintForm).onFormSubmit().create();
   ScriptApp.newTrigger('onPaymentSubmit').forForm(paymentForm).onFormSubmit().create();
+  // Every 5 minutes: copy the property names from the app into the forms' dropdown.
+  ScriptApp.newTrigger('refreshPropertyChoices').timeBased().everyMinutes(5).create();
+  PropertiesService.getScriptProperties().deleteProperty('PROPERTY_CHOICES'); // force a fresh copy
+  var names = refreshPropertyChoices();
+  Logger.log(names
+    ? 'Property dropdown: ' + (names.length ? names.join(', ') : 'no properties in the app yet') +
+      ' (+ "' + NOT_SURE_CHOICE + '"). Updates every 5 minutes.'
+    : 'Property dropdown: could not read the properties from the server yet (it may be waking up). ' +
+      'It is filled in automatically within 5 minutes.');
   if (setting_('AUTO_SEND_PINS') !== 'false') {
     // Every 5 minutes: create and email the door PIN for guests whose check-in time has come.
     ScriptApp.newTrigger('sendDuePins').timeBased().everyMinutes(PIN_CHECK_EVERY_MINUTES_).create();
@@ -184,8 +208,10 @@ function setupForms() {
     Logger.log('GCash: add GCASH_QR (Drive link of your QR image) to Script properties, or GCash guests get no QR.');
   }
   if (!findItemOfType_(paymentForm, FormApp.ItemType.FILE_UPLOAD)) {
-    Logger.log('Optional: to also collect a receipt screenshot, open the payment form (edit link) > Add question >');
-    Logger.log('  "File upload", title "' + PAYMENT_Q.screenshot + '", not required. (Google requires guests to sign in for uploads.)');
+    Logger.log('ACTION: add the receipt upload button (Google does not let scripts create it). Open the payment form');
+    Logger.log('  edit link above > Add question > change the type to "File upload" > Continue >');
+    Logger.log('  title "' + PAYMENT_Q.screenshot + '", Required off, Allow only specific file types = Image,');
+    Logger.log('  Maximum number of files = 1, Maximum file size = 10 MB. (Guests must sign in to Google to upload.)');
   }
 }
 
@@ -193,14 +219,14 @@ function setupForms() {
 // against the server without creating anything, and prints what is wrong.
 function checkSetup() {
   var props = PropertiesService.getScriptProperties();
-  ['API_URL', 'FORM_SECRET', 'PROPERTY_ID'].forEach(function (key) {
+  ['API_URL', 'FORM_SECRET'].forEach(function (key) {
     var v = props.getProperty(key);
     Logger.log((v ? 'OK      ' : 'MISSING ') + key + (v && key !== 'FORM_SECRET' ? ' = ' + v : ''));
   });
 
   // Triggers: without them, form submissions never reach this script.
   var handlers = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-  ['onGuestSubmit', 'onComplaintSubmit', 'onPaymentSubmit', 'sendDuePins', 'runSync'].forEach(function (fn) {
+  ['onGuestSubmit', 'onComplaintSubmit', 'onPaymentSubmit', 'sendDuePins', 'runSync', 'refreshPropertyChoices'].forEach(function (fn) {
     Logger.log((handlers.indexOf(fn) >= 0 ? 'OK      ' : 'MISSING ') + 'trigger ' + fn +
       (handlers.indexOf(fn) >= 0 ? '' : '  -> run setupForms'));
   });
@@ -214,6 +240,18 @@ function checkSetup() {
     }
   } else {
     Logger.log('INFO    GCASH_QR not set: guests who choose GCash will not get a QR code');
+  }
+
+  if (optional_('PAYMENT_FORM_ID')) {
+    try {
+      var upload = findItemOfType_(FormApp.openById(optional_('PAYMENT_FORM_ID')), FormApp.ItemType.FILE_UPLOAD);
+      Logger.log(upload
+        ? 'OK      payment form has an upload question: "' + upload.getTitle() + '"'
+        : 'MISSING payment form upload question: open the payment form > Add question > File upload > "' +
+          PAYMENT_Q.screenshot + '" (images, 1 file, 10 MB). Scripts cannot add it.');
+    } catch (err) {
+      Logger.log('FAIL    cannot open the payment form (' + err + ')');
+    }
   }
 
   if (optional_('SYNC_SECRET')) {
@@ -232,8 +270,14 @@ function checkSetup() {
     Logger.log('INFO    SYNC_SECRET not set: door alerts with the app closed and auto check-out need it (or cron-job.org)');
   }
 
-  // An almost-empty request: a correct secret and property give HTTP 400 ("name required"),
-  // so nothing is saved. 401 = wrong FORM_SECRET, 404 = wrong PROPERTY_ID.
+  var names = fetchPropertyNames_();
+  Logger.log(names
+    ? 'OK      properties in the app (form dropdown): ' + (names.length ? names.join(', ') :
+      'none yet - add a property in the app')
+    : 'FAIL    could not read the properties from the server (see the HTTP error above)');
+
+  // An almost-empty request: a correct secret gives HTTP 400 ("name required"), so nothing
+  // is saved. 401 = wrong FORM_SECRET.
   [['/api/guest-registration/', 'Guest form'], ['/api/complaint/', 'Complaints form']].forEach(function (pair) {
     var res;
     try {
@@ -241,7 +285,7 @@ function checkSetup() {
         method: 'post',
         contentType: 'application/json',
         headers: { 'X-Form-Secret': setting_('FORM_SECRET') },
-        payload: JSON.stringify({ propertyId: setting_('PROPERTY_ID') }),
+        payload: JSON.stringify({}),
         muteHttpExceptions: true
       });
     } catch (err) {
@@ -250,14 +294,86 @@ function checkSetup() {
     }
     var code = res.getResponseCode();
     var meaning = {
-      400: 'OK - secret and property are correct',
+      400: 'OK - the secret is correct',
       401: 'WRONG FORM_SECRET - copy it again from Render > securtap-api > Environment',
-      404: 'WRONG PROPERTY_ID (or API_URL) - copy the ID again from the app (Properties)',
+      404: 'WRONG API_URL - it should be https://securtap-api.onrender.com',
       502: 'Server is waking up - wait a minute and run checkSetup again',
       503: 'Server is waking up - wait a minute and run checkSetup again'
     }[code] || ('Unexpected reply: ' + res.getContentText().slice(0, 200));
     Logger.log((code === 400 ? 'OK      ' : 'FAIL    ') + pair[1] + ' -> HTTP ' + code + ': ' + meaning);
   });
+}
+
+// ---------------------------------------------------------------------------
+// "Which property" dropdown: filled from the app, so new properties need no script change
+// ---------------------------------------------------------------------------
+
+// The property names in the SecurTap app, or null if the server could not be reached.
+function fetchPropertyNames_() {
+  try {
+    var res = UrlFetchApp.fetch(apiUrl_('/api/form/properties/'), {
+      method: 'get',
+      headers: { 'X-Form-Secret': setting_('FORM_SECRET') },
+      muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    if (code !== 200) {
+      console.error('Property list: HTTP ' + code + (code === 401 ? ' (wrong FORM_SECRET)' : '') + ' ' +
+        res.getContentText().slice(0, 150));
+      return null;
+    }
+    return (JSON.parse(res.getContentText()).properties || []).map(function (p) { return p.label; });
+  } catch (err) {
+    console.error('Property list: server not reachable (' + err + ')');
+    return null;
+  }
+}
+
+// Runs every 5 minutes (installed by setupForms); you can also run it yourself after adding
+// a property. Updates the dropdown on the guest and complaint forms only when the list changed.
+function refreshPropertyChoices() {
+  var names = fetchPropertyNames_();
+  if (!names) return null;
+  var props = PropertiesService.getScriptProperties();
+  var choices = names.concat([NOT_SURE_CHOICE]);
+  var key = JSON.stringify(choices);
+  if (props.getProperty('PROPERTY_CHOICES') === key) return names;
+
+  [['GUEST_FORM_ID', GUEST_Q.checkIn], ['COMPLAINT_FORM_ID', COMPLAINT_Q.room]].forEach(function (pair) {
+    var id = optional_(pair[0]);
+    if (!id) return;
+    try {
+      var form = FormApp.openById(id);
+      ensurePropertyQuestion_(form, pair[1]).setChoiceValues(choices);
+    } catch (err) {
+      console.error('Could not update the property dropdown on ' + pair[0] + ': ' + err);
+      key = null; // try again next time
+    }
+  });
+  if (key) props.setProperty('PROPERTY_CHOICES', key);
+  return names;
+}
+
+// The dropdown on this form, created just before the question titled `beforeTitle` if missing.
+function ensurePropertyQuestion_(form, beforeTitle) {
+  var item = findItem_(form, PROPERTY_Q);
+  if (item && item.getType() === FormApp.ItemType.LIST) return item.asListItem();
+  if (item) form.deleteItem(item);
+  var list = form.addListItem().setTitle(PROPERTY_Q).setRequired(true)
+    .setHelpText('Choose the place you booked. If you are not sure, choose "' + NOT_SURE_CHOICE + '".');
+  var before = findItem_(form, beforeTitle);
+  if (before) form.moveItem(list.getIndex(), before.getIndex());
+  Logger.log('Added "' + PROPERTY_Q + '" to ' + form.getTitle());
+  return list;
+}
+
+// What to send for the dropdown answer: the property name, or nothing for "Not sure".
+// Forms without the dropdown (older setups) still use PROPERTY_ID if it is set.
+function chosenProperty_(answer) {
+  if (answer === undefined || answer === null || answer === '') {
+    return { propertyName: null, propertyId: optional_('PROPERTY_ID') };
+  }
+  return { propertyName: answer === NOT_SURE_CHOICE ? null : String(answer), propertyId: null };
 }
 
 function getOrCreateForm_(propertyKey, builder) {
@@ -591,6 +707,19 @@ function buildComplaintForm_() {
 // Submit handlers (run by the triggers that setupForms installs)
 // ---------------------------------------------------------------------------
 
+// File IDs from the form's "File upload" question, whatever it is titled
+// ("Upload the proof of payment receipt", the older "Screenshot of receipt", ...).
+function uploadedFiles_(e) {
+  var files = null;
+  e.response.getItemResponses().forEach(function (r) {
+    if (!files && r.getItem().getType() === FormApp.ItemType.FILE_UPLOAD) {
+      var value = r.getResponse();
+      files = Array.isArray(value) ? value : (value ? [value] : null);
+    }
+  });
+  return files;
+}
+
 function answersOf_(e) {
   var answers = {};
   e.response.getItemResponses().forEach(function (r) {
@@ -605,8 +734,10 @@ function onGuestSubmit(e) {
   if (a[GUEST_Q.guests]) notes.push('Guests: ' + a[GUEST_Q.guests]);
   if (a[GUEST_Q.notes]) notes.push(a[GUEST_Q.notes]);
 
+  var property = chosenProperty_(a[GUEST_Q.property]);
   var payload = {
-    propertyId: setting_('PROPERTY_ID'),
+    propertyId: property.propertyId,
+    propertyName: property.propertyName,
     firstName: a[GUEST_Q.firstName],
     lastName: a[GUEST_Q.lastName],
     email: a[GUEST_Q.email],
@@ -635,11 +766,13 @@ function onGuestSubmit(e) {
   }
   if (!result || !result.bookingReference || !payload.email) return;
 
+  var place = result.propertyName || setting_('PROPERTY_NAME');
   emailGuest_(
     payload.email,
-    'Your booking at ' + setting_('PROPERTY_NAME') + ' - ' + result.bookingReference,
+    'Your booking at ' + place + ' - ' + result.bookingReference,
     'Hi ' + payload.firstName + ',\n\n' +
-    'Thank you for registering. Your booking reference is:\n\n    ' + result.bookingReference + '\n\n' +
+    'Thank you for registering' + (result.propertyName ? ' for ' + result.propertyName : '') +
+    '. Your booking reference is:\n\n    ' + result.bookingReference + '\n\n' +
     'Check-in: ' + formatLocal_(payload.checkIn) + '\n' +
     'Check-out: ' + formatLocal_(payload.checkOut) + '\n' +
     (movedCheckout ? '(Your check-out time was earlier than check-in on the same day, so we set it to the ' +
@@ -685,19 +818,22 @@ function tellGuestRegistrationFailed_(payload, reason) {
 function onPaymentSubmit(e) {
   var a = answersOf_(e);
   var proofUrl = null;
-  var upload = a[PAYMENT_Q.screenshot];
+  var receipt = null;
+  var upload = uploadedFiles_(e);
   if (upload && upload.length) {
+    var fileId = Array.isArray(upload) ? upload[0] : upload;
     // Uploaded files land in your Drive; the link opens for you (the owner) only.
-    proofUrl = 'https://drive.google.com/file/d/' + (Array.isArray(upload) ? upload[0] : upload) + '/view';
+    proofUrl = 'https://drive.google.com/file/d/' + fileId + '/view';
+    receipt = receiptForApp_(fileId);
   }
   var payload = {
-    propertyId: setting_('PROPERTY_ID'),
     bookingReference: String(a[PAYMENT_Q.bookingReference] || '').trim(),
     email: String(a[PAYMENT_Q.email] || '').trim(),
     referenceNumber: String(a[PAYMENT_Q.reference] || '').trim(),
     amount: a[PAYMENT_Q.amount] || null,
     note: a[PAYMENT_Q.note] || null,
-    proofUrl: proofUrl
+    proofUrl: proofUrl,
+    receipt: receipt
   };
   var result = post_('/api/payment-proof/', payload, 'GCash payment proof for ' + payload.bookingReference);
   if (!result) {
@@ -715,10 +851,41 @@ function onPaymentSubmit(e) {
     setting_('PROPERTY_NAME'));
 }
 
+// Copies the uploaded screenshot (from your Drive) to SecurTap, so you can view it in the
+// app under Guests > guest > Payment. Images only (JPG, PNG, WEBP, GIF), up to 10 MB;
+// other files (PDF, HEIC) keep just the Drive link.
+var RECEIPT_TYPES_ = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+var RECEIPT_MAX_BYTES_ = 10 * 1024 * 1024;
+
+function receiptForApp_(fileId) {
+  try {
+    var file = DriveApp.getFileById(fileId);
+    var type = String(file.getMimeType() || '').toLowerCase();
+    if (RECEIPT_TYPES_.indexOf(type) === -1) {
+      console.log('Receipt ' + file.getName() + ' is ' + type + ': only the Drive link is sent.');
+      return null;
+    }
+    if (file.getSize() > RECEIPT_MAX_BYTES_) {
+      console.log('Receipt ' + file.getName() + ' is larger than 10 MB: only the Drive link is sent.');
+      return null;
+    }
+    return {
+      contentType: type,
+      name: file.getName(),
+      data: Utilities.base64Encode(file.getBlob().getBytes())
+    };
+  } catch (err) {
+    console.error('Could not read the receipt screenshot from Drive: ' + err);
+    return null;
+  }
+}
+
 function onComplaintSubmit(e) {
   var a = answersOf_(e);
+  var property = chosenProperty_(a[COMPLAINT_Q.property]);
   var payload = {
-    propertyId: setting_('PROPERTY_ID'),
+    propertyId: property.propertyId,
+    propertyName: property.propertyName,
     fullName: a[COMPLAINT_Q.fullName],
     email: a[COMPLAINT_Q.email],
     phone: a[COMPLAINT_Q.phone],
@@ -824,25 +991,41 @@ function sendDuePins() {
     var doors = (p.locks || []).join(', ');
     var from = formatLocal_(p.validFrom);
     var until = formatLocal_(p.validUntil);
-    var text =
-      'Hi ' + (p.firstName || p.guestName) + ',\n\n' +
-      'Welcome to ' + place + '! Your door PIN is:\n\n    ' + p.pin + '\n\n' +
-      'Door(s): ' + doors + '\n' +
-      'Works from: ' + from + '\n' +
-      'Until: ' + until + '\n\n' +
-      'Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits).\n' +
+    // Doors that had no internet get their own Tuya offline PIN (different digits per door).
+    var offline = p.offlinePins || [];
+
+    var text = 'Hi ' + (p.firstName || p.guestName) + ',\n\n' + 'Welcome to ' + place + '!\n\n';
+    var html = '<p>Hi ' + escape_(p.firstName || p.guestName) + ',</p>' +
+      '<p>Welcome to <b>' + escape_(place) + '</b>!</p>';
+
+    if (p.pin) {
+      text += 'Your door PIN is:\n\n    ' + p.pin + '\n\n' +
+        'Door(s): ' + doors + '\n' + 'Works from: ' + from + '\n' + 'Until: ' + until + '\n\n';
+      html += '<p>Your door PIN is:</p>' +
+        '<p style="font-size:34px;font-weight:800;letter-spacing:8px;margin:12px 0">' + escape_(p.pin) + '</p>' +
+        '<p><b>Door(s):</b> ' + escape_(doors) + '<br><b>Works from:</b> ' + escape_(from) +
+        '<br><b>Until:</b> ' + escape_(until) + '</p>';
+    }
+    offline.forEach(function (o) {
+      var oFrom = formatLocal_(o.validFrom);
+      var oUntil = formatLocal_(o.validUntil);
+      text += 'Your PIN for ' + o.lock + ' is:\n\n    ' + o.pin + '\n\n' +
+        'Works from: ' + oFrom + '\n' + 'Until: ' + oUntil + '\n\n';
+      html += '<p>Your PIN for <b>' + escape_(o.lock) + '</b> is:</p>' +
+        '<p style="font-size:30px;font-weight:800;letter-spacing:6px;margin:12px 0">' + escape_(o.pin) + '</p>' +
+        '<p><b>Works from:</b> ' + escape_(oFrom) + '<br><b>Until:</b> ' + escape_(oUntil) + '</p>';
+    });
+
+    text += 'Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits).\n' +
       'Please do not share this PIN. It stops working automatically when you check out.\n\n' +
-      (p.bookingReference ? 'Booking reference: ' + p.bookingReference + '\n\n' : '') +
-      place;
-    var html =
-      '<p>Hi ' + escape_(p.firstName || p.guestName) + ',</p>' +
-      '<p>Welcome to <b>' + escape_(place) + '</b>! Your door PIN is:</p>' +
-      '<p style="font-size:34px;font-weight:800;letter-spacing:8px;margin:12px 0">' + escape_(p.pin) + '</p>' +
-      '<p><b>Door(s):</b> ' + escape_(doors) + '<br><b>Works from:</b> ' + escape_(from) +
-      '<br><b>Until:</b> ' + escape_(until) + '</p>' +
-      '<p>Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits). ' +
+      (p.bookingReference ? 'Booking reference: ' + p.bookingReference + '\n\n' : '') + place;
+    html += '<p>Enter the PIN on the lock keypad (on most locks, press # or the lock button after the digits). ' +
       'Please do not share it. It stops working automatically when you check out.</p>' +
       (p.bookingReference ? '<p style="color:#666">Booking reference: ' + escape_(p.bookingReference) + '</p>' : '');
+
+    var allPins = (p.pin ? [p.pin + ' (' + doors + ')'] : []).concat(offline.map(function (o) {
+      return o.pin + ' (' + o.lock + ', offline PIN)';
+    })).join(', ');
     try {
       MailApp.sendEmail({
         to: p.email,
@@ -853,8 +1036,14 @@ function sendDuePins() {
       });
     } catch (err) {
       notifyOwner_('Could not email the door PIN to ' + p.guestName,
-        'The PIN was created on the lock but the email to ' + p.email + ' failed: ' + err +
-        '\n\nPIN: ' + p.pin + ' (valid ' + from + ' to ' + until + ')\nPlease send it to the guest yourself.');
+        'The PIN was created but the email to ' + p.email + ' failed: ' + err +
+        '\n\nPIN(s): ' + allPins + ' (valid ' + from + ' to ' + until + ')\nPlease send it to the guest yourself.');
+    }
+    if (offline.length) {
+      notifyOwner_('Offline PIN sent to ' + p.guestName,
+        offline.map(function (o) { return o.lock; }).join(', ') + ' had no internet at PIN time, so ' + p.guestName +
+        ' was emailed a Tuya offline PIN instead. It works without internet but cannot be deleted early: it stops ' +
+        'at the booked check-out time (rounded up to the hour).\n\nCheck the Wi-Fi router / gateway at the property.');
     }
   });
 
