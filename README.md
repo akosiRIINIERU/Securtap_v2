@@ -256,7 +256,7 @@ Approximate prices as of November 2026, at about ₱58 = $1. Check each provider
 
 **One-time costs:**
 - **$25 (about ₱1,450):** a Google Play developer account, only if you publish on the Play Store. Sharing the APK directly is free.
-- **The smart locks.**
+- **Smart lock:** at least **₱2,500** (about $43) per lock (Tuya-compatible).
 
 ### Tuya API limit
 Tuya's free Trial reportedly allows **about 26,000 API calls a month** and must be renewed periodically. Check the current quota in the Tuya console. The every-minute server check makes up to **4 Tuya calls per lock** each run (lock online status, battery, unlock logs, alarm logs). That is up to about **170,000 calls per lock each month**, more than the trial allows. Options:

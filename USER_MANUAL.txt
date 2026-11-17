@@ -1141,7 +1141,7 @@ NOTIFICATIONS
   One-time costs:
     - Google Play developer account: $25 (about P1,450), only if you publish on
       the Play Store. Sharing the APK file directly is free.
-    - The smart locks.
+    - Smart lock: at least P2,500 (about $43) per lock (Tuya-compatible).
 
   TUYA API LIMIT (IMPORTANT)
   --------------------------
