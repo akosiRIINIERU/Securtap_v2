@@ -24,13 +24,12 @@ const blockText = (b) => [b.text, b.term, b.desc].filter(Boolean).join(' ');
 const chapterText = (c) => `${c.title} ${c.blocks.map(blockText).join(' ')}`.toLowerCase();
 
 // "CONNECTING A TUYA SMART LOCK (STEP BY STEP)" -> "Connecting a Tuya smart lock (step by step)"
-const KEEP_CAPS = /^(PIN|PINS|ID|GCASH|TUYA|APK|FAQ|SMS|NFC|QR)$/;
+const KEEP_CAPS = /^(PIN|PINS|ID|TUYA|APK|FAQ|SMS|NFC|QR)$/;
 function sentenceCase(title) {
   const lower = title.toLowerCase().replace(/\b(\w+)\b/g, (w) => (KEEP_CAPS.test(w.toUpperCase()) ? w.toUpperCase() : w));
   return lower
     .replace(/^\w/, (c) => c.toUpperCase())
     .replace(/\bsecurtap\b/g, 'SecurTap')
-    .replace(/\bgcash\b/gi, 'GCash')
     .replace(/\btuya\b/gi, 'Tuya');
 }
 
@@ -81,7 +80,7 @@ export default function UserManualScreen({ navigation }) {
           style={s.searchInput}
           value={query}
           onChangeText={setQuery}
-          placeholder="Search the manual (e.g. PIN, GCash, offline)"
+          placeholder="Search the manual (e.g. PIN, check-in, offline)"
           placeholderTextColor={colors.muted}
           autoCorrect={false}
           autoCapitalize="none"

@@ -3,7 +3,7 @@
 export const MANUAL_META = {
   "title": "SECURTAP - USER MANUAL",
   "subtitle": "Smart lock and guest management for property owners",
-  "version": "Version 1.4 (November 2026)"
+  "version": "Version 1.5 (November 2026)"
 };
 
 export const MANUAL = [
@@ -68,12 +68,6 @@ export const MANUAL = [
         "marker": "•",
         "level": 1,
         "text": "delete old guest records after 3 years."
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "Accept payment face to face (cash) or by GCash, with proof of payment."
       },
       {
         "type": "item",
@@ -596,7 +590,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Every property has a Property ID (a long code). Tap the property to see it. The Google Forms do NOT need it any more: guests choose the property by its name (section 15), so give every property a clear name, for example \"Mesa Verde Unit 3\". A new or renamed property shows up in the forms within 5 minutes, without changing the script."
+        "text": "Every property has a Property ID (a long code). Tap the property to see it. The Google Forms do NOT need it any more: guests choose the property by its name (section 14), so give every property a clear name, for example \"Mesa Verde Unit 3\". A new or renamed property shows up in the forms within 5 minutes, without changing the script."
       },
       {
         "type": "heading",
@@ -989,7 +983,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "5.",
         "level": 0,
-        "text": "Keep the router (and gateway) on a small UPS so brownouts do not take the locks offline (see section 17)."
+        "text": "Keep the router (and gateway) on a small UPS so brownouts do not take the locks offline (see section 16)."
       },
       {
         "type": "heading",
@@ -1221,7 +1215,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Complaints: guest complaints (see section 11)."
+        "text": "Complaints: guest complaints (see section 10)."
       },
       {
         "type": "text",
@@ -1259,7 +1253,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "5.",
         "level": 0,
-        "text": "Choose the payment status and booking status, add notes if needed."
+        "text": "Choose the booking status, add notes if needed."
       },
       {
         "type": "item",
@@ -1269,7 +1263,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Guests can also register themselves with the Google Form (section 15)."
+        "text": "Guests can also register themselves with the Google Form (section 14)."
       },
       {
         "type": "heading",
@@ -1277,7 +1271,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Tap a guest to see: booking reference, check-in and check-out date and time, property and unit, phone, email, address, notes, payment, and PIN email status (\"Door PIN emailed ...\" once sent). Call, Text and Email buttons contact the guest directly."
+        "text": "Tap a guest to see: booking reference, check-in and check-out date and time, property and unit, phone, email, address, notes and PIN email status (\"Door PIN emailed ...\" once sent). Call, Text and Email buttons contact the guest directly."
       },
       {
         "type": "heading",
@@ -1379,122 +1373,6 @@ export const MANUAL = [
   },
   {
     "number": 10,
-    "title": "PAYMENTS (CASH AND GCASH)",
-    "blocks": [
-      {
-        "type": "text",
-        "text": "The guest form asks for the mode of payment:"
-      },
-      {
-        "type": "text",
-        "text": "Face to face (cash)"
-      },
-      {
-        "type": "text",
-        "text": "The guest pays when they arrive. Mark it paid in the app (below)."
-      },
-      {
-        "type": "text",
-        "text": "GCash"
-      },
-      {
-        "type": "item",
-        "marker": "1.",
-        "level": 0,
-        "text": "Right after registering, the guest receives an email with your GCash QR code (and account name / number if set)."
-      },
-      {
-        "type": "item",
-        "marker": "2.",
-        "level": 0,
-        "text": "The guest pays in the GCash app (scan the QR, or save it and use Pay QR > Upload QR)."
-      },
-      {
-        "type": "item",
-        "marker": "3.",
-        "level": 0,
-        "text": "The guest taps \"I have paid: send my receipt\" in the email, enters the GCash reference number and uploads a screenshot of the GCash receipt (if your form has the upload question, see below). Google asks the guest to sign in to a Google account before uploading."
-      },
-      {
-        "type": "item",
-        "marker": "4.",
-        "level": 0,
-        "text": "SecurTap marks the booking PAID, notifies you, and emails the guest a confirmation."
-      },
-      {
-        "type": "text",
-        "text": "In the guest's details, the payment box shows:"
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "PAID (green) or PAYMENT PENDING (orange), and the payment method."
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "GCash reference number and when the proof was sent."
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "The receipt screenshot itself, right in the payment box. Tap it to see it full screen (with \"Open original in Google Drive\" at the bottom). Only you, the property owner, can see it."
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "\"View receipt (Drive)\": shown instead for older receipts or files the app cannot display (PDF, HEIC). It opens in Google Drive; sign in to the owner's Google account."
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "\"Mark paid\" / \"Mark unpaid\": change it yourself, for example after receiving cash, or if a GCash receipt turns out to be wrong."
-      },
-      {
-        "type": "text",
-        "text": "Always check the reference number in your own GCash transaction history."
-      },
-      {
-        "type": "heading",
-        "text": "ADDING THE SCREENSHOT UPLOAD TO THE PAYMENT FORM (ONCE)"
-      },
-      {
-        "type": "text",
-        "text": "Google does not let the setup script add upload questions, so add it by hand:"
-      },
-      {
-        "type": "item",
-        "marker": "1.",
-        "level": 0,
-        "text": "Open the \"GCash Payment Proof\" form's edit link (from the setupForms log)."
-      },
-      {
-        "type": "item",
-        "marker": "2.",
-        "level": 0,
-        "text": "Add question > \"File upload\". Title it: Upload the proof of payment receipt (any title works)"
-      },
-      {
-        "type": "item",
-        "marker": "3.",
-        "level": 0,
-        "text": "Leave \"Required\" off. Set: Allow only specific file types = Image, Maximum number of files = 1, Maximum file size = 10 MB."
-      },
-      {
-        "type": "item",
-        "marker": "4.",
-        "level": 0,
-        "text": "Done. New screenshots appear in the app automatically. They are also kept in your Google Drive, and deleted from SecurTap together with the guest record (data retention)."
-      }
-    ]
-  },
-  {
-    "number": 11,
     "title": "COMPLAINTS",
     "blocks": [
       {
@@ -1536,7 +1414,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 12,
+    "number": 11,
     "title": "DASHBOARD, ACTIVITIES AND NOTIFICATIONS",
     "blocks": [
       {
@@ -1545,7 +1423,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Door unlocked, Wrong PIN alarm, Wrong fingerprint alarm, Wrong NFC / card alarm, Wrong face alarm, Tamper alert, Door left open, Low battery, Lock offline / online, PIN created / revoked / reset, New guest registration, Guest checked in / out, Booking cancelled, GCash payment received, Complaint received, Lock offline before check-in, Offline PIN sent."
+        "text": "Door unlocked, Wrong PIN alarm, Wrong fingerprint alarm, Wrong NFC / card alarm, Wrong face alarm, Tamper alert, Door left open, Low battery, Lock offline / online, PIN created / revoked / reset, New guest registration, Guest checked in / out, Booking cancelled, Complaint received, Lock offline before check-in, Offline PIN sent."
       },
       {
         "type": "item",
@@ -1566,7 +1444,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 13,
+    "number": 12,
     "title": "ENTRY LOGS",
     "blocks": [
       {
@@ -1640,7 +1518,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 14,
+    "number": 13,
     "title": "SETTINGS",
     "blocks": [
       {
@@ -1659,12 +1537,12 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Entry Logs",
-        "desc": "Every door event: unlocks, denied attempts, alerts (section 13)."
+        "desc": "Every door event: unlocks, denied attempts, alerts (section 12)."
       },
       {
         "type": "row",
         "term": "Complaints",
-        "desc": "Guest concerns from the complaints form (section 11)."
+        "desc": "Guest concerns from the complaints form (section 10)."
       },
       {
         "type": "heading",
@@ -1701,7 +1579,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Push notifications",
-        "desc": "On: this phone receives door, guest, payment and complaint alerts even when the app is closed. Off: this phone stops receiving them (other phones signed in to your account still do)."
+        "desc": "On: this phone receives door, guest and complaint alerts even when the app is closed. Off: this phone stops receiving them (other phones signed in to your account still do)."
       },
       {
         "type": "heading",
@@ -1744,7 +1622,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 15,
+    "number": 14,
     "title": "WHAT YOUR GUESTS SEE",
     "blocks": [
       {
@@ -1757,7 +1635,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Which property (a list of every property in the app, plus \"Not sure yet\"), name, email, phone, address, check-in date + time, check-out date + time (times are chosen from a 12-hour list, e.g. 2:00 PM), mode of payment, number of guests, notes, privacy consent. -> Guest receives a confirmation email with their booking reference. -> GCash guests also receive the QR code email."
+        "text": "Which property (a list of every property in the app, plus \"Not sure yet\"), name, email, phone, address, check-in date + time, check-out date + time (times are chosen from a 12-hour list, e.g. 2:00 PM), number of guests, notes, privacy consent. -> Guest receives a confirmation email with their booking reference."
       },
       {
         "type": "heading",
@@ -1769,15 +1647,7 @@ export const MANUAL = [
       },
       {
         "type": "heading",
-        "text": "3. GCASH PAYMENT PROOF FORM"
-      },
-      {
-        "type": "text",
-        "text": "Opened from the GCash email (booking reference and email already filled in). Guest enters the GCash reference number and can upload a screenshot of the receipt (needs a Google sign-in)."
-      },
-      {
-        "type": "heading",
-        "text": "4. COMPLAINTS FORM"
+        "text": "3. COMPLAINTS FORM"
       },
       {
         "type": "text",
@@ -1790,7 +1660,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 16,
+    "number": 15,
     "title": "OWNER SETUP (ONE TIME, FOR THE PERSON WHO RUNS THE SYSTEM)",
     "blocks": [
       {
@@ -1819,7 +1689,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "4.",
         "level": 0,
-        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not needed: the forms list the properties from the app by themselves. Optional: PROPERTY_NAME (default \"Mesa Verde\"), GCASH_QR (Drive link of the QR image), GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK). Optional: add a \"File upload\" question titled \"Upload the proof of payment receipt\" to the payment form (section 10), so receipts show in the app."
+        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not needed: the forms list the properties from the app by themselves. Optional: PROPERTY_NAME (default \"Mesa Verde\"), PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK)."
       },
       {
         "type": "item",
@@ -1830,7 +1700,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 17,
+    "number": 16,
     "title": "INTERNET CONNECTION (IMPORTANT)",
     "blocks": [
       {
@@ -1980,7 +1850,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 18,
+    "number": 17,
     "title": "APP UPDATES AND CONFIGURATION",
     "blocks": [
       {
@@ -2011,7 +1881,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Google Forms, email texts, GCash QR, PIN timing: change the Apps Script or its Script properties, then run setupForms."
+        "text": "Google Forms, email texts, PIN timing: change the Apps Script or its Script properties, then run setupForms."
       },
       {
         "type": "item",
@@ -2056,7 +1926,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 19,
+    "number": 18,
     "title": "TROUBLESHOOTING",
     "blocks": [
       {
@@ -2076,7 +1946,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "\"Network request failed\"",
-        "desc": "No internet on the phone (section 17)."
+        "desc": "No internet on the phone (section 16)."
       },
       {
         "type": "row",
@@ -2125,7 +1995,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Lock shows offline",
-        "desc": "Touch the keypad; check the lock's Wi-Fi / gateway and batteries (section 17)."
+        "desc": "Touch the keypad; check the lock's Wi-Fi / gateway and batteries (section 16)."
       },
       {
         "type": "row",
@@ -2247,14 +2117,14 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 20,
+    "number": 19,
     "title": "PRIVACY AND DATA",
     "blocks": [
       {
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "SecurTap stores guest names, contact details, stay dates, payment status and GCash reference numbers to manage stays, in line with the Data Privacy Act of 2012 (RA 10173). Guests agree to this in the forms."
+        "text": "SecurTap stores guest names, contact details and stay dates to manage stays, in line with the Data Privacy Act of 2012 (RA 10173). Guests agree to this in the forms."
       },
       {
         "type": "item",
@@ -2272,12 +2142,6 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Receipt screenshots are stored in the owner's Google Drive and a private copy on the SecurTap server, so the owner can view them in the app. Only the property owner can open them, and they are deleted with the guest record."
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
         "text": "SecurTap is exclusive to Mesa Verde. It is not on the Play Store or any public site: only Mesa Verde's owner and admins get a copy of the app. Even if someone outside gets the app and signs up with their own Gmail, they are refused, because only emails invited by an admin (SETTINGS > Admin accounts) can create an account. Without an account they cannot see or open any lock, PIN or guest."
       },
       {
@@ -2285,6 +2149,223 @@ export const MANUAL = [
         "marker": "•",
         "level": 0,
         "text": "Do not share your SecurTap password. Use \"Log Out\" (bottom of SETTINGS) on shared phones."
+      }
+    ]
+  },
+  {
+    "number": 20,
+    "title": "ADVANTAGES, LIMITATIONS AND COSTS",
+    "blocks": [
+      {
+        "type": "heading",
+        "text": "ADVANTAGES"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Hands-off guests: they book with a form, get their PIN by email 5 minutes before check-in, and are checked in and out automatically."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Safer doors: check-out resets EVERY PIN on the door, so old codes stop working."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Monitoring: entry logs; wrong PIN, fingerprint and NFC alerts; low-battery and offline alerts; push notifications even while the app is closed."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Works with common Tuya-compatible smart locks."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Privacy: guest records are deleted automatically (3 years by default), and you can delete a single record any time."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Secure: lock keys stay on the server, sign-ins expire, and you can turn on the fingerprint or face app lock."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Low cost: most of the services it uses are free."
+      },
+      {
+        "type": "heading",
+        "text": "LIMITATIONS"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Needs internet (see section 16). Without Wi-Fi, the lock's keypad and fingerprint reader still work, but remote PINs, unlocking and logs do not."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Near real-time, not instant: alerts can arrive about 1 minute late."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Android only. There is no iPhone version."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Depends on Tuya's cloud service and its free-plan limits (see below)."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Depends on free services: cron-job.org (automation and alerts while the app is closed), Brevo (300 emails a day), Gmail (about 100 PIN emails a day)."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "One owner per account. There are no staff accounts yet."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "PINs are sent by email only (no SMS). Ask guests to check their Spam and Trash folders."
+      },
+      {
+        "type": "heading",
+        "text": "RENDER (THE SERVER HOST)"
+      },
+      {
+        "type": "text",
+        "text": "Good:"
+      },
+      {
+        "type": "text",
+        "text": "+ Updates go live automatically when the code is pushed to GitHub. + HTTPS, logs and settings are included. + Singapore region, close to the Philippines."
+      },
+      {
+        "type": "text",
+        "text": "Watch out:"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "FREE web service: sleeps after 15 minutes without use and takes about a minute to wake (the cron-job.org job keeps it awake)."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "FREE database: deleted about 30 days after it is created. Do NOT keep real guest data on the free database. Use the paid Basic plan."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "No built-in SQL editor or table viewer (use DBeaver)."
+      },
+      {
+        "type": "heading",
+        "text": "ESTIMATED MONTHLY COST (approximate, November 2026, about P58 = $1)"
+      },
+      {
+        "type": "row",
+        "term": "Render web service (Starter, always on)",
+        "desc": "$7"
+      },
+      {
+        "type": "row",
+        "term": "Render database (Basic-256mb, does not expire)",
+        "desc": "$6"
+      },
+      {
+        "type": "row",
+        "term": "Brevo emails (free, 300 a day)",
+        "desc": "$0"
+      },
+      {
+        "type": "row",
+        "term": "Google Forms / Apps Script / Gmail",
+        "desc": "$0"
+      },
+      {
+        "type": "row",
+        "term": "cron-job.org",
+        "desc": "$0"
+      },
+      {
+        "type": "row",
+        "term": "Push notifications (Firebase / Expo)",
+        "desc": "$0"
+      },
+      {
+        "type": "heading",
+        "text": "Tuya Cloud API (trial, renewable) ................... $0 while within limits"
+      },
+      {
+        "type": "row",
+        "term": "TOTAL",
+        "desc": "about $13 a month (about P750)"
+      },
+      {
+        "type": "text",
+        "text": "One-time costs:"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Google Play developer account: $25 (about P1,450), only if you publish on the Play Store. Sharing the APK file directly is free."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Smart lock: at least P2,500 (about $43) per lock (Tuya-compatible)."
+      },
+      {
+        "type": "heading",
+        "text": "TUYA API LIMIT (IMPORTANT)"
+      },
+      {
+        "type": "text",
+        "text": "Tuya's free Trial reportedly allows about 26,000 API calls a month and must be renewed from time to time. The every-minute server check uses up to 4 calls per lock each run, which can reach about 170,000 calls per lock each month. If the limit is reached, lock features stop until the next month."
+      },
+      {
+        "type": "item",
+        "marker": "1.",
+        "level": 0,
+        "text": "Check usage at platform.tuya.com > Cloud > your project."
+      },
+      {
+        "type": "item",
+        "marker": "2.",
+        "level": 0,
+        "text": "If you are near the limit, set the cron-job.org job to every 5 minutes (alerts then arrive up to 5 minutes late)."
+      },
+      {
+        "type": "item",
+        "marker": "3.",
+        "level": 0,
+        "text": "Renew the trial when Tuya asks, or upgrade to a paid Tuya plan for many locks."
       }
     ]
   },
@@ -2374,16 +2455,6 @@ export const MANUAL = [
       },
       {
         "type": "row",
-        "term": "Mark payment",
-        "desc": "GUESTS > guest > Mark paid / Mark unpaid"
-      },
-      {
-        "type": "row",
-        "term": "View GCash receipt",
-        "desc": "GUESTS > guest > Payment > tap the screenshot"
-      },
-      {
-        "type": "row",
         "term": "View complaints",
         "desc": "GUESTS > Complaints, or SETTINGS > Complaints"
       },
@@ -2445,7 +2516,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Registers (form) -> confirmation email (+ GCash QR email) (\"Not sure\" property -> an admin assigns it in GUESTS)"
+        "text": "Registers (form) -> confirmation email (\"Not sure\" property -> an admin assigns it in GUESTS)"
       },
       {
         "type": "item",

@@ -590,7 +590,7 @@ class GuestFormTests(TransactionTestCase):
         r = self.post(self.good())
         self.assertEqual(r.status_code, 201, r.content)
         g = Guest.objects.get()
-        self.assertEqual((g.status, g.created_by, g.payment_status), ("reserved", ADMIN, "pending"))
+        self.assertEqual((g.status, g.created_by), ("reserved", ADMIN))
         self.assertTrue(g.booking_reference.startswith("SEC-"))
         self.assertEqual(AppNotification.objects.count(), 1)
         self.assertTrue(self.post(self.good()).json()["duplicate"])

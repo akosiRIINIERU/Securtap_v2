@@ -143,16 +143,11 @@ What happens:
     with `OFFLINE_PIN_FALLBACK=false` on Render.
   - **After updating to this version, paste the new `google-form/Code.gs` into your Apps Script project and save.**
     The old script cannot show offline PINs in the guest email.
-- **Payment:** the guest form asks for the mode of payment (face to face cash, or GCash). GCash guests get an email
-  with your QR code (Script property `GCASH_QR` = Drive share link of the image, plus optional `GCASH_NAME`,
-  `GCASH_NUMBER`, `PAYMENT_INSTRUCTIONS`) and a pre-filled link to the **GCash Payment Proof** form. When they send
-  their GCash reference number, the booking is marked **paid** in the app (you can still mark it unpaid).
-  - **Receipt screenshots:** add a "File upload" question titled `Upload the proof of payment receipt` (any title works) to the payment form
-    yourself (Apps Script cannot create upload questions). Set it to images only, 1 file, 10 MB. Guests must sign in
-    to Google to upload.
-  - The script copies each uploaded image (JPG, PNG, WEBP or GIF, up to 10 MB) to the server, and the owner sees it in
-    the app under **Guests › guest › Payment**. Other files (PDF, HEIC) only get the Drive link.
-  - **Paste the new `Code.gs`** for this to work.
+- **Payments removed:** SecurTap no longer handles payments (no payment status, GCash QR email, proof-of-payment
+  form or receipt screenshots). Paste the new `google-form/Code.gs` and run **setupForms** once: it removes the
+  "Mode of payment" question from the guest form, closes the old GCash Payment Proof form (delete it from Google Drive
+  afterwards) and deletes the `GCASH_*` / `PAYMENT_INSTRUCTIONS` script properties. On the next deploy, migration
+  `0012_remove_payments` drops the payment columns and the `payment_receipts` table.
 - **Cancel Booking:** a reserved guest (not checked in yet) can be cancelled in the app. Any PIN already emailed is
   deleted from the lock, the guest moves to Past Guests, and the record is deleted after the retention period.
 - Guests pick a check-in/check-out **date** (calendar) and a **time** from a 12-hour dropdown (12:00 AM to 11:30 PM,

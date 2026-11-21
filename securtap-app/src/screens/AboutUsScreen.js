@@ -122,7 +122,7 @@ export default function AboutUsScreen({ navigation }) {
         <Text style={s.section}>PRIVACY & DATA</Text>
         <View style={[s.card, s.cardPad]}>
           <Text style={s.body}>
-            Accounts, properties, locks, guests, payments and door activity are stored on the private{' '}
+            Accounts, properties, locks, guests and door activity are stored on the private{' '}
             {APP_NAME} server. API keys stay on the server, never in the app. Checked-out guest records
             are deleted automatically after the period set in Settings › Data retention, and door PINs
             never appear in notifications or the activity history.

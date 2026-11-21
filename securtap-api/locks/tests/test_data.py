@@ -192,7 +192,7 @@ class RolesAndActivityTests(TestCase):
         r = staff.post("/api/data/properties/", {"name": "New"}, format="json")
         self.assertEqual(r.status_code, 201)
         g = Guest.objects.create(property_id=self.prop.id, first_name="Ana", last_name="Reyes", status="reserved")
-        r = staff.patch(f"/api/data/guests/?id=eq.{g.id}", {"status": "checked_in", "payment_status": "paid"},
+        r = staff.patch(f"/api/data/guests/?id=eq.{g.id}", {"status": "checked_in"},
                         format="json")
         self.assertEqual(r.status_code, 200, r.content)
         # Personal settings (not the shared retention) are still theirs to change.

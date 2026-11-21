@@ -134,12 +134,6 @@ erDiagram
         timestamptz check_in_date
         timestamptz check_out_date
         text status "reserved | checked_in | checked_out | cancelled"
-        text payment_status
-        text payment_method "cash | gcash"
-        text payment_reference
-        text payment_proof_url
-        timestamptz payment_submitted_at
-        text payment_receipt_type "set when a screenshot is stored"
         timestamptz pin_sent_at
         timestamptz offline_warning_sent_at
         text notes
@@ -233,13 +227,12 @@ erDiagram
 | `properties`, `property_units` | The owner's properties and their rooms or units |
 | `smart_locks` | Tuya locks linked to a property, with their status and battery |
 | `lock_passcodes` | Door PINs created through the app or the check-in automation. `kind` is `online` (normal Tuya PIN) or `offline` (Tuya offline PIN made while the lock had no internet; it has no `tuya_password_id` and cannot be deleted early) |
-| `guests` | Bookings from the Google Form, with stay status and payment. `offline_warning_sent_at` records the "lock offline before check-in" warning, so it is sent once |
+| `guests` | Bookings from the Google Form, with stay status. `offline_warning_sent_at` records the "lock offline before check-in" warning, so it is sent once |
 | `entry_logs` | Door events read from Tuya (unlocks and failed attempts) |
-| `activity_logs` | "Recent activities" on the dashboard (check-ins, PINs sent, payments, ...) |
+| `activity_logs` | "Recent activities" on the dashboard (check-ins, PINs sent, cancellations, ...) |
 | `app_notifications`, `admin_push_tokens` | In-app notifications and the phone tokens used for push |
 | `admin_settings` | Settings for each owner (data retention, cleared activities) |
 | `complaints` | Guest complaints from the complaints form |
-| `payment_receipts` | GCash receipt screenshots (one per guest: `guest_id`, `content_type`, `size`, binary `data`). Never exposed through `/api/data/`; served only to the property owner by `GET /api/guests/<id>/receipt/`, and deleted with the guest |
 
 ## Joining tables in SQL
 

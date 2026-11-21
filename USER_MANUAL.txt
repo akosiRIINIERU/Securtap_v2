@@ -3,7 +3,7 @@
               Smart lock and guest management for property owners
 ===============================================================================
 
-Version 1.4 (November 2026)                                    For Android only
+Version 1.5 (November 2026)                                    For Android only
 Made exclusively for Mesa Verde.
 
 
@@ -18,19 +18,18 @@ CONTENTS
    7.  Connecting a Tuya smart lock (step by step)
    8.  Managing door PINs
    9.  Guests
-  10.  Payments (cash and GCash)
-  11.  Complaints
-  12.  Dashboard, activities and notifications
-  13.  Entry logs
-  14.  Settings (also: Entry Logs, Complaints, About Us, this manual)
-  15.  What your guests see
-  16.  Owner setup (one time, for the person who runs the system)
-  17.  Internet connection (important)
-  18.  App updates and configuration
-  19.  Troubleshooting
-  20.  Privacy and data
-  21.  Advantages, limitations and costs
-  22.  Quick reference
+  10.  Complaints
+  11.  Dashboard, activities and notifications
+  12.  Entry logs
+  13.  Settings (also: Entry Logs, Complaints, About Us, this manual)
+  14.  What your guests see
+  15.  Owner setup (one time, for the person who runs the system)
+  16.  Internet connection (important)
+  17.  App updates and configuration
+  18.  Troubleshooting
+  19.  Privacy and data
+  20.  Advantages, limitations and costs
+  21.  Quick reference
 
 
 ===============================================================================
@@ -48,7 +47,6 @@ SecurTap lets you run short-stay rentals with Tuya-compatible smart locks:
       * check guests out 30 minutes after their check-out time,
       * reset all PINs on the door when a guest checks out,
       * delete old guest records after 3 years.
-  - Accept payment face to face (cash) or by GCash, with proof of payment.
   - Receive guest complaints through a Google Form.
   - Get alerts for unlocks, failed PIN attempts, tampering, low battery and more.
   - Keep guests able to get in during power or internet outages:
@@ -260,7 +258,7 @@ C. PROPERTY ID
 --------------
   Every property has a Property ID (a long code). Tap the property to see it.
   The Google Forms do NOT need it any more: guests choose the property by its
-  name (section 15), so give every property a clear name, for example
+  name (section 14), so give every property a clear name, for example
   "Mesa Verde Unit 3". A new or renamed property shows up in the forms within
   5 minutes, without changing the script.
 
@@ -433,7 +431,7 @@ F. KEEPING LOCKS CONNECTED (WI-FI AND ROUTER CHANGES)
      connect to the gateway instead of Wi-Fi, so a Wi-Fi change does not
      affect them at all. A new router only means plugging the gateway into it.
   5. Keep the router (and gateway) on a small UPS so brownouts do not take the
-     locks offline (see section 17).
+     locks offline (see section 16).
 
   IF A LOCK REALLY MUST MOVE TO A DIFFERENT WI-FI
     (new Wi-Fi name or password, lock moved to another building)
@@ -536,7 +534,7 @@ A. THE GUESTS SCREEN
   The cards at the top switch between:
     - Current: reserved and checked-in guests.
     - Past Guests: checked out and cancelled.
-    - Complaints: guest complaints (see section 11).
+    - Complaints: guest complaints (see section 10).
 
   Use the search box (name, booking reference, phone or email) and the sort
   buttons (Name A-Z, Check-in, Newest). Tap a guest to open their details.
@@ -550,15 +548,15 @@ B. REGISTER A GUEST IN THE APP
   4. Check-in: tap the field, pick the date on the calendar, then the time on
      the clock (12-hour, AM/PM). Do the same for Check-out.
      Choosing a check-in suggests a check-out for the next day at 11:00 AM.
-  5. Choose the payment status and booking status, add notes if needed.
+  5. Choose the booking status, add notes if needed.
   6. Tap "Register".
 
-  Guests can also register themselves with the Google Form (section 15).
+  Guests can also register themselves with the Google Form (section 14).
 
 C. GUEST DETAILS
 ----------------
   Tap a guest to see: booking reference, check-in and check-out date and time,
-  property and unit, phone, email, address, notes, payment, and PIN email status
+  property and unit, phone, email, address, notes and PIN email status
   ("Door PIN emailed ..." once sent). Call, Text and Email buttons contact the
   guest directly.
 
@@ -625,53 +623,7 @@ H. DATA RETENTION
 
 
 ===============================================================================
-10. PAYMENTS (CASH AND GCASH)
-===============================================================================
-
-The guest form asks for the mode of payment:
-
-  Face to face (cash)
-    The guest pays when they arrive. Mark it paid in the app (below).
-
-  GCash
-    1. Right after registering, the guest receives an email with your GCash QR
-       code (and account name / number if set).
-    2. The guest pays in the GCash app (scan the QR, or save it and use
-       Pay QR > Upload QR).
-    3. The guest taps "I have paid: send my receipt" in the email, enters the
-       GCash reference number and uploads a screenshot of the GCash receipt
-       (if your form has the upload question, see below). Google asks the
-       guest to sign in to a Google account before uploading.
-    4. SecurTap marks the booking PAID, notifies you, and emails the guest a
-       confirmation.
-
-In the guest's details, the payment box shows:
-  - PAID (green) or PAYMENT PENDING (orange), and the payment method.
-  - GCash reference number and when the proof was sent.
-  - The receipt screenshot itself, right in the payment box. Tap it to see it
-    full screen (with "Open original in Google Drive" at the bottom). Only you,
-    the property owner, can see it.
-  - "View receipt (Drive)": shown instead for older receipts or files the app
-    cannot display (PDF, HEIC). It opens in Google Drive; sign in to the
-    owner's Google account.
-  - "Mark paid" / "Mark unpaid": change it yourself, for example after receiving
-    cash, or if a GCash receipt turns out to be wrong.
-
-Always check the reference number in your own GCash transaction history.
-
-ADDING THE SCREENSHOT UPLOAD TO THE PAYMENT FORM (ONCE)
-  Google does not let the setup script add upload questions, so add it by hand:
-  1. Open the "GCash Payment Proof" form's edit link (from the setupForms log).
-  2. Add question > "File upload". Title it: Upload the proof of payment receipt (any title works)
-  3. Leave "Required" off. Set: Allow only specific file types = Image,
-     Maximum number of files = 1, Maximum file size = 10 MB.
-  4. Done. New screenshots appear in the app automatically. They are also
-     kept in your Google Drive, and deleted from SecurTap together with the
-     guest record (data retention).
-
-
-===============================================================================
-11. COMPLAINTS
+10. COMPLAINTS
 ===============================================================================
 
 Guests send complaints with the Complaints Google Form. You get a notification
@@ -689,7 +641,7 @@ Guests send complaints with the Complaints Google Form. You get a notification
 
 
 ===============================================================================
-12. DASHBOARD, ACTIVITIES AND NOTIFICATIONS
+11. DASHBOARD, ACTIVITIES AND NOTIFICATIONS
 ===============================================================================
 
 HOME shows each lock's status and battery, current guests and Recent Activities
@@ -699,8 +651,7 @@ with date and time, for example:
   Wrong face alarm, Tamper alert,
   Door left open, Low battery, Lock offline / online, PIN created / revoked /
   reset, New guest registration, Guest checked in / out, Booking cancelled,
-  GCash payment received, Complaint received, Lock offline before check-in,
-  Offline PIN sent.
+  Complaint received, Lock offline before check-in, Offline PIN sent.
 
   - "View all": full list (last 200).
   - "Clear": hides the current list (new activities still appear).
@@ -711,7 +662,7 @@ Alerts usually arrive within a few seconds of the event while the lock is online
 
 
 ===============================================================================
-13. ENTRY LOGS
+12. ENTRY LOGS
 ===============================================================================
 
 SETTINGS > Records > Entry Logs lists every door event, grouped by day
@@ -739,7 +690,7 @@ SETTINGS > Records > Entry Logs lists every door event, grouped by day
 
 
 ===============================================================================
-14. SETTINGS
+13. SETTINGS
 ===============================================================================
 
 Tap the SETTINGS tab (gear icon, last tab). Everything is on this one page,
@@ -749,8 +700,8 @@ from top to bottom:
 
   RECORDS
   Entry Logs        Every door event: unlocks, denied attempts, alerts
-                    (section 13).
-  Complaints        Guest concerns from the complaints form (section 11).
+                    (section 12).
+  Complaints        Guest concerns from the complaints form (section 10).
 
   TEAM
   Admin accounts    Everyone who shares this Mesa Verde account. Invite a new
@@ -767,7 +718,7 @@ from top to bottom:
 
   NOTIFICATIONS
   Push notifications
-                    On: this phone receives door, guest, payment and complaint
+                    On: this phone receives door, guest and complaint
                     alerts even when the app is closed. Off: this phone stops
                     receiving them (other phones signed in to your account still
                     do).
@@ -795,7 +746,7 @@ from top to bottom:
 
 
 ===============================================================================
-15. WHAT YOUR GUESTS SEE
+14. WHAT YOUR GUESTS SEE
 ===============================================================================
 
 Share these links with guests (your administrator gets them from the setup log):
@@ -803,22 +754,16 @@ Share these links with guests (your administrator gets them from the setup log):
   1. GUEST REGISTRATION FORM
      Which property (a list of every property in the app, plus "Not sure
      yet"), name, email, phone, address, check-in date + time, check-out date + time
-     (times are chosen from a 12-hour list, e.g. 2:00 PM), mode of payment,
-     number of guests, notes, privacy consent.
+     (times are chosen from a 12-hour list, e.g. 2:00 PM), number of guests,
+     notes, privacy consent.
      -> Guest receives a confirmation email with their booking reference.
-     -> GCash guests also receive the QR code email.
 
   2. DOOR PIN EMAIL
      5 to 10 minutes before check-in: the PIN in large numbers, the door(s),
      and from / until times. If a door had no internet, the email shows a
      separate PIN for that door ("Your PIN for Front door is ...").
 
-  3. GCASH PAYMENT PROOF FORM
-     Opened from the GCash email (booking reference and email already filled
-     in). Guest enters the GCash reference number and can upload a screenshot
-     of the receipt (needs a Google sign-in).
-
-  4. COMPLAINTS FORM
+  3. COMPLAINTS FORM
      Which property, name, email, booking reference, room, category, urgency,
      date, description. (No property chosen: the booking reference tells
      SecurTap which property it is.)
@@ -828,7 +773,7 @@ Guests do not need to install anything.
 
 
 ===============================================================================
-16. OWNER SETUP (ONE TIME, FOR THE PERSON WHO RUNS THE SYSTEM)
+15. OWNER SETUP (ONE TIME, FOR THE PERSON WHO RUNS THE SYSTEM)
 ===============================================================================
 
 Detailed technical steps are in SETUP.md (server, forms) and BUILD.md (building
@@ -851,18 +796,15 @@ and publishing the app). Summary:
   4. GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs.
      Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not
      needed: the forms list the properties from the app by themselves.
-     Optional: PROPERTY_NAME (default "Mesa Verde"), GCASH_QR (Drive link of the QR image),
-     GCASH_NAME, GCASH_NUMBER, PAYMENT_INSTRUCTIONS, PIN_SEND_MINUTES_BEFORE.
+     Optional: PROPERTY_NAME (default "Mesa Verde"), PIN_SEND_MINUTES_BEFORE.
      Run "setupForms" (copy the form links from the log), then "checkSetup"
      (all lines should say OK).
-     Optional: add a "File upload" question titled "Upload the proof of payment receipt" to
-     the payment form (section 10), so receipts show in the app.
   5. APP: build the Android APK with EAS (BUILD.md, "preview" profile) and give
      users the install link (section 3).
 
 
 ===============================================================================
-17. INTERNET CONNECTION (IMPORTANT)
+16. INTERNET CONNECTION (IMPORTANT)
 ===============================================================================
 
 SecurTap works online only. The app has no offline mode: all properties, locks,
@@ -928,7 +870,7 @@ a stable power supply.
 
 
 ===============================================================================
-18. APP UPDATES AND CONFIGURATION
+17. APP UPDATES AND CONFIGURATION
 ===============================================================================
 
 WHAT IS INSIDE THE APP
@@ -941,7 +883,7 @@ CHANGES THAT DO NOT NEED A NEW APP BUILD
   - Tuya Access ID / Secret, Brevo key, secrets, other server settings:
     change them in Render > Environment (Render restarts the server by itself).
   - Server features and fixes: push to GitHub; Render redeploys.
-  - Google Forms, email texts, GCash QR, PIN timing: change the Apps Script
+  - Google Forms, email texts, PIN timing: change the Apps Script
     or its Script properties, then run setupForms.
   - Properties, locks, guests, PINs: managed inside the app.
   Everyone's installed app uses the new settings immediately.
@@ -962,7 +904,7 @@ WILL IT WORK AFTER BUILDING THE SAME AS BEFORE?
 
 
 ===============================================================================
-19. TROUBLESHOOTING
+18. TROUBLESHOOTING
 ===============================================================================
 
 SIGN-UP / LOGIN
@@ -970,7 +912,7 @@ SIGN-UP / LOGIN
                                    (Owner: check Brevo is set up.)
   "Request failed" on first open   The free server was asleep. Wait 30-60
                                    seconds and try again.
-  "Network request failed"         No internet on the phone (section 17).
+  "Network request failed"         No internet on the phone (section 16).
   Red "No internet" bar            Turn on Wi-Fi or mobile data, then tap
                                    Retry on the bar.
   Server offline?                  SETTINGS > About Us > Server shows whether
@@ -994,7 +936,7 @@ LOCKS
   Lock was reset / re-paired       It has a new Device ID: remove the old lock
                                    in SecurTap and add it again (section 7-F).
   Lock shows offline               Touch the keypad; check the lock's Wi-Fi /
-                                   gateway and batteries (section 17).
+                                   gateway and batteries (section 16).
   Router replaced, lock offline    Set the new router's Wi-Fi name and
                                    password exactly as before (2.4 GHz). If
                                    that is not possible, re-pair the lock
@@ -1057,19 +999,14 @@ NOTIFICATIONS
 
 
 ===============================================================================
-20. PRIVACY AND DATA
+19. PRIVACY AND DATA
 ===============================================================================
 
-  - SecurTap stores guest names, contact details, stay dates, payment status and
-    GCash reference numbers to manage stays, in line with the Data Privacy Act
-    of 2012 (RA 10173). Guests agree to this in the forms.
+  - SecurTap stores guest names, contact details and stay dates to manage
+    stays, in line with the Data Privacy Act of 2012 (RA 10173). Guests agree to this in the forms.
   - Guest records are deleted automatically after the retention period
     (default 3 years after check-out or cancellation).
   - PINs are never shown in notifications or activity history.
-  - Receipt screenshots are stored in the owner's Google Drive and a private
-    copy on the SecurTap server, so the owner can view them in the app. Only
-    the property owner can open them, and they are deleted with the guest
-    record.
   - SecurTap is exclusive to Mesa Verde. It is not on the Play Store or any
     public site: only Mesa Verde's owner and admins get a copy of the app.
     Even if someone outside gets the app and signs up with their own Gmail,
@@ -1081,7 +1018,7 @@ NOTIFICATIONS
 
 
 ===============================================================================
-21. ADVANTAGES, LIMITATIONS AND COSTS
+20. ADVANTAGES, LIMITATIONS AND COSTS
 ===============================================================================
 
   ADVANTAGES
@@ -1092,7 +1029,6 @@ NOTIFICATIONS
     working.
   - Monitoring: entry logs; wrong PIN, fingerprint and NFC alerts; low-battery
     and offline alerts; push notifications even while the app is closed.
-  - Payments built in: cash or GCash (QR code and proof-of-payment form).
   - Works with common Tuya-compatible smart locks.
   - Privacy: guest records are deleted automatically (3 years by default), and
     you can delete a single record any time.
@@ -1102,7 +1038,7 @@ NOTIFICATIONS
 
   LIMITATIONS
   -----------
-  - Needs internet (see section 17). Without Wi-Fi, the lock's keypad and
+  - Needs internet (see section 16). Without Wi-Fi, the lock's keypad and
     fingerprint reader still work, but remote PINs, unlocking and logs do not.
   - Near real-time, not instant: alerts can arrive about 1 minute late.
   - Android only. There is no iPhone version.
@@ -1157,7 +1093,7 @@ NOTIFICATIONS
 
 
 ===============================================================================
-22. QUICK REFERENCE
+21. QUICK REFERENCE
 ===============================================================================
 
   Add a property ............ PROPERTIES > Add Property > name, address, units > Save
@@ -1178,8 +1114,6 @@ NOTIFICATIONS
   Check in early ............ GUESTS > guest > Check In
   Check out / early ......... GUESTS > guest > Check Out / Check Out Early
   Cancel a booking .......... GUESTS > guest > Cancel Booking
-  Mark payment .............. GUESTS > guest > Mark paid / Mark unpaid
-  View GCash receipt ........ GUESTS > guest > Payment > tap the screenshot
   View complaints ........... GUESTS > Complaints, or SETTINGS > Complaints
   View entry logs ........... SETTINGS > Entry Logs
   Clear activities .......... HOME > Recent Activities > Clear
@@ -1194,7 +1128,7 @@ NOTIFICATIONS
   Log out ................... SETTINGS > Log Out (bottom)
 
   Automatic timeline for one guest:
-    - Registers (form) -> confirmation email (+ GCash QR email)
+    - Registers (form) -> confirmation email
       ("Not sure" property -> an admin assigns it in GUESTS)
     - Up to 3 h before check-in -> warning if the lock is offline
     - 5-10 min before check-in -> new PIN emailed, works immediately

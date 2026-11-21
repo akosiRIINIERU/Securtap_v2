@@ -120,14 +120,10 @@ class GuestRegistrationView(APIView):
         reference = _reference()
         now = datetime.now(timezone.utc)
 
-        method = str(body.get("paymentMethod") or "").strip().lower()
-        method = "gcash" if "gcash" in method else "cash" if method else None
-
         guest = Guest.objects.create(
             property_id=property_id, created_by=owner, first_name=first, last_name=last, email=email,
             phone=_text(body, "phone", 40), address=_text(body, "address", 200), booking_reference=reference,
-            check_in=check_in, check_out=check_out, payment_status="pending", status="reserved",
-            payment_method=method,
+            check_in=check_in, check_out=check_out, status="reserved",
             notes=(_text(body, "notes", 500) or "") + ("\n" if body.get("notes") else "") + "Registered via Google Form.",
             check_in_date=check_in, check_out_date=check_out,
         )
@@ -150,5 +146,5 @@ class GuestRegistrationView(APIView):
         except Exception:
             logger.exception("Guest registration notification failed")
 
-        return Response({"success": True, "bookingReference": reference, "paymentMethod": method,
+        return Response({"success": True, "bookingReference": reference,
                          "propertyAssigned": prop is not None, "propertyName": place}, status=201)

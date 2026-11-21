@@ -108,8 +108,6 @@ def _check_complaint(user, row):
 
 
 def _delete_guest_children(queryset, user=None):
-    from .payments import delete_receipts
-    delete_receipts(queryset.values_list("id", flat=True))
     if user:
         for g in queryset:
             _log(user, "guest_deleted", "Guest record deleted", f"The booking record of {_guest_name(g)} was deleted.",
@@ -127,10 +125,6 @@ def _guest_updated(user, g, before):
         place = (prop.name or prop.property_name) if prop else "a property"
         _log(user, "guest_property_assigned", "Property assigned", f"{name} was assigned to {place}.",
              g.property_id, guest_id=g.id)
-    if g.payment_status != before.get("payment_status") and g.payment_status in ("paid", "pending"):
-        _log(user, "payment_marked", "Payment marked " + ("paid" if g.payment_status == "paid" else "unpaid"),
-             f"{name}'s payment was marked {'paid' if g.payment_status == 'paid' else 'unpaid'}.",
-             g.property_id, guest_id=g.id, status=g.payment_status)
 
 
 def _delete_property_children(queryset, user=None):
@@ -194,7 +188,7 @@ TABLES = {
         Guest, ALL_OPS,
         scope=SHARED,
         forced=lambda u: {"created_by": u.id},
-        protected={"created_by", "payment_receipt_type"},
+        protected={"created_by"},
         check=_check_guest,
         on_delete=_delete_guest_children,
         owner_ops={"delete"},

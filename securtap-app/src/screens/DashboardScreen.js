@@ -48,7 +48,6 @@ const ACTIVITY_LOOKS = {
   booking_cancelled: { icon: 'close-circle', color: '#b42318' },
   guest_checked_in: { icon: 'log-in', color: '#2e7d32' },
   guest_checked_out: { icon: 'log-out', color: '#8a8a8a' },
-  payment_received: { icon: 'cash', color: '#2e7d32' },
   pin_created: { icon: 'key', color: '#2e7d32' },
   pin_regenerated: { icon: 'key', color: '#2e7d32' },
   pin_updated: { icon: 'time', color: '#1565c0' },

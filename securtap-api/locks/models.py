@@ -192,7 +192,6 @@ class Guest(models.Model):
     booking_reference = models.TextField(null=True, blank=True)
     check_in = models.DateTimeField(null=True, blank=True)
     check_out = models.DateTimeField(null=True, blank=True)
-    payment_status = models.TextField(null=True, blank=True)
     status = models.TextField(null=True, blank=True)
     notes = models.TextField(null=True, blank=True)
     check_in_date = models.DateTimeField(null=True, blank=True)
@@ -203,12 +202,6 @@ class Guest(models.Model):
     pin_sent_at = models.DateTimeField(null=True, blank=True)
     # When the owner was warned that a lock was offline before this guest's check-in.
     offline_warning_sent_at = models.DateTimeField(null=True, blank=True)
-    payment_method = models.TextField(null=True, blank=True)  # cash | gcash
-    payment_reference = models.TextField(null=True, blank=True)  # GCash reference / receipt number
-    payment_proof_url = models.TextField(null=True, blank=True)  # receipt screenshot link
-    payment_submitted_at = models.DateTimeField(null=True, blank=True)
-    # Set when the receipt screenshot itself is stored (PaymentReceipt), e.g. "image/jpeg".
-    payment_receipt_type = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -243,20 +236,3 @@ class Complaint(models.Model):
 
     class Meta:
         db_table = "complaints"
-
-
-class PaymentReceipt(models.Model):
-    """The guest's GCash receipt screenshot, copied from the payment form's upload so the
-    owner can view it in the app. Kept out of the guests table so guest lists stay small,
-    never exposed through /api/data/, and deleted together with the guest."""
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
-    guest_id = models.UUIDField(unique=True)
-    content_type = models.TextField()
-    file_name = models.TextField(null=True, blank=True)
-    size = models.IntegerField()
-    data = models.BinaryField()
-    created_at = models.DateTimeField(default=timezone.now)
-
-    class Meta:
-        db_table = "payment_receipts"

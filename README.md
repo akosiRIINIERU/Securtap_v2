@@ -50,7 +50,6 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 - **Automatic check-out** after the check-out time; every PIN on the door is reset so old codes stop working
 - **Offline-lock protection:** the owner is warned when a guest's lock is offline in the 3 hours before check-in, and if the lock is still offline when the PIN is due, the guest is emailed a **Tuya offline PIN** that the lock checks without internet
 - Manual Check In, Check Out and Cancel booking buttons are still available
-- Payment by **cash** or **GCash**: guests get a QR code by email and send proof (reference number and screenshot) through a form; the owner views the **receipt screenshot inside the app**
 - Past-guest records are kept for 3 years by default (6 months to 5 years, set in Settings), and single records can be deleted
 
 ### 📋 Activity and alerts
@@ -85,8 +84,8 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
                                                    │     ┌──────────────┐
                               ┌────────────────────┴─┐   │ cron-job.org │
                               │ Google Apps Script    │   └──────────────┘
-                              │ guest / payment /     │
-                              │ complaint forms,      │
+                              │ guest and complaint   │
+                              │ forms,                │
                               │ PIN emails via Gmail  │
                               └───────────────────────┘
 ```
@@ -120,8 +119,8 @@ Securtap_v2/
 │       └── lib/           # API client, push notifications
 ├── securtap-api/          # Django REST API
 │   ├── accounts/          # Sign-up, login, tokens, email codes
-│   └── locks/             # Tuya client, PINs, guests, events, payments, entry logs
-├── google-form/Code.gs    # Builds the forms, sends PIN and GCash emails
+│   └── locks/             # Tuya client, PINs, guests, events, entry logs
+├── google-form/Code.gs    # Builds the forms, sends PIN emails
 ├── render.yaml            # Render Blueprint
 ├── SETUP.md               # Full deployment guide
 ├── BUILD.md               # Building and publishing the APK
@@ -136,12 +135,10 @@ Share these links with guests (booking messages, a QR code at the door, etc.). G
 
 | Form | What guests use it for | Link |
 |---|---|---|
-| 📝 **Guest Registration** | Book a stay: property, name, contact details, check-in / check-out, payment method | [Open form](https://docs.google.com/forms/d/e/1FAIpQLSdJ3kvO912p5F17nhWurqZHizMDV_NGLynNHHYj1MBEINGfMg/viewform) |
+| 📝 **Guest Registration** | Book a stay: property, name, contact details, check-in / check-out | [Open form](https://docs.google.com/forms/d/e/1FAIpQLSdJ3kvO912p5F17nhWurqZHizMDV_NGLynNHHYj1MBEINGfMg/viewform) |
 | 💬 **Complaints** | Report a problem during their stay | [Open form](https://docs.google.com/forms/d/e/1FAIpQLScs3le2WzFNXi4uswRgorWGfyPrpsjrwhD0M_lg4OoD1rnjuA/viewform) |
-| 💳 **GCash Proof of Payment** | Send the GCash reference number and receipt screenshot | [Open form](https://docs.google.com/forms/d/e/1FAIpQLSeEIMCRc4IxjCfGReXBeLnAgQ0GDVfH0D-1_M1AXGXJ81Ihsw/viewform) |
 
-GCash guests normally get a pre-filled payment link in their QR-code email, with the booking reference and email
-already filled in. The direct link above works too. If the forms are ever rebuilt (`setupForms` after deleting a
+If the forms are ever rebuilt (`setupForms` after deleting a
 form ID), copy the new links from the Apps Script execution log and update this table.
 
 ---
@@ -211,7 +208,6 @@ DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 - **Hands-off guest flow:** book by form, PIN emailed 5 minutes before check-in, automatic check-in and check-out.
 - **Safer doors:** check-out resets **every** PIN on the door, so old codes stop working.
 - **Monitoring:** entry logs; wrong PIN, fingerprint and NFC alerts; low-battery and offline alerts; push notifications while the app is closed.
-- **Payments built in:** cash or GCash (QR code and proof-of-payment form).
 - **Common hardware:** works with Tuya-compatible smart locks.
 - **Privacy:** automatic data retention (3 years by default) and deletion of single records.
 - **Secure design:** Tuya keys stay on the server, short-lived login tokens, biometric app lock.

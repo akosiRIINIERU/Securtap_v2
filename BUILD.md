@@ -85,7 +85,7 @@ test), or use `npx eas-cli build -p ios` with an Apple Developer account (USD 99
 | Keep the cron-job.org job running (every minute) | Keeps the free Render server awake and runs automatic check-in/out, alerts and guest data cleanup. |
 | Check the Tuya Cloud project's **IoT Core** service expiry | Tuya's free trial must be extended (free) when it runs out, or the locks stop responding. |
 | Brevo: sender verified, IP blocking off | Sign-up and password-reset codes are sent through Brevo. |
-| Apps Script: run **checkSetup**, all lines OK | Forms, PIN emails and GCash emails depend on it. |
+| Apps Script: run **checkSetup**, all lines OK | Forms and PIN emails depend on it. |
 
 ## 6. Releasing an update
 

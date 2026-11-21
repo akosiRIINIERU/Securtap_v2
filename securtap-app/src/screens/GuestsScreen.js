@@ -33,7 +33,6 @@ import { useTheme } from '../context/ThemeContext';
 import { useRole } from '../lib/useRole';
 import { PageTitle } from '../components/PageTitle';
 import { ComplaintsList } from './ComplaintsScreen';
-import ReceiptViewer from '../components/ReceiptViewer';
 
 // Months to keep a checked-out guest's record before it is deleted.
 // 36 months (3 years) is the default.
@@ -48,12 +47,6 @@ const SORT_OPTIONS = [
   { key: 'name', label: 'Name A-Z', icon: 'text-outline' },
   { key: 'checkin', label: 'Check-in', icon: 'calendar-outline' },
   { key: 'recent', label: 'Newest', icon: 'time-outline' },
-];
-
-const PAYMENT_OPTIONS = [
-  'pending',
-  'partial',
-  'paid',
 ];
 
 const STATUS_OPTIONS = [
@@ -240,11 +233,6 @@ export default function GuestsScreen() {
   const [assignGuest, setAssignGuest] = useState(null);
 
   const [
-    paymentPickerVisible,
-    setPaymentPickerVisible,
-  ] = useState(false);
-
-  const [
     statusPickerVisible,
     setStatusPickerVisible,
   ] = useState(false);
@@ -274,7 +262,6 @@ export default function GuestsScreen() {
     unitId: '',
     checkIn: null,
     checkOut: null,
-    paymentStatus: 'pending',
     status: 'reserved',
     notes: '',
   });
@@ -584,8 +571,6 @@ export default function GuestsScreen() {
       unitId: '',
       checkIn: null,
       checkOut: null,
-      paymentStatus:
-        'pending',
       status: 'reserved',
       notes: '',
     });
@@ -821,9 +806,6 @@ export default function GuestsScreen() {
           check_out:
             checkOutDate.toISOString(),
 
-          payment_status:
-            form.paymentStatus,
-
           status:
             form.status,
 
@@ -941,38 +923,6 @@ export default function GuestsScreen() {
     } catch (error) {
       Alert.alert('Check-in Failed', getErrorMessage(error));
     }
-  }
-
-  async function setPaymentStatus(guest, status) {
-    const { data, error } = await api
-      .from('guests')
-      .update({ payment_status: status, updated_at: new Date().toISOString() })
-      .eq('id', guest.id)
-      .select()
-      .single();
-    if (error) {
-      Alert.alert('Could not update payment', getErrorMessage(error));
-      return;
-    }
-    setGuests((current) => current.map((item) => (item.id === guest.id ? data : item)));
-  }
-
-  function togglePaid(guest) {
-    const paid = guest.payment_status === 'paid';
-    Alert.alert(
-      paid ? 'Mark as unpaid?' : 'Mark as paid?',
-      paid
-        ? 'Use this if the GCash receipt was wrong or the payment did not arrive.'
-        : `Confirm that ${getGuestName(guest)} has paid.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: paid ? 'Mark unpaid' : 'Mark paid',
-          style: paid ? 'destructive' : 'default',
-          onPress: () => setPaymentStatus(guest, paid ? 'pending' : 'paid'),
-        },
-      ]
-    );
   }
 
   // Past guests only: removes the booking record now instead of waiting for the
@@ -1229,7 +1179,7 @@ export default function GuestsScreen() {
           isCancelled
             ? styles.cancelledBadge
             : isCheckedOut
-            ? styles.paymentBadge
+            ? styles.checkedOutBadge
             : isReserved
               ? styles.reservedBadge
               : styles.checkedBadge,
@@ -1241,7 +1191,7 @@ export default function GuestsScreen() {
             isCancelled
               ? styles.cancelledText
               : isCheckedOut
-              ? styles.paymentText
+              ? styles.checkedOutText
               : isReserved
                 ? styles.reservedText
                 : styles.checkedText,
@@ -1310,71 +1260,9 @@ export default function GuestsScreen() {
           <View style={styles.details}>
             <View style={styles.detailGrid}>
               <Detail styles={styles} label="Booking ref." value={item.booking_reference || 'None'} />
-              <Detail styles={styles} label="Payment" value={(item.payment_status || 'pending').toUpperCase()} />
               <Detail styles={styles} label="Check-in" value={formatDateTime(item.check_in_date || item.check_in)} />
               <Detail styles={styles} label="Check-out" value={formatDateTime(item.check_out_date || item.check_out)} />
             </View>
-
-            {(() => {
-              const paid = item.payment_status === 'paid';
-              const method =
-                item.payment_method === 'gcash'
-                  ? 'GCash'
-                  : item.payment_method === 'cash'
-                    ? 'Face to face (cash)'
-                    : 'Not chosen';
-              return (
-                <View style={[styles.paymentBox, paid && styles.paymentBoxPaid]}>
-                  <View style={styles.paymentHeader}>
-                    <Ionicons
-                      name={paid ? 'checkmark-circle' : 'time-outline'}
-                      size={20}
-                      color={paid ? '#2e7d32' : '#b26a00'}
-                    />
-                    <Text style={[styles.paymentTitle, { color: paid ? '#2e7d32' : '#b26a00' }]}>
-                      {paid ? 'PAID' : 'PAYMENT PENDING'}
-                    </Text>
-                    <Text style={styles.paymentMethod}>{method}</Text>
-                  </View>
-                  {item.payment_reference ? (
-                    <Text style={styles.paymentLine}>GCash ref. no.: {item.payment_reference}</Text>
-                  ) : null}
-                  {item.payment_submitted_at ? (
-                    <Text style={styles.paymentLine}>
-                      Proof sent {formatDateTime(item.payment_submitted_at)}
-                    </Text>
-                  ) : item.payment_method === 'gcash' && !paid ? (
-                    <Text style={styles.paymentLine}>
-                      GCash QR code emailed. Waiting for the guest's receipt.
-                    </Text>
-                  ) : null}
-                  {/* Receipt screenshot, shown right here (stored privately on the server). */}
-                  <ReceiptViewer guest={item} />
-                  <View style={styles.paymentActions}>
-                    {item.payment_proof_url && !item.payment_receipt_type ? (
-                      // Older receipts, or files the app cannot show (PDF): open in Google Drive.
-                      <Pressable
-                        style={styles.paymentAction}
-                        onPress={() => Linking.openURL(item.payment_proof_url)}
-                      >
-                        <Ionicons name="image-outline" size={16} color={colors.primary} />
-                        <Text style={styles.paymentActionText}>View receipt (Drive)</Text>
-                      </Pressable>
-                    ) : null}
-                    <Pressable style={styles.paymentAction} onPress={() => togglePaid(item)}>
-                      <Ionicons
-                        name={paid ? 'close-circle-outline' : 'checkmark-circle-outline'}
-                        size={16}
-                        color={paid ? '#b42318' : colors.primary}
-                      />
-                      <Text style={[styles.paymentActionText, paid && { color: '#b42318' }]}>
-                        {paid ? 'Mark unpaid' : 'Mark paid'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-              );
-            })()}
 
             {!isCheckedOut && (!item.property_id || (item.status === 'reserved' && !item.pin_sent_at)) ? (
               <Pressable
@@ -1758,21 +1646,6 @@ export default function GuestsScreen() {
                 }
                 onPress={() =>
                   setStatusPickerVisible(
-                    true
-                  )
-                }
-              />
-
-              <SelectField
-                label="Payment Status"
-                value={
-                  form.paymentStatus
-                    .charAt(0)
-                    .toUpperCase() +
-                  form.paymentStatus.slice(1)
-                }
-                onPress={() =>
-                  setPaymentPickerVisible(
                     true
                   )
                 }
@@ -2578,22 +2451,6 @@ export default function GuestsScreen() {
       )}
 
       {renderSimplePicker(
-        paymentPickerVisible,
-        'Payment Status',
-        PAYMENT_OPTIONS,
-        form.paymentStatus,
-        (value) =>
-          updateForm(
-            'paymentStatus',
-            value
-          ),
-        () =>
-          setPaymentPickerVisible(
-            false
-          )
-      )}
-
-      {renderSimplePicker(
         statusPickerVisible,
         'Booking Status',
         STATUS_OPTIONS,
@@ -3066,67 +2923,6 @@ function createStyles(
       borderColor: colors.primary,
     },
 
-    paymentBox: {
-      marginTop: 12,
-      padding: 12,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: '#f0c36d',
-      backgroundColor: 'rgba(240,195,109,0.12)',
-    },
-
-    paymentBoxPaid: {
-      borderColor: '#9ad0a0',
-      backgroundColor: 'rgba(46,125,50,0.08)',
-    },
-
-    paymentHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-
-    paymentTitle: {
-      fontSize: 14,
-      fontWeight: '800',
-    },
-
-    paymentMethod: {
-      marginLeft: 'auto',
-      fontSize: 13,
-      fontWeight: '700',
-      color: colors.text,
-    },
-
-    paymentLine: {
-      marginTop: 6,
-      fontSize: 13,
-      color: colors.secondaryText,
-    },
-
-    paymentActions: {
-      flexDirection: 'row',
-      gap: 10,
-      marginTop: 10,
-    },
-
-    paymentAction: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.border || '#ddd',
-    },
-
-    paymentActionText: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: colors.primary,
-    },
-
     cancelledBadge: {
       backgroundColor: '#fdecea',
       paddingHorizontal: 8,
@@ -3411,7 +3207,7 @@ function createStyles(
       color: '#d97706',
     },
 
-    paymentBadge: {
+    checkedOutBadge: {
       backgroundColor:
         colors.secondaryBackground ||
         colors.background,
@@ -3420,7 +3216,7 @@ function createStyles(
       borderRadius: 7,
     },
 
-    paymentText: {
+    checkedOutText: {
       color: colors.secondaryText,
       fontSize: 9,
       fontWeight: '800',

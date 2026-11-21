@@ -7,16 +7,12 @@ render server: https://securtap-api.onrender.com/
 google script: https://script.google.com/
 Guest Registration: https://docs.google.com/forms/d/e/1FAIpQLSdJ3kvO912p5F17nhWurqZHizMDV_NGLynNHHYj1MBEINGfMg/viewform
 Complain form: https://docs.google.com/forms/d/e/1FAIpQLScs3le2WzFNXi4uswRgorWGfyPrpsjrwhD0M_lg4OoD1rnjuA/viewform
-Gcash proof of payment form:
-https://docs.google.com/forms/d/e/1FAIpQLSeEIMCRc4IxjCfGReXBeLnAgQ0GDVfH0D-1_M1AXGXJ81Ihsw/viewform
 
 for automation emails:cron-job.org
 
 edit forms:
 guest regis: https://docs.google.com/forms/d/10AfUkkfSDWsigYEENCO0IA7JuSRBb52Cb3rdtdxrkaU/edit
 complain form: https://docs.google.com/forms/d/1sBpqP8zmtgm5ovVffbbO-ZC9YbwylMRDoHD8chz6s_M/edit
-Gcash proof of payment form:
-https://docs.google.com/forms/d/189Pv4W2ZOPcw8gyIqx3IsXxk7Z-harjbpa9XE1lR7H0/edit
 
 
 records will be deleted after 3 years

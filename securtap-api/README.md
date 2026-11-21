@@ -72,7 +72,7 @@ admin on the matching entry log ("by name" in `guest_name`).
 **Forms.** `GET /api/form/properties/` (header `X-Form-Secret`) returns the property names for the forms' dropdown.
 `/api/guest-registration/` and `/api/complaint/` take `propertyName` (the chosen name) or the older `propertyId`;
 an unknown or missing property saves the guest without one (`property_id` null) for an admin to assign. Such guests
-are never auto-checked-in and get no PIN until assigned. `/api/payment-proof/` finds the booking by reference alone.
+are never auto-checked-in and get no PIN until assigned.
 
 Data (`/api/data/<table>/`, header `Authorization: Bearer <access token>`):
 ```
@@ -106,9 +106,3 @@ early: `pin_revoke` and `pin_modify` refuse them, and cancelling or checking out
 they expire. Turn the fallback off with `OFFLINE_PIN_FALLBACK=false`. Guests with no PIN at all stay in `problems`
 and are retried on the next call.
 
-### GCash receipts
-The payment form's script posts `/api/payment-proof/` with an optional
-`"receipt": {"contentType": "image/png", "name": "...", "data": "<base64>"}` (JPG, PNG, WEBP or GIF, up to
-`RECEIPT_MAX_BYTES`, default 10 MB). It is stored in `payment_receipts`, and `guests.payment_receipt_type` is set.
-The owner's app loads it with `GET /api/guests/<guest id>/receipt/` (header `Authorization: Bearer <token>`). Other
-users get 404. Receipts are deleted together with the guest (in-app delete or data retention).

@@ -434,8 +434,8 @@ export default function SettingsScreen({ navigation, onLogout }) {
           />
         </View>
         <Text style={s.hint}>
-          Door unlocks, wrong PIN / fingerprint / NFC alarms, tamper, low battery, lock offline, new guests,
-          payments and complaints.
+          Door unlocks, wrong PIN / fingerprint / NFC alarms, tamper, low battery, lock offline, new guests
+          and complaints.
         </Text>
 
         {/* Guest data */}
