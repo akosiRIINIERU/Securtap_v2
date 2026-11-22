@@ -1,6 +1,6 @@
 ===============================================================================
                            SECURTAP - USER MANUAL
-              Smart lock and guest management for property owners
+                   Smart lock management for property owners
 ===============================================================================
 
 Version 1.5 (November 2026)                                    For Android only

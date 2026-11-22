@@ -2,7 +2,7 @@
 // edit USER_MANUAL.txt, then run `npm run manual`.
 export const MANUAL_META = {
   "title": "SECURTAP - USER MANUAL",
-  "subtitle": "Smart lock and guest management for property owners",
+  "subtitle": "Smart lock management for property owners",
   "version": "Version 1.5 (November 2026)"
 };
 

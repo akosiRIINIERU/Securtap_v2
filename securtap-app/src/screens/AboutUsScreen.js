@@ -78,7 +78,7 @@ export default function AboutUsScreen({ navigation }) {
             <LogoMark size={64} />
           </View>
           <TitleLogo width={240} style={{ marginTop: 22 }} />
-          <Text style={s.tagline}>Smart lock & guest access</Text>
+          <Text style={s.tagline}>Smart lock management</Text>
           <View style={s.exclusivePill} accessibilityLabel={`Exclusive to ${ORGANIZATION_NAME}`}>
             <Ionicons name="ribbon-outline" size={15} color={colors.onPrimary} />
             <Text style={s.exclusiveText}>Exclusive to {ORGANIZATION_NAME}</Text>

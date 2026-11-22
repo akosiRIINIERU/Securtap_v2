@@ -45,7 +45,7 @@ export function AuthScreen({ title, subtitle, children, footer, compactHero = fa
               <LogoMark size={compactHero ? 54 : 70} color={colors.text} />
             </View>
             <TitleLogo width={compactHero ? 190 : 230} color={colors.text} style={styles.wordmark} />
-            <Text style={styles.tagline}>Smart lock & guest access</Text>
+            <Text style={styles.tagline}>Smart lock management</Text>
           </View>
 
           <View style={styles.card}>
