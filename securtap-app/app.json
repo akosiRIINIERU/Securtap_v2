@@ -5,15 +5,15 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "securtapp",
-    "icon": "./assets/Logo.png",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/Logo.png"
+        "backgroundColor": "#00000000",
+        "foregroundImage": "./assets/adaptive-icon.png"
       },
       "package": "com.J2KMR.Securtap"
     },
