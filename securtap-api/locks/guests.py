@@ -14,11 +14,12 @@ import uuid
 from datetime import datetime, timezone
 
 from django.conf import settings
+from django.db import transaction
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import workspace
+from . import bookings, workspace
 from .models import ActivityLog, Guest, Property
 from .notify import Notice, send_notices
 
@@ -77,6 +78,21 @@ class FormPropertiesView(APIView):
         return Response({"properties": [{"id": str(pid), "label": label} for label, pid in labels.items()]})
 
 
+def _log_rejected(prop, owner, first, last, check_in, check_out, other):
+    """Tells the admins a form booking was refused because the dates were taken."""
+    title = "Booking refused: dates taken"
+    text = (f"{first} {last} tried to book {prop.name or prop.property_name or 'a property'} from "
+            f"{bookings.local_time(check_in)} to {bookings.local_time(check_out)}. "
+            + bookings.conflict_message(other, for_guest=False).replace("Double booking: ", "")
+            + " The guest was emailed to choose other dates.")
+    try:
+        ActivityLog.objects.create(admin_id=owner, property_id=prop.id, activity_type="booking_conflict",
+                                   title=title, description=text, status="warning", guest_id=other.id)
+        send_notices([Notice(a, title, text, "booking_conflict") for a in workspace.recipients(prop)])
+    except Exception:
+        logger.exception("Booking conflict notification failed")
+
+
 def _reference():
     now = datetime.now(timezone.utc)
     rnd = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(4))
@@ -118,15 +134,27 @@ class GuestRegistrationView(APIView):
 
         owner = (prop.created_by or prop.admin_id) if prop else workspace.primary_admin_id()
         reference = _reference()
-        now = datetime.now(timezone.utc)
 
-        guest = Guest.objects.create(
-            property_id=property_id, created_by=owner, first_name=first, last_name=last, email=email,
-            phone=_text(body, "phone", 40), address=_text(body, "address", 200), booking_reference=reference,
-            check_in=check_in, check_out=check_out, status="reserved",
-            notes=(_text(body, "notes", 500) or "") + ("\n" if body.get("notes") else "") + "Registered via Google Form.",
-            check_in_date=check_in, check_out_date=check_out,
-        )
+        with transaction.atomic():
+            # Form bookings have no unit, so this only blocks whole-property bookings
+            # (properties without units). Per-unit clashes are checked when an admin picks the unit.
+            other = bookings.find_conflict(property_id, None, check_in, check_out)
+            if other:
+                _log_rejected(prop, owner, first, last, check_in, check_out, other)
+                info = bookings.availability(property_id, None, check_in, check_out)
+                return Response({
+                    "error": bookings.conflict_message(other),
+                    **bookings.conflict_details(other),
+                    "availability": bookings.availability_json(info),
+                    "availabilityText": bookings.availability_text(info, check_in, check_out),
+                }, status=409)
+            guest = Guest.objects.create(
+                property_id=property_id, created_by=owner, first_name=first, last_name=last, email=email,
+                phone=_text(body, "phone", 40), address=_text(body, "address", 200), booking_reference=reference,
+                check_in=check_in, check_out=check_out, status="reserved",
+                notes=(_text(body, "notes", 500) or "") + ("\n" if body.get("notes") else "") + "Registered via Google Form.",
+                check_in_date=check_in, check_out_date=check_out,
+            )
 
         place = (prop.name or prop.property_name or "a property") if prop else None
         if prop:

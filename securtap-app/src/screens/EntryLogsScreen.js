@@ -6,7 +6,6 @@ import {
   Platform,
   Pressable,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   SectionList,
   StyleSheet,
@@ -16,6 +15,7 @@ import {
   UIManager,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
@@ -321,7 +321,7 @@ export default function EntryLogsScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView edges={['top']} style={s.screen}>
       <SectionList
         sections={loading || error ? [] : sections}
         keyExtractor={(item) => String(item.id)}
@@ -475,9 +475,9 @@ function Detail({ s, label, value, valueColor }) {
 const styles = (c) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
-    list: { padding: 16, paddingBottom: 110 },
+    list: { padding: 16, paddingTop: 20, paddingBottom: 110 },
     title: { fontSize: 30, fontWeight: '800', color: c.text, marginTop: 4 },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     clearBtn: {
       flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 36,
       borderRadius: 18, borderWidth: 1, borderColor: c.danger, backgroundColor: c.dangerSoft, marginTop: 4,

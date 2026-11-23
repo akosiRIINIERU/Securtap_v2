@@ -159,6 +159,8 @@ AUTO_CHECKOUT_GRACE_MINUTES = env_int("AUTO_CHECKOUT_GRACE_MINUTES", 30)  # afte
 OFFLINE_PIN_FALLBACK = os.environ.get("OFFLINE_PIN_FALLBACK", "true").lower() != "false"
 # Warn the owner when a guest's lock is offline this many hours before check-in (0 = off).
 OFFLINE_CHECKIN_WARN_HOURS = env_int("OFFLINE_CHECKIN_WARN_HOURS", 3)
+# Local time used in booking messages ("already booked from Nov 23, 4:30 PM ..."). Philippines = +08:00.
+LOCAL_UTC_OFFSET = os.environ.get("LOCAL_UTC_OFFSET", "+08:00")
 
 EVENT_LOOKBACK_MINUTES = env_int("EVENT_LOOKBACK_MINUTES", 15)  # how far back each sync looks
 EVENT_PAGE_SIZE = env_int("EVENT_PAGE_SIZE", 20)

@@ -6,13 +6,13 @@ import {
   FlatList,
   Modal,
   RefreshControl,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Ionicons } from '@expo/vector-icons';
 
@@ -44,6 +44,8 @@ const ACTIVITY_LOOKS = {
   pin_offline: { icon: 'key', color: '#b26a00' },
   lock_alert: { icon: 'warning', color: '#c62828' },
   guest_registered: { icon: 'person-add', color: '#1565c0' },
+  booking_conflict: { icon: 'calendar', color: '#c62828' },
+  booking_time_changed: { icon: 'calendar', color: '#1565c0' },
   complaint_received: { icon: 'chatbox-ellipses', color: '#c62828' },
   booking_cancelled: { icon: 'close-circle', color: '#b42318' },
   guest_checked_in: { icon: 'log-in', color: '#2e7d32' },
@@ -345,7 +347,7 @@ export default function DashboardScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
+      <SafeAreaView edges={['top']} style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.text} />
         <Text style={styles.loadingText}>
           Loading dashboard...
@@ -373,7 +375,7 @@ export default function DashboardScreen() {
 
   const allActivitiesModal = (
     <Modal visible={showAll} animationType="slide" onRequestClose={() => setShowAll(false)}>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView edges={['top']} style={styles.container}>
         <View style={styles.bigHeader}>
           <TouchableOpacity onPress={() => setShowAll(false)} style={styles.bigClose}>
             <Ionicons name="arrow-back" size={26} color={colors.text} />
@@ -406,7 +408,7 @@ export default function DashboardScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top']} style={styles.container}>
       {allActivitiesModal}
       <ScrollView
         showsVerticalScrollIndicator={false}

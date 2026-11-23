@@ -49,6 +49,11 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 - **PIN emailed 5 minutes before check-in** from the owner's Gmail
 - **Automatic check-out** after the check-out time; every PIN on the door is reset so old codes stop working
 - **Offline-lock protection:** the owner is warned when a guest's lock is offline in the 3 hours before check-in, and if the lock is still offline when the PIN is due, the guest is emailed a **Tuya offline PIN** that the lock checks without internet
+- **No double bookings:** a booking that overlaps another guest in the same property (or the same unit, for
+  properties with units) is refused, in the app and from the Google Form; back-to-back stays are allowed. The refusal
+  shows the booked times nearby and the **earliest free check-in** for a stay of the same length
+- **Change Time** moves a booking's check-in or check-out (e.g. a guest who wants to arrive early); the PIN is then
+  emailed before the new time
 - Manual Check In, Check Out and Cancel booking buttons are still available
 - Past-guest records are kept for 3 years by default (6 months to 5 years, set in Settings), and single records can be deleted
 

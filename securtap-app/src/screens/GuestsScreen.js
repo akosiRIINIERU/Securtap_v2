@@ -32,6 +32,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { useRole } from '../lib/useRole';
 import { PageTitle } from '../components/PageTitle';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComplaintsList } from './ComplaintsScreen';
 
 // Months to keep a checked-out guest's record before it is deleted.
@@ -153,6 +154,7 @@ function getDaysRemaining(dateString) {
 }
 
 export default function GuestsScreen() {
+  const insets = useSafeAreaInsets();
   const {
     colors,
     isDark,
@@ -231,6 +233,11 @@ export default function GuestsScreen() {
 
   // Guest whose property is being assigned or changed (form guests who chose "Not sure").
   const [assignGuest, setAssignGuest] = useState(null);
+
+  // Reserved guest whose check-in / check-out time is being changed (e.g. arriving early).
+  const [timeGuest, setTimeGuest] = useState(null);
+  const [timeDraft, setTimeDraft] = useState({ checkIn: null, checkOut: null });
+  const [savingTimes, setSavingTimes] = useState(false);
 
   const [
     statusPickerVisible,
@@ -891,7 +898,50 @@ export default function GuestsScreen() {
     );
   }
 
-  async function performCheckIn(guest) {
+  function openChangeTime(guest) {
+    setTimeDraft({
+      checkIn: guest.check_in ? new Date(guest.check_in) : null,
+      checkOut: guest.check_out ? new Date(guest.check_out) : null,
+    });
+    setTimeGuest(guest);
+  }
+
+  // The server refuses times that overlap another booking for the same room.
+  async function saveTimes() {
+    const guest = timeGuest;
+    const { checkIn, checkOut } = timeDraft;
+    if (!guest || !checkIn || !checkOut) return;
+    if (checkOut <= checkIn) {
+      Alert.alert('Check the times', 'Check-out must be after check-in.');
+      return;
+    }
+    setSavingTimes(true);
+    const { data, error } = await api
+      .from('guests')
+      .update({
+        check_in: checkIn.toISOString(),
+        check_in_date: checkIn.toISOString(),
+        check_out: checkOut.toISOString(),
+        check_out_date: checkOut.toISOString(),
+      })
+      .eq('id', guest.id)
+      .select()
+      .single();
+    setSavingTimes(false);
+    if (error) {
+      Alert.alert('Could not change the time', getErrorMessage(error));
+      return;
+    }
+    setGuests((current) => current.map((item) => (item.id === guest.id ? data : item)));
+    setTimeGuest(null);
+    Alert.alert(
+      'Booking time changed',
+      `${getGuestName(guest)}: ${formatPicked(checkIn)} → ${formatPicked(checkOut)}.\n\n` +
+        'Their door PIN is emailed automatically a few minutes before the new check-in time.'
+    );
+  }
+
+  function performCheckIn(guest) {
     if (!guest.property_id) {
       Alert.alert(
         'Assign a property first',
@@ -899,6 +949,25 @@ export default function GuestsScreen() {
       );
       return;
     }
+    const booked = guest.check_in ? new Date(guest.check_in) : null;
+    if (booked && booked.getTime() - Date.now() > 10 * 60 * 1000) {
+      Alert.alert(
+        'Check in early?',
+        `${getGuestName(guest)} is booked for ${formatPicked(booked)}. If they are at the door now, check them in: ` +
+          'their door PIN works from now and is emailed within 5 minutes.\n\n' +
+          'If they will just arrive earlier, use Change Time instead so the PIN is sent at the new time.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Change Time', onPress: () => openChangeTime(guest) },
+          { text: 'Check In Now', onPress: () => doCheckIn(guest) },
+        ]
+      );
+      return;
+    }
+    doCheckIn(guest);
+  }
+
+  async function doCheckIn(guest) {
     try {
       const now = new Date().toISOString();
 
@@ -1332,6 +1401,17 @@ export default function GuestsScreen() {
               </View>
             ) : null}
 
+            {item.status === 'reserved' && !item.pin_sent_at ? (
+              <Pressable
+                style={styles.checkoutButton}
+                onPress={() => openChangeTime(item)}
+                accessibilityLabel={`Change check-in or check-out time for ${getGuestName(item)}`}
+              >
+                <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+                <Text style={styles.checkoutText}>Change Time</Text>
+              </Pressable>
+            ) : null}
+
             {item.status === 'reserved' ? (
               <Pressable style={styles.checkoutButton} onPress={() => performCheckIn(item)}>
                 <Ionicons name="log-in-outline" size={18} color={colors.primary} />
@@ -1732,6 +1812,73 @@ export default function GuestsScreen() {
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+    );
+  }
+
+  function renderTimeModal() {
+    const { checkIn, checkOut } = timeDraft;
+    return (
+      <Modal visible={!!timeGuest} animationType="slide" transparent onRequestClose={() => setTimeGuest(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.formModal}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Change Time</Text>
+                <Text style={styles.modalSubtitle}>
+                  {timeGuest ? `${getGuestName(timeGuest)} · ${timeGuest.booking_reference || ''}` : ''}
+                </Text>
+              </View>
+              <Pressable onPress={() => setTimeGuest(null)} style={styles.closeButton}>
+                <Ionicons name="close" size={24} color={colors.text} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <DateTimeField
+                label="Check-in *"
+                value={checkIn}
+                onChange={(value) =>
+                  setTimeDraft((draft) => {
+                    // Moved past check-out: keep the same length of stay.
+                    if (draft.checkOut && draft.checkIn && draft.checkOut <= value) {
+                      const stay = draft.checkOut.getTime() - draft.checkIn.getTime();
+                      return { checkIn: value, checkOut: new Date(value.getTime() + Math.max(stay, 3600000)) };
+                    }
+                    return { ...draft, checkIn: value };
+                  })
+                }
+              />
+              <DateTimeField
+                label="Check-out *"
+                value={checkOut}
+                minimumDate={checkIn || undefined}
+                onChange={(value) => setTimeDraft((draft) => ({ ...draft, checkOut: value }))}
+              />
+
+              <Text style={[styles.modalSubtitle, { marginBottom: 16 }]}>
+                The door PIN is emailed a few minutes before the new check-in time. Times that overlap
+                another booking for the same room are refused.
+              </Text>
+
+              <Pressable
+                style={[styles.registerButton, savingTimes && styles.disabledButton]}
+                onPress={saveTimes}
+                disabled={savingTimes}
+              >
+                {savingTimes ? (
+                  <ActivityIndicator color={colors.onPrimary} />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark-circle-outline" size={21} color={colors.onPrimary} />
+                    <Text style={styles.registerButtonText}>Save Times</Text>
+                  </>
+                )}
+              </Pressable>
+              <View style={{ height: 30 }} />
+            </ScrollView>
+          </View>
+        </View>
       </Modal>
     );
   }
@@ -2219,7 +2366,7 @@ export default function GuestsScreen() {
   // ============================================================
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
 
       <View style={styles.header}>
 
@@ -2428,6 +2575,8 @@ export default function GuestsScreen() {
         selectProperty,
         'No properties available.'
       )}
+
+      {renderTimeModal()}
 
       {renderSelectionModal(
         !!assignGuest,
@@ -2826,7 +2975,7 @@ function createStyles(
 
     header: {
       paddingHorizontal: 20,
-      paddingTop: 18,
+      paddingTop: 20,
       paddingBottom: 12,
       flexDirection: 'row',
       alignItems: 'center',

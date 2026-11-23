@@ -723,7 +723,7 @@ const styles = (c) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     content: { padding: 20, paddingBottom: 110 },
-    titleWrap: { marginTop: 8, marginBottom: 18 },
+    titleWrap: { marginBottom: 18 },
     subtitle: { fontSize: 15, color: c.secondaryText, marginTop: 4 },
 
     profile: {

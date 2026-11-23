@@ -589,7 +589,9 @@ function onGuestSubmit(e) {
   var who = payload.firstName + ' ' + payload.lastName;
   var result = post_('/api/guest-registration/', payload, 'guest registration for ' + who);
   if (!result && lastPostError_ && payload.email) {
-    tellGuestRegistrationFailed_(payload, lastPostError_.message);
+    var taken = lastPostError_.code === 409;
+    tellGuestRegistrationFailed_(payload, lastPostError_.message, taken,
+      taken ? (lastPostError_.body || {}).availabilityText : '');
     return;
   }
   if (!result || !result.bookingReference || !payload.email) return;
@@ -619,9 +621,11 @@ function nextDay_(iso) {
   return date + iso.slice(10);
 }
 
-// The registration was rejected (e.g. check-out before check-in): the guest would otherwise
-// never know, because the form already said "Thank you".
-function tellGuestRegistrationFailed_(payload, reason) {
+// The registration was rejected (e.g. check-out before check-in, or another guest already has
+// the place at that time): the guest would otherwise never know, because the form already said
+// "Thank you". datesTaken = the server refused it as a double booking (HTTP 409); then
+// freeTimes lists the booked periods nearby and the earliest free check-in.
+function tellGuestRegistrationFailed_(payload, reason, datesTaken, freeTimes) {
   var link = '';
   try {
     var id = optional_('GUEST_FORM_ID');
@@ -633,8 +637,11 @@ function tellGuestRegistrationFailed_(payload, reason) {
     'You entered:\n' +
     'Check-in: ' + formatLocal_(payload.checkIn) + '\n' +
     'Check-out: ' + formatLocal_(payload.checkOut) + '\n\n' +
+    (freeTimes ? 'AVAILABILITY\n' + freeTimes + '\n\n' : '') +
     'Please fill in the form again' + (link ? ':\n' + link : '.') + '\n\n' +
-    'Tip: check-out must be after check-in. For an overnight stay, choose the next day as the check-out date.\n\n' +
+    (datesTaken
+      ? 'Tip: choose a time outside the booked periods above, for example the earliest free check-in.\n\n'
+      : 'Tip: check-out must be after check-in. For an overnight stay, choose the next day as the check-out date.\n\n') +
     setting_('PROPERTY_NAME'));
 }
 
@@ -698,9 +705,9 @@ function post_(path, payload, what) {
       if (code === 200 || code === 201) return JSON.parse(text);
       lastError = 'HTTP ' + code + ': ' + text;
       if (code >= 400 && code < 500) {
-        var message = text;
-        try { message = JSON.parse(text).error || text; } catch (ignore) {}
-        lastPostError_ = { code: code, message: message };
+        var message = text, body = {};
+        try { body = JSON.parse(text) || {}; message = body.error || text; } catch (ignore) {}
+        lastPostError_ = { code: code, message: message, body: body };
         break; // the data was rejected; retrying will not help
       }
     } catch (err) {

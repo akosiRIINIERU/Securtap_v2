@@ -7,7 +7,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   Share,
   StyleSheet,
@@ -16,6 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import {
@@ -654,7 +654,7 @@ Enter it on the lock keypad.`,
     'Unnamed Property';
 
   return (
-    <SafeAreaView
+    <SafeAreaView edges={['top']}
       style={[
         styles.container,
         { backgroundColor: colors.background },

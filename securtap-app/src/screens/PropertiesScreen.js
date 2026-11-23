@@ -314,7 +314,7 @@ export default function PropertiesScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView
+    <SafeAreaView edges={['top']}
       style={[
         styles.container,
         { backgroundColor: colors.background },

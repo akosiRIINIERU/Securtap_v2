@@ -20,6 +20,7 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import bookings
 from .errors import ApiError
 from .models import (ActivityLog, AdminPushToken, AdminSettings, AppNotification, Complaint, EntryLog, Guest,
                      LockPasscode, Property, PropertyUnit, SmartLock)
@@ -101,6 +102,30 @@ def _check_guest(user, row):
             raise ApiError("This guest already has a door PIN on another property. Check them out or cancel "
                            "the booking first, then register them again for the new property.", 400)
 
+    _check_booking_times(row)
+
+
+def _check_booking_times(row):
+    """No double bookings, and no time changes once the door PIN went out."""
+    before = Guest.objects.filter(pk=row.pk).first() if row.pk else None
+    times_changed = before is not None and (before.check_in != row.check_in or before.check_out != row.check_out)
+    if times_changed and before.pin_sent_at and row.status in bookings.ACTIVE:
+        raise ApiError("This guest's door PIN was already emailed and only works for the booked times. Check them "
+                       "out (or cancel), then register the new times as a new booking.", 400)
+    if row.status not in bookings.ACTIVE:
+        return
+    watched = ("property_id", "unit_id", "check_in", "check_out", "status", "check_in_date")
+    if before is not None and before.status in bookings.ACTIVE and all(
+            getattr(before, f) == getattr(row, f) for f in watched):
+        return  # nothing about the booking's room or times changed
+    start = bookings.occupied_from(row)
+    other = bookings.find_conflict(row.property_id, row.unit_id, start, row.check_out, exclude_id=row.pk)
+    if other:
+        info = bookings.availability(row.property_id, row.unit_id, start, row.check_out, exclude_id=row.pk)
+        free = bookings.availability_text(info, start, row.check_out).replace("as long as yours", "this long")
+        raise ApiError(bookings.conflict_message(other, for_guest=False) + "\n\n" + free, 409,
+                       {**bookings.conflict_details(other), "availability": bookings.availability_json(info)})
+
 
 def _check_complaint(user, row):
     if row.status not in Complaint.STATUSES:
@@ -124,6 +149,10 @@ def _guest_updated(user, g, before):
         prop = Property.objects.filter(id=g.property_id).first()
         place = (prop.name or prop.property_name) if prop else "a property"
         _log(user, "guest_property_assigned", "Property assigned", f"{name} was assigned to {place}.",
+             g.property_id, guest_id=g.id)
+    if g.check_in != before.get("check_in") or g.check_out != before.get("check_out"):
+        _log(user, "booking_time_changed", "Booking time changed",
+             f"{name}'s stay is now {bookings.local_time(g.check_in)} to {bookings.local_time(g.check_out)}.",
              g.property_id, guest_id=g.id)
 
 

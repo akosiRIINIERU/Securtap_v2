@@ -74,6 +74,14 @@ admin on the matching entry log ("by name" in `guest_name`).
 an unknown or missing property saves the guest without one (`property_id` null) for an admin to assign. Such guests
 are never auto-checked-in and get no PIN until assigned.
 
+**No double bookings** (`locks/bookings.py`). A guest save (form registration, or `/api/data/guests/` insert or
+update) is refused with HTTP 409 and `{"code": "booking_conflict"}` when another reserved / checked-in booking holds
+the same room at an overlapping time. Room = the whole property, or the unit when the property has units (a booking
+with no unit yet clashes with nothing). An early check-in holds the room from `check_in_date`. Changing the times of
+a booking whose PIN was already emailed is refused (400). A refusal also carries `availability` (booked periods
+nearby, the earliest free stay of the same length, and `freeUntil`), plus `availabilityText` from the form endpoint,
+which the script puts in the guest email. Messages use `LOCAL_UTC_OFFSET` (default `+08:00`).
+
 Data (`/api/data/<table>/`, header `Authorization: Bearer <access token>`):
 ```
 GET    ?select=a,b&col=eq.value&order=col.desc&limit=5

@@ -1266,6 +1266,26 @@ export const MANUAL = [
         "text": "Guests can also register themselves with the Google Form (section 14)."
       },
       {
+        "type": "text",
+        "text": "No double bookings: SecurTap refuses a booking whose times overlap another reserved or checked-in guest in the same place, and shows who has it and until when. \"The same place\" means:"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "a property without units: the whole property;"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "a property with units: the same unit. Bookings in different units may overlap."
+      },
+      {
+        "type": "text",
+        "text": "Back-to-back stays are fine: a guest may check in at 12:00 PM when the previous guest checks out at 12:00 PM. A Google Form booking for taken dates is not saved; the guest is emailed to choose other dates, and the admins get a \"Booking refused: dates taken\" notification. The refusal (email to the guest, or message in the app) also shows when the place IS free: the booked periods around the chosen dates, the earliest check-in for a stay of the same length, and, if the start time was free, until when (for a shorter stay)."
+      },
+      {
         "type": "heading",
         "text": "C. GUEST DETAILS"
       },
@@ -1280,6 +1300,40 @@ export const MANUAL = [
       {
         "type": "text",
         "text": "Automatic: at the guest's check-in time the status changes to CHECKED IN by itself. Manual: tap \"Check In\" if the guest arrives early. They receive a PIN that works right away (within about 5 minutes)."
+      },
+      {
+        "type": "text",
+        "text": "GUEST WANTS TO CHECK IN EARLIER (example: booked 4:30 PM, wants 1:00 PM)"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "The guest asks you (call, text or email). The form cannot change a booking."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "If they will arrive later today or another day: open the guest > \"Change Time\", set the new check-in (1:00 PM) and tap \"Save Times\". The door PIN is then emailed a few minutes before 1:00 PM, and works from then."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "If they are already at the door: tap \"Check In\" and choose \"Check In Now\". The PIN works from now."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Either way, SecurTap refuses the earlier time if the previous guest is still booked in that place until after it (for example, the previous guest checks out at 2:00 PM). It tells you who and until when; wait until they check out, or check them out first."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "\"Change Time\" also changes the check-out (later check-out, longer stay). It is shown only until the door PIN is emailed, because that PIN only works for the booked times. After that, check the guest out (or cancel) and register the new times as a new booking."
       },
       {
         "type": "heading",
@@ -1635,7 +1689,11 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Which property (a list of every property in the app, plus \"Not sure yet\"), name, email, phone, address, check-in date + time, check-out date + time (times are chosen from a 12-hour list, e.g. 2:00 PM), number of guests, notes, privacy consent. -> Guest receives a confirmation email with their booking reference."
+        "text": "Which property (a list of every property in the app, plus \"Not sure yet\"), name, email, phone, address, check-in date + time, check-out date + time (times are chosen from a 12-hour list, e.g. 2:00 PM), number of guests, notes, privacy consent. -> Guest receives a confirmation email with their booking reference. -> If someone else is already booked there at that time, the booking is"
+      },
+      {
+        "type": "text",
+        "text": "not saved and the guest gets an email asking them to choose other dates. The email lists the booked times and the earliest free check-in."
       },
       {
         "type": "heading",

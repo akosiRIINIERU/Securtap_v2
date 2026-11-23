@@ -52,6 +52,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '800',
     letterSpacing: 1.5,
+    lineHeight: 40, // same height as the back button, so titles line up with or without one
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: {
