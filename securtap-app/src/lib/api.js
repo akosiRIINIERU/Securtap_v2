@@ -9,10 +9,12 @@
 //     -> polls /api/data/changes/ and calls cb when that table changes
 // Every call resolves to { data, error } like supabase-js.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
 import { API_BASE_URL, REQUEST_TIMEOUT_MS, CHANGE_POLL_INTERVAL_MS } from '../constants';
 
-const SESSION_KEY = '@securtap_session';
+const SESSION_KEY = '@securtap_session'; // old, unencrypted location (read once to migrate)
+const SECURE_SESSION_KEY = 'securtap_session';
 const REFRESH_MARGIN_SECONDS = 60;
 
 export class ApiError extends Error {
@@ -91,9 +93,23 @@ let sessionLoaded = null;
 let refreshing = null;
 const listeners = new Set();
 
+// The session (sign-in tokens) lives in the phone's encrypted keystore (expo-secure-store),
+// not in plain AsyncStorage, so a backup or a rooted phone cannot simply copy it.
+// Sessions saved by older versions in AsyncStorage are moved over once, then deleted.
+async function readStoredSession() {
+  const secure = await SecureStore.getItemAsync(SECURE_SESSION_KEY);
+  if (secure) return secure;
+  const legacy = await AsyncStorage.getItem(SESSION_KEY);
+  if (legacy) {
+    await SecureStore.setItemAsync(SECURE_SESSION_KEY, legacy);
+    await AsyncStorage.removeItem(SESSION_KEY);
+  }
+  return legacy;
+}
+
 function loadSession() {
   if (!sessionLoaded) {
-    sessionLoaded = AsyncStorage.getItem(SESSION_KEY)
+    sessionLoaded = readStoredSession()
       .then((raw) => {
         session = raw ? JSON.parse(raw) : null;
       })
@@ -108,8 +124,9 @@ async function saveSession(next, event) {
   session = next;
   try {
     if (next) {
-      await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(next));
+      await SecureStore.setItemAsync(SECURE_SESSION_KEY, JSON.stringify(next));
     } else {
+      await SecureStore.deleteItemAsync(SECURE_SESSION_KEY);
       await AsyncStorage.removeItem(SESSION_KEY);
     }
   } catch (error) {
@@ -277,10 +294,13 @@ const auth = {
     return wrap(() => request('/api/auth/recover/', { method: 'POST', body: { email } }));
   },
 
-  async updateUser({ password, data } = {}) {
+  // A password change needs currentPassword, unless it comes right after a reset code
+  // (the server remembers that the code was just verified).
+  async updateUser({ password, currentPassword, data } = {}) {
     return wrap(async () => {
       const body = {};
       if (password !== undefined) body.password = password;
+      if (currentPassword !== undefined) body.current_password = currentPassword;
       if (data !== undefined) body.data = data;
       const result = await authed('/api/auth/user/', { method: 'PATCH', body });
       // A password change returns a fresh session (other devices are signed out).

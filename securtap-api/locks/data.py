@@ -102,12 +102,32 @@ def _check_guest(user, row):
             raise ApiError("This guest already has a door PIN on another property. Check them out or cancel "
                            "the booking first, then register them again for the new property.", 400)
 
-    _check_booking_times(row)
-
-
-def _check_booking_times(row):
-    """No double bookings, and no time changes once the door PIN went out."""
     before = Guest.objects.filter(pk=row.pk).first() if row.pk else None
+    _check_status_change(row, before)
+    _check_booking_times(row, before)
+
+
+# The app may only register a guest (reserved / checked in) or check a reserved guest in.
+# Check-out and cancellation go through /api/guests/checkout/ and /api/guests/cancel/,
+# which also remove the guest's door PINs; setting the status directly would leave them working.
+GUEST_STATUSES_ON_INSERT = ("reserved", "checked_in")
+GUEST_STATUS_CHANGES = {("reserved", "checked_in")}
+
+
+def _check_status_change(row, before):
+    if before is None:
+        if not row.status:
+            row.status = "reserved"
+        if row.status not in GUEST_STATUSES_ON_INSERT:
+            raise ApiError("A new booking must be reserved or checked in.", 400)
+        return
+    if row.status != before.status and (before.status, row.status) not in GUEST_STATUS_CHANGES:
+        raise ApiError("Use Check Out or Cancel Booking in the app for this change, so the guest's door PIN "
+                       "is removed too.", 400, {"code": "use_guest_action"})
+
+
+def _check_booking_times(row, before):
+    """No double bookings, and no time changes once the door PIN went out."""
     times_changed = before is not None and (before.check_in != row.check_in or before.check_out != row.check_out)
     if times_changed and before.pin_sent_at and row.status in bookings.ACTIVE:
         raise ApiError("This guest's door PIN was already emailed and only works for the booked times. Check them "
@@ -217,7 +237,8 @@ TABLES = {
         Guest, ALL_OPS,
         scope=SHARED,
         forced=lambda u: {"created_by": u.id},
-        protected={"created_by"},
+        # Set only by the server (PIN emails, offline warnings, check-out / retention).
+        protected={"created_by", "pin_sent_at", "offline_warning_sent_at", "archived_at", "deletion_scheduled_at"},
         check=_check_guest,
         on_delete=_delete_guest_children,
         owner_ops={"delete"},

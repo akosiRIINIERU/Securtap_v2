@@ -87,6 +87,10 @@ REST_FRAMEWORK = {
 
 # Render terminates HTTPS in front of the app.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Browsers and clients that honour it never talk to the API over plain HTTP (off for local dev).
+SECURE_HSTS_SECONDS = 0 if DEBUG else env_int("SECURE_HSTS_SECONDS", 31536000)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
 
 APP_NAME = os.environ.get("APP_NAME", "SecurTap")
 # SecurTap runs as one shared workspace for this organization (see locks/workspace.py).
@@ -101,8 +105,14 @@ REFRESH_TOKEN_DAYS = env_int("REFRESH_TOKEN_DAYS", 30)          # stay signed in
 PASSWORD_MIN_LENGTH = env_int("PASSWORD_MIN_LENGTH", 8)
 EMAIL_CODE_MINUTES = env_int("EMAIL_CODE_MINUTES", 15)          # sign-up / reset code lifetime
 EMAIL_RESEND_SECONDS = env_int("EMAIL_RESEND_SECONDS", 60)      # wait between code emails
-LOGIN_MAX_FAILURES = env_int("LOGIN_MAX_FAILURES", 10)
+LOGIN_MAX_FAILURES = env_int("LOGIN_MAX_FAILURES", 10)                 # one account from one IP
+LOGIN_IP_MAX_FAILURES = env_int("LOGIN_IP_MAX_FAILURES", 30)           # one IP, any accounts
+LOGIN_ACCOUNT_MAX_FAILURES = env_int("LOGIN_ACCOUNT_MAX_FAILURES", 100)  # one account, all IPs, per hour
 LOGIN_LOCKOUT_SECONDS = env_int("LOGIN_LOCKOUT_SECONDS", 900)
+EMAIL_CODES_PER_DAY = env_int("EMAIL_CODES_PER_DAY", 5)      # sign-up / reset codes per account per day
+CODE_GUESSES_PER_DAY = env_int("CODE_GUESSES_PER_DAY", 15)   # wrong codes per account per day
+# Proxies in front of the app that add to X-Forwarded-For (Render: 1). Used for per-IP limits.
+TRUSTED_PROXY_COUNT = env_int("TRUSTED_PROXY_COUNT", 1)
 
 # ---- Email (sign-up and password-reset codes) ----
 # brevo: HTTPS API, works on Render's free plan (SMTP ports are blocked there).

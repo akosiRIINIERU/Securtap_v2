@@ -395,7 +395,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "\"Change password\" (just above it) changes the password without a code."
+        "text": "\"Change password\" (just above it) changes the password without a code, but asks for your current password first."
       },
       {
         "type": "heading",
@@ -1623,7 +1623,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Change password",
-        "desc": "New password twice (at least 8 characters). No code needed."
+        "desc": "Current password, then the new one twice (at least 8 characters). No code needed."
       },
       {
         "type": "row",

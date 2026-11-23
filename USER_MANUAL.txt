@@ -161,7 +161,8 @@ E. RESET YOUR PASSWORD WHILE SIGNED IN (WITH A CODE)
   You stay signed in on this phone. Every other phone signed in to your
   account is signed out and must sign in with the new password.
 
-  "Change password" (just above it) changes the password without a code.
+  "Change password" (just above it) changes the password without a code, but
+  asks for your current password first.
 
 F. ADMIN ACCOUNTS (ONE SHARED MESA VERDE ACCOUNT)
 --------------------------------------------------
@@ -748,7 +749,8 @@ from top to bottom:
   App lock          Ask for your fingerprint, face or phone PIN every time
                     SecurTap opens or comes back after 30 seconds in the
                     background. Turn it on, confirm once with your fingerprint.
-  Change password   New password twice (at least 8 characters). No code needed.
+  Change password   Current password, then the new one twice (at least 8
+                    characters). No code needed.
   Reset password    Choose a new password after confirming a 6-digit code sent
                     to your email (section 4-E).
 

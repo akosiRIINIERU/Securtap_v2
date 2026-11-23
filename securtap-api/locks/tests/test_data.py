@@ -215,3 +215,40 @@ class RolesAndActivityTests(TestCase):
         # Automatic events (no one signed in) have no actor.
         auto = ActivityLog.objects.create(activity_type="lock_offline", title="Lock offline")
         self.assertIsNone(auto.actor_name)
+
+
+class GuestStatusLockdownTests(TestCase):
+    """The app cannot skip Check Out / Cancel (which remove door PINs) or rewrite server fields."""
+
+    def setUp(self):
+        from datetime import datetime, timedelta, timezone
+        self.me = make_user("staff@example.com", role="staff")
+        self.prop = Property.objects.create(name="Villa", created_by=self.me.id)
+        self.client = APIClient()
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.me)}")
+        now = datetime.now(timezone.utc)
+        self.sent_at = now - timedelta(hours=1)
+        self.guest = Guest.objects.create(property_id=self.prop.id, first_name="Ana", last_name="Cruz",
+                                          status="checked_in", check_in=now, check_out=now + timedelta(days=1),
+                                          check_in_date=now, pin_sent_at=self.sent_at)
+
+    def patch(self, values):
+        return self.client.patch(f"/api/data/guests/?id=eq.{self.guest.id}", values, format="json")
+
+    def test_check_out_or_cancel_only_through_the_guest_actions(self):
+        for status in ("checked_out", "cancelled", "reserved"):
+            r = self.patch({"status": status})
+            self.assertEqual((r.status_code, r.json().get("code")), (400, "use_guest_action"), status)
+        self.guest.refresh_from_db()
+        self.assertEqual(self.guest.status, "checked_in")
+
+    def test_server_fields_are_ignored(self):
+        r = self.patch({"pin_sent_at": None, "archived_at": "2020-01-01T00:00:00Z", "notes": "VIP"})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.guest.refresh_from_db()
+        self.assertEqual((self.guest.pin_sent_at, self.guest.archived_at, self.guest.notes), (self.sent_at, None, "VIP"))
+
+    def test_new_bookings_cannot_start_checked_out(self):
+        r = self.client.post("/api/data/guests/", {"property_id": str(self.prop.id), "first_name": "B", "last_name": "C",
+                                                   "status": "checked_out"}, format="json")
+        self.assertEqual(r.status_code, 400)

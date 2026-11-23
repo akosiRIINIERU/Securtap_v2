@@ -67,6 +67,7 @@ export default function SettingsScreen({ navigation, onLogout }) {
   const [profileModal, setProfileModal] = useState(false);
   const [passwordModal, setPasswordModal] = useState(false);
   const [profileName, setProfileName] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
@@ -179,6 +180,10 @@ export default function SettingsScreen({ navigation, onLogout }) {
   };
 
   const savePassword = async () => {
+    if (!currentPassword) {
+      Alert.alert('Current password needed', 'Enter the password you use now. Forgot it? Use Reset password.');
+      return;
+    }
     if (newPassword.length < 8) {
       Alert.alert('Password too short', 'Use at least 8 characters.');
       return;
@@ -189,8 +194,9 @@ export default function SettingsScreen({ navigation, onLogout }) {
     }
     setSaving(true);
     try {
-      const { error } = await api.auth.updateUser({ password: newPassword });
+      const { error } = await api.auth.updateUser({ password: newPassword, currentPassword });
       if (error) throw error;
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       setPasswordModal(false);
@@ -655,6 +661,16 @@ export default function SettingsScreen({ navigation, onLogout }) {
 
       {/* Password sheet */}
       <Sheet visible={passwordModal} onClose={() => setPasswordModal(false)} colors={colors} title="Change password">
+        <Text style={s.label}>Current password</Text>
+        <TextInput
+          style={s.input}
+          placeholder="Your password now"
+          placeholderTextColor={colors.muted}
+          secureTextEntry
+          value={currentPassword}
+          onChangeText={setCurrentPassword}
+          textContentType="password"
+        />
         <Text style={s.label}>New password</Text>
         <TextInput
           style={s.input}

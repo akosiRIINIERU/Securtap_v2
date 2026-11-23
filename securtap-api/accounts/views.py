@@ -54,6 +54,7 @@ def _password_problem(password):
 def _create_and_send_code(user, purpose):
     """Replace any earlier code for this purpose and email a new one."""
     code = f"{secrets.randbelow(1_000_000):06d}"
+    _bump(f"codes-sent:{user.id}", DAY)
     with transaction.atomic():
         EmailCode.objects.filter(user=user, purpose=purpose).delete()
         EmailCode.objects.create(
@@ -70,13 +71,56 @@ def _cooling_down(user, purpose):
     return bool(last and (timezone.now() - last.created_at).total_seconds() < settings.EMAIL_RESEND_SECONDS)
 
 
-def _too_many_logins(email):
-    return (cache.get(f"login-fail:{email}") or 0) >= settings.LOGIN_MAX_FAILURES
+def client_ip(request):
+    """The caller's IP. Render's proxy appends the real address to X-Forwarded-For, so read
+    from the right (TRUSTED_PROXY_COUNT hops); anything further left can be faked."""
+    hops = [h.strip() for h in request.headers.get("X-Forwarded-For", "").split(",") if h.strip()]
+    n = settings.TRUSTED_PROXY_COUNT
+    if n > 0 and len(hops) >= n:
+        return hops[-n]
+    return request.META.get("REMOTE_ADDR", "") or "unknown"
 
 
-def _record_login_failure(email):
-    key = f"login-fail:{email}"
-    cache.set(key, (cache.get(key) or 0) + 1, settings.LOGIN_LOCKOUT_SECONDS)
+def _count(key):
+    return cache.get(key) or 0
+
+
+def _bump(key, seconds):
+    cache.set(key, _count(key) + 1, seconds)
+
+
+def _login_keys(email, ip):
+    # (cache key, limit, window): this account from this IP / this IP for any account /
+    # this account from everywhere. An attacker can no longer lock the real owner out from
+    # their own phone, and one source cannot try password after password on many accounts.
+    window = settings.LOGIN_LOCKOUT_SECONDS
+    return [
+        (f"login-fail:{email}:{ip}", settings.LOGIN_MAX_FAILURES, window),
+        (f"login-fail-ip:{ip}", settings.LOGIN_IP_MAX_FAILURES, window),
+        (f"login-fail-acct:{email}", settings.LOGIN_ACCOUNT_MAX_FAILURES, 3600),
+    ]
+
+
+def _too_many_logins(email, ip):
+    return any(_count(key) >= limit for key, limit, _ in _login_keys(email, ip))
+
+
+def _record_login_failure(email, ip):
+    for key, _, window in _login_keys(email, ip):
+        _bump(key, window)
+
+
+DAY = 24 * 3600
+
+
+def _codes_left_today(user):
+    """Sign-up / reset codes are capped per account per day, so a reset code cannot be
+    guessed by requesting new codes over and over."""
+    return _count(f"codes-sent:{user.id}") < settings.EMAIL_CODES_PER_DAY
+
+
+def _reset_grant_key(user):
+    return f"pw-reset-ok:{user.id}"
 
 
 class _Public(APIView):
@@ -132,18 +176,28 @@ class VerifyCodeView(_Public):
         if user is None or not re.fullmatch(r"\d{6}", token):
             return invalid
 
+        guesses_key = f"code-guesses:{user.id}"
+        if _count(guesses_key) >= settings.CODE_GUESSES_PER_DAY:
+            return error("Too many wrong codes today. Try again tomorrow, or ask an owner for help.",
+                         status=429, code="over_request_rate_limit")
+
         row = EmailCode.objects.filter(user=user, purpose=purpose).order_by("-created_at").first()
         if row is None or row.expires_at <= timezone.now() or row.attempts >= MAX_CODE_ATTEMPTS:
             return invalid
 
         if not hmac.compare_digest(row.code_hash, sha256(token)):
             EmailCode.objects.filter(id=row.id).update(attempts=row.attempts + 1)
+            _bump(guesses_key, DAY)
             return invalid
 
         if not user.email_verified and not team.may_join(user.email):
             return error(team.not_invited_message(), status=403, code="not_invited")
 
         EmailCode.objects.filter(user=user, purpose=purpose).delete()
+        if purpose == EmailCode.RECOVERY:
+            # The emailed code proved who this is, so the next password change may skip the
+            # current password (the person forgot it). Used once, within the code lifetime.
+            cache.set(_reset_grant_key(user), True, settings.EMAIL_CODE_MINUTES * 60)
         if not user.email_verified:
             team.joined(user)  # first time: gives the role from the invitation
             # Receiving either code proves the person controls this inbox.
@@ -168,6 +222,9 @@ class ResendCodeView(_Public):
             if _cooling_down(user, purpose):
                 return error(f"Please wait {settings.EMAIL_RESEND_SECONDS} seconds before requesting another code.",
                              status=429, code="over_email_send_rate_limit")
+            if not _codes_left_today(user):
+                return error("Too many codes requested today. Try again tomorrow.", status=429,
+                             code="over_email_send_rate_limit")
             try:
                 _create_and_send_code(user, purpose)
             except EmailError:
@@ -186,7 +243,8 @@ class RecoverView(_Public):
             return error("Please enter a valid email address.", code="validation_failed")
 
         user = User.objects.filter(email=email, is_active=True).first()
-        if user and not _cooling_down(user, EmailCode.RECOVERY):
+        # Same answer either way (no hint whether the account exists or hit the daily cap).
+        if user and not _cooling_down(user, EmailCode.RECOVERY) and _codes_left_today(user):
             try:
                 _create_and_send_code(user, EmailCode.RECOVERY)
             except EmailError:
@@ -202,20 +260,21 @@ class LoginView(_Public):
         email = _email(body)
         password = body.get("password") if isinstance(body.get("password"), str) else ""
 
-        if _too_many_logins(email):
+        ip = client_ip(request)
+        if _too_many_logins(email, ip):
             return error("Too many failed attempts. Try again in a few minutes.", status=429,
                          code="over_request_rate_limit")
 
         user = User.objects.filter(email=email).first()
         if user is None or not user.check_password(password):
-            _record_login_failure(email)
+            _record_login_failure(email, ip)
             return error("The email or password is incorrect.", code="invalid_credentials")
         if not user.is_active:
             return error(f"This account no longer has access to {settings.ORGANIZATION_NAME}. Ask an admin to "
                          "invite you again.", status=403, code="access_removed")
 
         if not user.email_verified:
-            if not _cooling_down(user, EmailCode.SIGNUP):
+            if not _cooling_down(user, EmailCode.SIGNUP) and _codes_left_today(user):
                 try:
                     _create_and_send_code(user, EmailCode.SIGNUP)
                 except EmailError:
@@ -223,7 +282,7 @@ class LoginView(_Public):
             return error("Please verify your email before logging in. We sent you a new code.",
                          code="email_not_confirmed")
 
-        cache.delete(f"login-fail:{email}")
+        cache.delete(f"login-fail:{email}:{ip}")
         return Response({"user": user.as_json(), "session": tokens.issue_session(user)})
 
 
@@ -265,6 +324,24 @@ class UserView(APIView):
             problem = _password_problem(body.get("password"))
             if problem:
                 return error(problem, code="weak_password")
+            # Needs the current password, unless a reset code was just verified. Otherwise an
+            # unlocked phone or a stolen session could set a new password and then pass every
+            # "confirm your password" check.
+            grant = _reset_grant_key(user)
+            if not cache.get(grant):
+                tries_key = f"pw-change-fail:{user.id}"
+                if _count(tries_key) >= settings.LOGIN_MAX_FAILURES:
+                    return error("Too many wrong passwords. Try again in a few minutes.", status=429,
+                                 code="over_request_rate_limit")
+                current = body.get("current_password")
+                if not isinstance(current, str) or not current:
+                    return error("Enter your current password. Forgot it? Use Reset password.", status=403,
+                                 code="current_password_required")
+                if not user.check_password(current):
+                    _bump(tries_key, settings.LOGIN_LOCKOUT_SECONDS)
+                    return error("Your current password is wrong. Nothing was changed.", status=403,
+                                 code="wrong_password")
+            cache.delete(grant)
             user.set_password(body["password"])
             fields.append("password")
 

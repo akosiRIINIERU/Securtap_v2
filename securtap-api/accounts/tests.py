@@ -300,3 +300,85 @@ class PasswordConfirmTests(TestCase):
             self.api.patch("/api/auth/team/", body, format="json")
         r = self.api.patch("/api/auth/team/", {**body, "password": "password123"}, format="json")
         self.assertEqual(r.status_code, 429)
+
+
+@override_settings(EMAIL_PROVIDER="console", EMAIL_RESEND_SECONDS=0, LOGIN_MAX_FAILURES=10,
+                   LOGIN_IP_MAX_FAILURES=30, LOGIN_ACCOUNT_MAX_FAILURES=100, EMAIL_CODES_PER_DAY=5,
+                   CODE_GUESSES_PER_DAY=15, TRUSTED_PROXY_COUNT=1)
+class SecurityHardeningTests(TestCase):
+    """Fixes from the penetration test (November 2026)."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.sent = []
+        patcher = mock.patch("accounts.views.send_code", lambda email, code, purpose: self.sent.append(code))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.user = User(email="owner@example.com", email_verified=True, role="owner")
+        self.user.set_password("password123")
+        self.user.save()
+
+    def login(self, password, ip="1.1.1.1", email="owner@example.com"):
+        return self.client.post("/api/auth/login/", {"email": email, "password": password}, format="json",
+                                HTTP_X_FORWARDED_FOR=ip)
+
+    def change_password(self, body):
+        from accounts.tokens import make_access_token
+        return self.client.patch("/api/auth/user/", body, format="json",
+                                 HTTP_AUTHORIZATION=f"Bearer {make_access_token(self.user)}")
+
+    def test_password_change_needs_the_current_password(self):
+        r = self.change_password({"password": "attacker-pass"})
+        self.assertEqual((r.status_code, r.json()["code"]), (403, "current_password_required"))
+        r = self.change_password({"password": "attacker-pass", "current_password": "wrong"})
+        self.assertEqual((r.status_code, r.json()["code"]), (403, "wrong_password"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("password123"))           # unchanged
+        r = self.change_password({"password": "brand-new-pass", "current_password": "password123"})
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def test_reset_code_allows_one_change_without_the_old_password(self):
+        self.client.post("/api/auth/recover/", {"email": "owner@example.com"}, format="json")
+        self.client.post("/api/auth/verify/", {"email": "owner@example.com", "token": self.sent[-1], "type": "recovery"},
+                         format="json")
+        self.assertEqual(self.change_password({"password": "brand-new-pass"}).status_code, 200)
+        self.assertEqual(self.change_password({"password": "another-pass"}).status_code, 403)   # used up
+
+    def test_attacker_cannot_lock_the_owner_out(self):
+        for i in range(12):
+            self.login(f"guess{i}", ip="6.6.6.6")
+        self.assertEqual(self.login("password123", ip="6.6.6.6").status_code, 429)   # the attacker is blocked
+        self.assertEqual(self.login("password123", ip="1.1.1.1").status_code, 200)   # the owner is not
+
+    def test_one_ip_cannot_spray_many_accounts(self):
+        codes = [self.login("Summer2026!", ip="6.6.6.6", email=f"x{i}@example.com").status_code for i in range(31)]
+        self.assertEqual(codes[-1], 429)
+
+    def test_forwarded_for_cannot_be_faked(self):
+        # The proxy appends the real address; a header the attacker sends is further left.
+        for i in range(12):
+            self.login(f"guess{i}", ip=f"9.9.9.{i}, 6.6.6.6")
+        self.assertEqual(self.login("password123", ip="1.2.3.4, 6.6.6.6").status_code, 429)
+
+    def test_reset_codes_are_capped_per_day(self):
+        for _ in range(7):
+            self.client.post("/api/auth/recover/", {"email": "owner@example.com"}, format="json")
+        self.assertEqual(len(self.sent), 5)                                   # EMAIL_CODES_PER_DAY
+
+    def test_wrong_code_guesses_are_capped_per_day(self):
+        def guess(token):
+            return self.client.post("/api/auth/verify/", {"email": "owner@example.com", "token": token,
+                                                          "type": "recovery"}, format="json")
+        for _ in range(3):                         # 3 codes x 5 wrong guesses = the daily 15
+            self.client.post("/api/auth/recover/", {"email": "owner@example.com"}, format="json")
+            wrong = [t for t in ("000001", "000002", "000003", "000004", "000005", "000006") if t != self.sent[-1]]
+            for t in wrong[:5]:
+                guess(t)
+        self.client.post("/api/auth/recover/", {"email": "owner@example.com"}, format="json")
+        self.assertEqual(guess(self.sent[-1]).status_code, 429)              # even the right code, today
+
+    @override_settings(SECURE_HSTS_SECONDS=31536000)
+    def test_hsts_on_https(self):
+        r = self.client.get("/api/health/", secure=True)
+        self.assertIn("Strict-Transport-Security", r.headers)
