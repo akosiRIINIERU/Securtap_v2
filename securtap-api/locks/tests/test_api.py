@@ -606,15 +606,15 @@ class GuestFormTests(TransactionTestCase):
         self.assertEqual((r.json()["propertyAssigned"], r.json()["propertyName"]), (True, "Villa"))
         self.assertEqual(Guest.objects.get().property_id, self.prop.id)
 
-    def test_unknown_or_no_property_is_saved_for_the_owner_to_assign(self):
+    def test_a_booking_must_name_an_existing_property(self):
         for i, extra in enumerate([{"propertyId": str(uuid.uuid4())},
+                                   {"propertyId": None, "propertyName": None},
                                    {"propertyId": None, "propertyName": "Not sure yet (the host will assign it)"}]):
             r = self.post(self.good(firstName=f"Guest{i}", **extra))
-            self.assertEqual(r.status_code, 201, r.content)
-            self.assertFalse(r.json()["propertyAssigned"])
-        self.assertEqual(Guest.objects.filter(property_id__isnull=True).count(), 2)
-        self.assertEqual(Guest.objects.first().created_by, ADMIN)
-        self.assertEqual(AppNotification.objects.filter(title="New guest: assign a property").count(), 2)
+            self.assertEqual(r.status_code, 400, r.content)
+            self.assertEqual(r.json()["code"], "property_required")
+        self.assertIn("is not one of our properties", r.json()["error"])
+        self.assertEqual(Guest.objects.count(), 0)
 
     def test_form_property_list(self):
         Property.objects.create(name="Villa", address="Lot 2", created_by=ADMIN)   # same name

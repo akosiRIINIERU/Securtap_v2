@@ -1,9 +1,9 @@
 """Guest registration from a Google Form (via Apps Script).
 
 The form has a "Which property" dropdown that the script fills with the property names
-from the app (GET /api/form/properties/). The script sends the chosen name; a guest who
-picks "Not sure" (or a name that no longer exists) is saved without a property, and an
-admin assigns one in the app (Guests > guest > Assign property). Nothing is ever lost.
+from the app (GET /api/form/properties/). The script sends the chosen name. A booking must
+name a property that exists, so it can be checked against the other bookings there (first
+come, first served); otherwise it is refused and the script emails the guest to try again.
 """
 import hmac
 import logging
@@ -111,7 +111,12 @@ class GuestRegistrationView(APIView):
 
         body = request.data if isinstance(request.data, dict) else {}
         prop = resolve_property(body)
-        property_id = prop.id if prop else None
+        if prop is None:
+            chose = _text(body, "propertyName", 120)
+            return Response({"error": (f"\"{chose}\" is not one of our properties any more. " if chose else "")
+                             + "Please choose the property you want to book from the list.",
+                             "code": "property_required"}, status=400)
+        property_id = prop.id
 
         first = _text(body, "firstName", 80)
         last = _text(body, "lastName", 80)
@@ -132,7 +137,7 @@ class GuestRegistrationView(APIView):
         if duplicate:
             return Response({"success": True, "duplicate": True, "bookingReference": duplicate.booking_reference})
 
-        owner = (prop.created_by or prop.admin_id) if prop else workspace.primary_admin_id()
+        owner = prop.created_by or prop.admin_id or workspace.primary_admin_id()
         reference = _reference()
 
         with transaction.atomic():
@@ -156,14 +161,8 @@ class GuestRegistrationView(APIView):
                 check_in_date=check_in, check_out_date=check_out,
             )
 
-        place = (prop.name or prop.property_name or "a property") if prop else None
-        if prop:
-            title, text = "New guest registration", f"{first} {last} registered for {place}. Review and approve."
-        else:
-            chose = _text(body, "propertyName", 120)
-            title = "New guest: assign a property"
-            text = (f"{first} {last} registered" + (f" for \"{chose}\", which is not in SecurTap," if chose else
-                    " without choosing a property") + ". Open Guests and tap Assign property.")
+        place = prop.name or prop.property_name or "a property"
+        title, text = "New guest registration", f"{first} {last} registered for {place}. Review and approve."
         recipients = workspace.recipients(prop)
         try:
             ActivityLog.objects.create(
@@ -175,4 +174,4 @@ class GuestRegistrationView(APIView):
             logger.exception("Guest registration notification failed")
 
         return Response({"success": True, "bookingReference": reference,
-                         "propertyAssigned": prop is not None, "propertyName": place}, status=201)
+                         "propertyAssigned": True, "propertyName": place}, status=201)

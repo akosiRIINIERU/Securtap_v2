@@ -43,8 +43,8 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 ### 🧳 Guests and bookings
 - Guests register with a **Google Form**; bookings appear in the app automatically
 - The form's **"Which property" dropdown lists every property in the app** and updates itself every 5 minutes, so
-  adding a property needs no script change. Guests who pick "Not sure yet" are saved with a **NEEDS PROPERTY** badge,
-  and an admin taps **Assign Property**; the PIN is then made for that property's lock
+  adding a property needs no script change. Choosing a property is required (no "Not sure yet"), so every booking is
+  checked against the others there: **first come, first served**
 - **Automatic check-in** when the check-in time arrives
 - **PIN emailed 5 minutes before check-in** from the owner's Gmail
 - **Automatic check-out** after the check-out time; every PIN on the door is reset so old codes stop working

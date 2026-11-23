@@ -70,9 +70,10 @@ deletion, and `admin_settings.guest_data_retention_months` (`Table.owner_columns
 admin on the matching entry log ("by name" in `guest_name`).
 
 **Forms.** `GET /api/form/properties/` (header `X-Form-Secret`) returns the property names for the forms' dropdown.
-`/api/guest-registration/` and `/api/complaint/` take `propertyName` (the chosen name) or the older `propertyId`;
-an unknown or missing property saves the guest without one (`property_id` null) for an admin to assign. Such guests
-are never auto-checked-in and get no PIN until assigned.
+`/api/guest-registration/` and `/api/complaint/` take `propertyName` (the chosen name) or the older `propertyId`.
+A registration with an unknown or missing property is refused (400, `{"code": "property_required"}`), so every
+booking is checked for clashes (first come, first served). A complaint without one is still saved. Older guests saved
+without a property are never auto-checked-in and get no PIN until an admin assigns one.
 
 **No double bookings** (`locks/bookings.py`). A guest save (form registration, or `/api/data/guests/` insert or
 update) is refused with HTTP 409 and `{"code": "booking_conflict"}` when another reserved / checked-in booking holds

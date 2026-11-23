@@ -17,8 +17,8 @@
  *        PROPERTY_ID        not needed any more. The guest and complaint forms have a
  *                           "Which property" dropdown that lists every property in the app and
  *                           updates itself every 5 minutes (no script changes when you add one).
- *                           Guests who choose "Not sure yet" appear in the app as
- *                           "Needs property"; assign it there (Guests > guest > Assign property).
+ *                           Bookings must choose a property (first come, first served); only the
+ *                           complaints form also offers "Not sure yet".
  *        SEND_GUEST_EMAIL   "false" to stop emailing guests their reference number
  *        AUTO_SEND_PINS     "false" to stop emailing guests their door PIN at check-in time
  *        PIN_SEND_MINUTES_BEFORE  email the PIN at least this many minutes before the check-in time
@@ -77,7 +77,8 @@ function apiUrl_(path) {
 
 // Question titles. Responses are read by title, so keep these in sync with the forms.
 // The "Which property" dropdown on the guest and complaint forms. Its choices are the
-// property names in the SecurTap app (refreshPropertyChoices, every 5 minutes) plus this one.
+// property names in the SecurTap app (refreshPropertyChoices, every 5 minutes); the
+// complaints form also has this one.
 var PROPERTY_Q = 'Which property are you staying at?';
 var NOT_SURE_CHOICE = 'Not sure yet (the host will assign it)';
 
@@ -160,7 +161,7 @@ function setupForms() {
   var names = refreshPropertyChoices();
   Logger.log(names
     ? 'Property dropdown: ' + (names.length ? names.join(', ') : 'no properties in the app yet') +
-      ' (+ "' + NOT_SURE_CHOICE + '"). Updates every 5 minutes.'
+      ' (the complaints form also has "' + NOT_SURE_CHOICE + '"). Updates every 5 minutes.'
     : 'Property dropdown: could not read the properties from the server yet (it may be waking up). ' +
       'It is filled in automatically within 5 minutes.');
   if (setting_('AUTO_SEND_PINS') !== 'false') {
@@ -314,17 +315,25 @@ function refreshPropertyChoices() {
   if (!names) return null;
   var props = PropertiesService.getScriptProperties();
   var choices = names.concat([NOT_SURE_CHOICE]);
-  var key = JSON.stringify(choices);
+  var key = JSON.stringify(['v2', choices]); // v2: the guest form has no "Not sure yet"
   if (props.getProperty('PROPERTY_CHOICES') === key) return names;
 
-  [['GUEST_FORM_ID', GUEST_Q.checkIn], ['COMPLAINT_FORM_ID', COMPLAINT_Q.room]].forEach(function (pair) {
-    var id = optional_(pair[0]);
+  // The guest form lists only real properties: a booking must name its property, so it can be
+  // checked against the other bookings there (first come, first served). The complaints form
+  // keeps "Not sure yet"; the booking reference then tells SecurTap the property.
+  [['GUEST_FORM_ID', GUEST_Q.checkIn, names, GUEST_PROPERTY_HELP],
+   ['COMPLAINT_FORM_ID', COMPLAINT_Q.room, choices, COMPLAINT_PROPERTY_HELP]].forEach(function (row) {
+    var id = optional_(row[0]);
     if (!id) return;
+    if (!row[2].length) {
+      console.error('No properties in the app yet: the guest form dropdown was left as it is.');
+      return;
+    }
     try {
       var form = FormApp.openById(id);
-      ensurePropertyQuestion_(form, pair[1]).setChoiceValues(choices);
+      ensurePropertyQuestion_(form, row[1], row[3]).setChoiceValues(row[2]).setHelpText(row[3]);
     } catch (err) {
-      console.error('Could not update the property dropdown on ' + pair[0] + ': ' + err);
+      console.error('Could not update the property dropdown on ' + row[0] + ': ' + err);
       key = null; // try again next time
     }
   });
@@ -332,20 +341,24 @@ function refreshPropertyChoices() {
   return names;
 }
 
+var GUEST_PROPERTY_HELP = 'Choose the place you want to book. Bookings are first come, first served: if ' +
+  'someone else already has it at your time, we email you the free times.';
+var COMPLAINT_PROPERTY_HELP = 'Choose the place you stayed at. If you are not sure, choose "' + NOT_SURE_CHOICE + '".';
+
 // The dropdown on this form, created just before the question titled `beforeTitle` if missing.
-function ensurePropertyQuestion_(form, beforeTitle) {
+function ensurePropertyQuestion_(form, beforeTitle, help) {
   var item = findItem_(form, PROPERTY_Q);
   if (item && item.getType() === FormApp.ItemType.LIST) return item.asListItem();
   if (item) form.deleteItem(item);
-  var list = form.addListItem().setTitle(PROPERTY_Q).setRequired(true)
-    .setHelpText('Choose the place you booked. If you are not sure, choose "' + NOT_SURE_CHOICE + '".');
+  var list = form.addListItem().setTitle(PROPERTY_Q).setRequired(true).setHelpText(help);
   var before = findItem_(form, beforeTitle);
   if (before) form.moveItem(list.getIndex(), before.getIndex());
   Logger.log('Added "' + PROPERTY_Q + '" to ' + form.getTitle());
   return list;
 }
 
-// What to send for the dropdown answer: the property name, or nothing for "Not sure".
+// What to send for the dropdown answer: the property name, or nothing for "Not sure"
+// (complaints form only; the guest form has no such choice).
 // Forms without the dropdown (older setups) still use PROPERTY_ID if it is set.
 function chosenProperty_(answer) {
   if (answer === undefined || answer === null || answer === '') {
@@ -589,9 +602,8 @@ function onGuestSubmit(e) {
   var who = payload.firstName + ' ' + payload.lastName;
   var result = post_('/api/guest-registration/', payload, 'guest registration for ' + who);
   if (!result && lastPostError_ && payload.email) {
-    var taken = lastPostError_.code === 409;
-    tellGuestRegistrationFailed_(payload, lastPostError_.message, taken,
-      taken ? (lastPostError_.body || {}).availabilityText : '');
+    var body = lastPostError_.body || {};
+    tellGuestRegistrationFailed_(payload, lastPostError_.message, body.code, body.availabilityText);
     return;
   }
   if (!result || !result.bookingReference || !payload.email) return;
@@ -623,9 +635,10 @@ function nextDay_(iso) {
 
 // The registration was rejected (e.g. check-out before check-in, or another guest already has
 // the place at that time): the guest would otherwise never know, because the form already said
-// "Thank you". datesTaken = the server refused it as a double booking (HTTP 409); then
-// freeTimes lists the booked periods nearby and the earliest free check-in.
-function tellGuestRegistrationFailed_(payload, reason, datesTaken, freeTimes) {
+// "Thank you". code = the server's reason: "booking_conflict" (the dates are taken; then
+// freeTimes lists the booked periods nearby and the earliest free check-in) or
+// "property_required" (no property chosen, or it was removed from the app).
+function tellGuestRegistrationFailed_(payload, reason, code, freeTimes) {
   var link = '';
   try {
     var id = optional_('GUEST_FORM_ID');
@@ -637,10 +650,12 @@ function tellGuestRegistrationFailed_(payload, reason, datesTaken, freeTimes) {
     'You entered:\n' +
     'Check-in: ' + formatLocal_(payload.checkIn) + '\n' +
     'Check-out: ' + formatLocal_(payload.checkOut) + '\n\n' +
-    (freeTimes ? 'AVAILABILITY\n' + freeTimes + '\n\n' : '') +
+    (code === 'booking_conflict' && freeTimes ? 'AVAILABILITY\n' + freeTimes + '\n\n' : '') +
     'Please fill in the form again' + (link ? ':\n' + link : '.') + '\n\n' +
-    (datesTaken
+    (code === 'booking_conflict'
       ? 'Tip: choose a time outside the booked periods above, for example the earliest free check-in.\n\n'
+      : code === 'property_required'
+      ? 'Tip: choose the property from the "Which property" list.\n\n'
       : 'Tip: check-out must be after check-in. For an overnight stay, choose the next day as the check-out date.\n\n') +
     setting_('PROPERTY_NAME'));
 }

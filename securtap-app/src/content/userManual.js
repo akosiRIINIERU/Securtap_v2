@@ -1389,11 +1389,15 @@ export const MANUAL = [
       },
       {
         "type": "heading",
-        "text": "I. GUESTS WHO DID NOT CHOOSE A PROPERTY"
+        "text": "I. CHOOSING THE PROPERTY (FIRST COME, FIRST SERVED)"
       },
       {
         "type": "text",
-        "text": "In the registration form, guests pick the property from a list. A guest who picks \"Not sure yet (the host will assign it)\" is still saved, with an orange \"NEEDS PROPERTY\" badge, and every admin gets a \"New guest: assign a property\" notification."
+        "text": "In the registration form, guests must pick the property from the list (there is no \"Not sure yet\" choice), so every booking is checked against the other bookings there the moment it arrives. The first booking for a time keeps it; a later one for the same time is refused and that guest is emailed the free times. A guest who did not choose a property, or chose one that was just removed from the app, is emailed to fill in the form again."
+      },
+      {
+        "type": "text",
+        "text": "Older guests saved without a property (from before this change) still show an orange \"NEEDS PROPERTY\" badge:"
       },
       {
         "type": "item",
@@ -1405,11 +1409,11 @@ export const MANUAL = [
         "type": "item",
         "marker": "2.",
         "level": 0,
-        "text": "Choose the property."
+        "text": "Choose the property. It is refused if those times are already taken."
       },
       {
         "type": "text",
-        "text": "SecurTap then creates and emails their door PIN for that property's lock before check-in, and resets it at check-out, as usual. Until a property is assigned, no PIN is sent and the guest cannot be checked in."
+        "text": "Until a property is assigned, no PIN is sent and the guest cannot be checked in."
       },
       {
         "type": "text",
@@ -1689,7 +1693,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Which property (a list of every property in the app, plus \"Not sure yet\"), name, email, phone, address, check-in date + time, check-out date + time (times are chosen from a 12-hour list, e.g. 2:00 PM), number of guests, notes, privacy consent. -> Guest receives a confirmation email with their booking reference. -> If someone else is already booked there at that time, the booking is"
+        "text": "Which property (a list of every property in the app; required), name, email, phone, address, check-in date + time, check-out date + time (times are chosen from a 12-hour list, e.g. 2:00 PM), number of guests, notes, privacy consent. -> Guest receives a confirmation email with their booking reference. -> If someone else is already booked there at that time, the booking is"
       },
       {
         "type": "text",
@@ -2138,7 +2142,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Form answers not in the app",
-        "desc": "Owner: run checkSetup in Apps Script. \"WRONG FORM_SECRET\": copy it again from Render. Also look for guests with the \"NEEDS PROPERTY\" badge (section 9-I)."
+        "desc": "Owner: run checkSetup in Apps Script. \"WRONG FORM_SECRET\": copy it again from Render. The guest may also have been emailed that the dates were taken (section 9-B)."
       },
       {
         "type": "row",
@@ -2574,7 +2578,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Registers (form) -> confirmation email (\"Not sure\" property -> an admin assigns it in GUESTS)"
+        "text": "Registers (form) -> confirmation email (dates already taken -> email with the free times instead)"
       },
       {
         "type": "item",

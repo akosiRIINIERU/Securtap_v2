@@ -628,17 +628,22 @@ G. CANCEL A BOOKING
      CANCELLED badge.
   4. Optional: tap "Email guest" to send a ready-made cancellation email.
 
-I. GUESTS WHO DID NOT CHOOSE A PROPERTY
----------------------------------------
-  In the registration form, guests pick the property from a list. A guest who
-  picks "Not sure yet (the host will assign it)" is still saved, with an orange
-  "NEEDS PROPERTY" badge, and every admin gets a "New guest: assign a property"
-  notification.
+I. CHOOSING THE PROPERTY (FIRST COME, FIRST SERVED)
+---------------------------------------------------
+  In the registration form, guests must pick the property from the list
+  (there is no "Not sure yet" choice), so every booking is checked against
+  the other bookings there the moment it arrives. The first booking for a
+  time keeps it; a later one for the same time is refused and that guest is
+  emailed the free times. A guest who did not choose a property, or chose
+  one that was just removed from the app, is emailed to fill in the form
+  again.
+
+  Older guests saved without a property (from before this change) still show
+  an orange "NEEDS PROPERTY" badge:
     1. GUESTS > open the guest > "Assign Property".
-    2. Choose the property.
-  SecurTap then creates and emails their door PIN for that property's lock
-  before check-in, and resets it at check-out, as usual. Until a property is
-  assigned, no PIN is sent and the guest cannot be checked in.
+    2. Choose the property. It is refused if those times are already taken.
+  Until a property is assigned, no PIN is sent and the guest cannot be
+  checked in.
 
   "Change Property" moves a reserved guest whose PIN was not sent yet. Once a
   PIN was sent, check the guest out (or cancel) and register them again.
@@ -783,8 +788,7 @@ from top to bottom:
 Share these links with guests (your administrator gets them from the setup log):
 
   1. GUEST REGISTRATION FORM
-     Which property (a list of every property in the app, plus "Not sure
-     yet"), name, email, phone, address, check-in date + time, check-out date + time
+     Which property (a list of every property in the app; required), name, email, phone, address, check-in date + time, check-out date + time
      (times are chosen from a 12-hour list, e.g. 2:00 PM), number of guests,
      notes, privacy consent.
      -> Guest receives a confirmation email with their booking reference.
@@ -1012,8 +1016,9 @@ PINS
 GUESTS / FORMS
   Form answers not in the app      Owner: run checkSetup in Apps Script.
                                    "WRONG FORM_SECRET": copy it again from
-                                   Render. Also look for guests with the
-                                   "NEEDS PROPERTY" badge (section 9-I).
+                                   Render. The guest may also have been
+                                   emailed that the dates were taken
+                                   (section 9-B).
   New property not in the form     Wait 5 minutes, or run
                                    refreshPropertyChoices in Apps Script.
   Cannot sign up                   Ask an admin to invite your email
@@ -1163,7 +1168,7 @@ NOTIFICATIONS
 
   Automatic timeline for one guest:
     - Registers (form) -> confirmation email
-      ("Not sure" property -> an admin assigns it in GUESTS)
+      (dates already taken -> email with the free times instead)
     - Up to 3 h before check-in -> warning if the lock is offline
     - 5-10 min before check-in -> new PIN emailed, works immediately
       (an offline PIN if the lock has no internet)

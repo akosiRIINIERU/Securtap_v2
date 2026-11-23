@@ -106,16 +106,16 @@ One Apps Script builds **both** forms in your Google account and sends their ans
      to turn off guest emails
    - `PROPERTY_ID` is **not needed** any more. The guest and complaint forms get a **"Which property are you staying
      at?"** dropdown that lists every property in the app. The `refreshPropertyChoices` trigger updates it every
-     5 minutes, so adding, renaming or removing a property in the app needs no script change. Guests who choose
-     "Not sure yet" appear in the app with a **NEEDS PROPERTY** badge, and an admin assigns the property there.
+     5 minutes, so adding, renaming or removing a property in the app needs no script change. On the guest form
+     the property is required (first come, first served); only the complaints form also offers "Not sure yet".
 4. In the toolbar choose **setupForms** > **Run**. Approve the permissions (Google warns because it is your own
    unverified script: Advanced > Go to SecurTap Forms).
 5. Open **Execution log**: it prints each form's link. Share the "share this" links with guests
    (booking messages, QR code at the door, etc.).
 
 What happens:
-- **Guest registration** -> the guest appears in the app's Guests tab as "reserved" at the property they chose (or
-  "NEEDS PROPERTY"), every admin gets a push, and the guest gets an email with their booking reference. No PIN is created automatically: an admin approves the guest and
+- **Guest registration** -> the guest appears in the app's Guests tab as "reserved" at the property they chose
+  (if those times are still free; otherwise the guest is emailed the free times), every admin gets a push, and the guest gets an email with their booking reference. No PIN is created automatically: an admin approves the guest and
   generates the PIN in the app.
 - **Complaints** -> the complaint appears in the app under Settings › Complaints (and Guests › Complaints), admins get a push ("Urgent complaint" for
   high urgency), it shows in Recent Activities, and the guest gets an email with a reference number.
