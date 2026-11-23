@@ -142,25 +142,85 @@ def _log_variants(kind, i, since, now_ms, size):
     ]
 
 
-def _read_log_pages(path, size, token, errors, kind):
-    """Page 1, plus the last page(s) when Tuya reports more records than fit,
-    so new records are found whichever order the lock uses."""
-    result = tuya.request("GET", path, token).get("result")
-    items = _pick_list(result)
+LOG_ORDER_KEY = "log-order:{}:{}"     # "newest" (newest records on page 1) or "oldest"
+LOG_TOTAL_KEY = "log-total:{}:{}"     # record count seen last time (to jump straight to the last page)
+LOG_MEMORY_SECONDS = 7 * 24 * 3600
+
+
+def _total_of(result):
     try:
-        total = int(result.get("total")) if isinstance(result, dict) else 0
+        return int(result.get("total")) if isinstance(result, dict) else 0
     except (TypeError, ValueError):
-        total = 0
-    if total > size:
-        last_page = (total + size - 1) // size
-        base, rest = path.split("page_no=1", 1)
-        for page in sorted({last_page - 1, last_page} - {1}):
-            if page < 2:
-                continue
-            try:
-                items = items + _pick_list(tuya.request("GET", f"{base}page_no={page}{rest}", token).get("result"))
-            except Exception as error:
-                errors.append({"api": f"{kind}-page", **_err(error)})
+        return 0
+
+
+def _newest_ms(items):
+    times = [_item_time_ms(x) or 0 for x in items if isinstance(x, dict)]
+    return max(times) if times else 0
+
+
+def _oldest_ms(items):
+    times = [t for t in (_item_time_ms(x) for x in items if isinstance(x, dict)) if t]
+    return min(times) if times else 0
+
+
+def _read_log_pages(path, size, token, errors, kind, lock_id=None, since=0):
+    """The newest records, whichever order the lock lists its history in.
+
+    Tuya API calls are limited, so the order is learned once per lock and remembered:
+    - newest first: page 1 is enough (1 call);
+    - oldest first: only the last page, found from the record count seen last time
+      (1 call, 2 when the history grew onto a new page or the window spans two pages).
+    While the order is unknown, page 1 and the last two pages are read once to learn it."""
+    base, rest = path.split("page_no=1", 1)
+    order_key = LOG_ORDER_KEY.format(kind, lock_id) if lock_id else None
+    total_key = LOG_TOTAL_KEY.format(kind, lock_id) if lock_id else None
+    order = cache.get(order_key) if order_key else None
+
+    def page(n):
+        try:
+            result = tuya.request("GET", f"{base}page_no={n}{rest}", token).get("result")
+        except Exception as error:
+            if n == 1:
+                raise
+            errors.append({"api": f"{kind}-page", **_err(error)})
+            return [], 0
+        return _pick_list(result), _total_of(result)
+
+    def last_of(total):
+        return max(1, (total + size - 1) // size)
+
+    if order == "oldest" and cache.get(total_key):
+        guess = last_of(cache.get(total_key))
+        items, total = page(guess)
+        fetched = {guess: items}
+        if total and last_of(total) != guess:              # history grew (or shrank) past that page
+            guess = last_of(total)
+            items, total = page(guess)
+            fetched[guess] = items
+        if guess > 1 and items and _oldest_ms(items) >= since:
+            # The time window may start on the page before (often already read above).
+            before = fetched.get(guess - 1)
+            items = (before if before is not None else page(guess - 1)[0]) + items
+        if total:
+            cache.set(total_key, total, LOG_MEMORY_SECONDS)
+        return items
+
+    items, total = page(1)
+    if total > size and order != "newest":
+        last_page = last_of(total)
+        tail = []
+        for n in sorted({last_page - 1, last_page} - {1}):
+            if n >= 2:
+                tail += page(n)[0]
+        if order_key and tail:
+            learned = "oldest" if _newest_ms(tail) > _newest_ms(items) else "newest"
+            cache.set(order_key, learned, LOG_MEMORY_SECONDS)
+        items = items + tail
+    elif order_key and total > size:
+        cache.touch(order_key, LOG_MEMORY_SECONDS)
+    if total_key and total:
+        cache.set(total_key, total, LOG_MEMORY_SECONDS)
     return items
 
 
@@ -180,10 +240,11 @@ def _fetch_recent(kind, lock_id, i, since, now_ms, size, token, errors, probe=No
     best = []
     for idx in order:
         try:
-            items = _read_log_pages(variants[idx], size, token, errors, kind)
+            items = _read_log_pages(variants[idx], size, token, errors, kind, lock_id=lock_id, since=since)
             if probe is None and idx == cached:
                 # This style returned records before, so an empty answer just means nothing
                 # new happened. Trying the other styles would cost up to 4 more calls each time.
+                cache.touch(key, LOG_MEMORY_SECONDS)
                 return items
         except Exception as error:
             errors.append({"api": kind, **_err(error)})
@@ -199,7 +260,7 @@ def _fetch_recent(kind, lock_id, i, since, now_ms, size, token, errors, probe=No
                 best = items
             continue
         if items:
-            cache.set(key, idx, 6 * 3600)
+            cache.set(key, idx, LOG_MEMORY_SECONDS)  # a lock keeps answering the same way
             return items
     return best
 

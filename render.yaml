@@ -100,3 +100,8 @@ services:
       # Warn the owner when a guest's lock is offline this many hours before check-in (0 = off)
       - key: OFFLINE_CHECKIN_WARN_HOURS
         value: "3"
+      # Tuya trial plan: 30,000 API calls a month = about 1,000 a day. After this many calls in a
+      # day, background checks pause (the app shows the last known state). PINs and lock /
+      # unlock always go through, so keep it below 1,000 to leave room for them.
+      - key: TUYA_DAILY_BUDGET
+        value: "900"

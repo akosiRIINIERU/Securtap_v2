@@ -9,7 +9,7 @@
         "EXPO_PUBLIC_API_URL": "https://securtap-api.onrender.com",
         "EXPO_PUBLIC_APP_NAME": "SecurTap",
         "EXPO_PUBLIC_REFRESH_INTERVAL_MS": "5000",
-        "EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS": "15000"
+        "EXPO_PUBLIC_LOCK_POLL_INTERVAL_MS": "30000"
       }
     },
     "preview": {

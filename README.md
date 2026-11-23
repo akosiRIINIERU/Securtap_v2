@@ -260,28 +260,28 @@ Approximate prices as of November 2026, at about ₱58 = $1. Check each provider
 - **Smart lock:** at least **₱2,500** (about $43) per lock (Tuya-compatible).
 
 ### Tuya API limit
-Tuya's free Trial reportedly allows **about 26,000 API calls a month** and must be renewed periodically. Check the current quota in the Tuya console (**Cloud › project › resource usage**).
+Tuya's free Trial ("Cloud Develop Base Resource Trial") allows **30,000 API calls a month** (about 1,000 a day). Message Subscription (140,000) is a separate quota that SecurTap does not use. Check the current usage in the Tuya console (**Cloud › project › resource usage**).
 
 How the server saves calls:
-- **One live read is shared by everyone.** The app's status checks (every 15 s per screen) reuse one Tuya read for `TUYA_STATUS_CACHE_SECONDS` (15 s), however many phones are open.
-- **The working Tuya API is remembered per lock**, so a lock that only answers on a fallback API doesn't cost a failed call every time.
-- **Door logs:** an empty answer from the request style that already works is trusted (it used to try up to 5 styles).
-- **The scheduled check** reads online/battery at most every `SYNC_DEVICE_CHECK_SECONDS` (10 min). It skips door logs when the app checked them moments ago.
-- **Daily safety limit:** `TUYA_DAILY_BUDGET` (0 = off). Once today's calls reach it, live polls and scheduled checks pause and the app shows the last known state. PINs and lock/unlock still work. `GET /api/tuya-usage/` (signed in) and each sync-events response show the calls since the last restart.
+- **One live read is shared by everyone.** The app checks lock status every 30 s while a lock screen is open, and the server reuses one Tuya read for `TUYA_STATUS_CACHE_SECONDS` (30 s), however many phones are open. Online state is reused for `TUYA_ONLINE_CACHE_SECONDS` (2 min).
+- **Door logs: one call per check.** Many locks return their whole history (page 1 = oldest). The server learns once per lock whether the newest records are on the first or the last page, and remembers the record count, so later checks read just that one page (it used to read 3 pages for unlocks and 3 for alarms every time).
+- **The working Tuya API is remembered per lock** (7 days), so a lock that only answers on a fallback API doesn't cost a failed call every time.
+- **The scheduled check** (Apps Script `runSync`, every 10 min by default) reads online/battery at most every `SYNC_DEVICE_CHECK_SECONDS` (30 min). With the app open, door events are also checked at most every `LIVE_EVENT_CHECK_SECONDS` (60 s), and right away when the lock state changes.
+- **Daily safety limit:** `TUYA_DAILY_BUDGET` (900 in render.yaml). Once today's calls reach it, live polls and scheduled checks pause and the app shows the last known state. PINs and lock/unlock still work. `GET /api/tuya-usage/` (signed in) and each sync-events response show the calls since the last restart.
 
-Rough calls per lock:
+Rough calls per lock (estimates):
 
 | Situation | Calls a minute | Per day |
 |---|---|---|
-| App open on Home / Locks / Entry Logs (any number of phones) | about 11 | — |
-| Scheduled check every 1 min, app closed | about 2.2 | about 3,200 |
-| Scheduled check every 5 min, app closed | about 0.6 | about 860 |
-| Scheduled check every 10 min, app closed | about 0.4 | about 580 |
+| App open on Home / Lock (any number of phones) | about 4.5 | — |
+| Scheduled check every 10 min (default), app closed | about 0.3 | about 400 |
+| Scheduled check every 5 min, app closed | about 0.5 | about 700 |
+| Scheduled check every 1 min, app closed | about 2 | about 3,000 |
 
 **Low on quota before a demo:**
 1. Read how many calls are left in the Tuya console. Set `TUYA_DAILY_BUDGET` on Render to about *calls left ÷ days left*.
-2. Until the demo, set the cron-job.org job to **every 10 minutes**, and keep the app closed when you aren't using it.
-3. On demo day, set the job back to **every minute** and raise or remove `TUYA_DAILY_BUDGET`.
+2. Until the demo, keep `SYNC_EVERY_MINUTES` at 10 or more (Apps Script, then run setupForms), and keep the app closed when you aren't using it.
+3. On demo day you can set it to 5 (faster closed-app alerts) and raise `TUYA_DAILY_BUDGET`.
 4. Upgrade to a paid Tuya plan for real deployments.
 
 ---

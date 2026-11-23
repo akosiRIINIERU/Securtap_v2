@@ -142,17 +142,17 @@ HTTP_TIMEOUT_PUSH = env_int("HTTP_TIMEOUT_PUSH", 15)        # seconds, Expo push
 TUYA_TOKEN_DEFAULT_LIFETIME = env_int("TUYA_TOKEN_DEFAULT_LIFETIME", 7200)
 # ---- Tuya API quota savers (seconds unless noted) ----
 # Online state changes slowly; one read is reused this long.
-TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 60)
+TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 120)
 # One live status read is shared by every phone and screen for this long.
-TUYA_STATUS_CACHE_SECONDS = env_int("TUYA_STATUS_CACHE_SECONDS", 15)
+TUYA_STATUS_CACHE_SECONDS = env_int("TUYA_STATUS_CACHE_SECONDS", 30)
 # The Refresh button reads the lock again only if the last read is older than this.
 TUYA_REFRESH_MIN_SECONDS = env_int("TUYA_REFRESH_MIN_SECONDS", 5)
 # While the app is open, a status check also looks for new door events at most this often
 # (right away when the lock state changes).
-LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 20)
+LIVE_EVENT_CHECK_SECONDS = env_int("LIVE_EVENT_CHECK_SECONDS", 60)
 # The scheduled check reads online state / battery at most this often per lock
 # (door events are still checked on every run).
-SYNC_DEVICE_CHECK_SECONDS = env_int("SYNC_DEVICE_CHECK_SECONDS", 600)
+SYNC_DEVICE_CHECK_SECONDS = env_int("SYNC_DEVICE_CHECK_SECONDS", 1800)
 # Stop background Tuya use (live polls, scheduled checks) after this many calls a day (UTC).
 # PINs and lock/unlock always go through. 0 = no limit.
 TUYA_DAILY_BUDGET = env_int("TUYA_DAILY_BUDGET", 0)

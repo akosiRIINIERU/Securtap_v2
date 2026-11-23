@@ -27,7 +27,8 @@
  *        SYNC_SECRET        same value as SYNC_SECRET on Render. When set, this script also runs the
  *                           server's regular check (door events, alerts, automatic check-out) and keeps
  *                           the free Render server awake, so no cron-job.org account is needed.
- *        SYNC_EVERY_MINUTES how often that check runs: 1, 5, 10, 15 or 30 (default 5)
+ *        SYNC_EVERY_MINUTES how often that check runs: 1, 5, 10, 15 or 30 (default 10). Each run uses
+ *                           Tuya API calls; with the app open, door events are also checked live.
  *        TIMEZONE_OFFSET    default +08:00
  *        CHECK_IN_TIME      default 14:00:00
  *        CHECK_OUT_TIME     default 11:00:00
@@ -50,7 +51,7 @@ var DEFAULTS = {
   SEND_GUEST_EMAIL: 'true',
   AUTO_SEND_PINS: 'true',
   PIN_SEND_MINUTES_BEFORE: '5',
-  SYNC_EVERY_MINUTES: '5',
+  SYNC_EVERY_MINUTES: '10', // Tuya trial: 30,000 API calls a month; every 5 min uses about twice as many
   TIMEZONE_OFFSET: '+08:00', // Philippines / Singapore
   CHECK_IN_TIME: '14:00:00',
   CHECK_OUT_TIME: '11:00:00',

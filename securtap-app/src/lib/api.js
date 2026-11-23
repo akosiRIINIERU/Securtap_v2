@@ -492,13 +492,60 @@ export function isAppInBackground() {
   return state === 'background' || state === 'inactive';
 }
 
+// One shared change check for every open screen. The tab screens stay mounted, so with
+// a timer per screen the app sent ~6 requests every few seconds; now it sends one, for
+// all the tables any screen is watching, and each screen hears about its own tables.
+const changeHub = {
+  channels: new Set(),
+  timer: null,
+  appStateSub: null,
+  inFlight: false,
+
+  add(channel) {
+    this.channels.add(channel);
+    if (!this.timer) {
+      this.timer = setInterval(() => this.check(), CHANGE_POLL_INTERVAL_MS);
+      this.appStateSub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') this.check();
+      });
+    }
+    this.check(); // a newly opened screen records where things stand right away
+  },
+
+  remove(channel) {
+    this.channels.delete(channel);
+    if (!this.channels.size && this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+      this.appStateSub?.remove();
+      this.appStateSub = null;
+    }
+  },
+
+  async check() {
+    // Read the app state live: in a built APK the first screen opens before Android
+    // reports "active", so a value saved at that moment would stop all updates.
+    if (this.inFlight || isAppInBackground() || !this.channels.size) return;
+    const tables = [...new Set([...this.channels].flatMap((c) => c.tables()))];
+    if (!tables.length) return;
+    this.inFlight = true;
+    try {
+      const stamps = await authed(`/api/data/changes/?tables=${encodeURIComponent(tables.join(','))}`);
+      [...this.channels].forEach((channel) => channel.receive(stamps));
+    } catch {
+      // Offline or signed out; try again on the next tick.
+    } finally {
+      this.inFlight = false;
+    }
+  },
+};
+
 class Channel {
   constructor(name) {
     this.name = name;
     this.handlers = [];
-    this.timer = null;
     this.stamps = null;
-    this.appStateSub = null;
+    this.subscribed = false;
   }
 
   on(_type, filter, callback) {
@@ -508,50 +555,43 @@ class Channel {
     return this;
   }
 
-  async check() {
-    // Read the app state live: in a built APK the first screen opens before Android
-    // reports "active", so a value saved at that moment would stop all updates.
-    if (isAppInBackground() || !this.handlers.length) return;
-    const tables = [...new Set(this.handlers.map((h) => h.table))];
-    try {
-      const stamps = await authed(`/api/data/changes/?tables=${encodeURIComponent(tables.join(','))}`);
-      const previous = this.stamps;
-      this.stamps = stamps;
-      if (!previous) return; // first check only records where we are
-      const changed = new Set(tables.filter((t) => stamps[t] !== previous[t]));
-      if (!changed.size) return;
-      const called = new Set();
-      this.handlers.forEach(({ table, callback }) => {
-        if (changed.has(table) && !called.has(callback)) {
-          called.add(callback);
-          try {
-            callback({ table, eventType: '*' });
-          } catch (error) {
-            console.error(`Live update handler failed (${this.name}):`, error);
-          }
+  tables() {
+    return [...new Set(this.handlers.map((h) => h.table))];
+  }
+
+  receive(allStamps) {
+    const tables = this.tables();
+    const stamps = Object.fromEntries(tables.map((t) => [t, allStamps?.[t]]));
+    const previous = this.stamps;
+    this.stamps = stamps;
+    if (!previous) return; // first check only records where we are
+    const changed = new Set(tables.filter((t) => stamps[t] !== previous[t]));
+    if (!changed.size) return;
+    const called = new Set();
+    this.handlers.forEach(({ table, callback }) => {
+      if (changed.has(table) && !called.has(callback)) {
+        called.add(callback);
+        try {
+          callback({ table, eventType: '*' });
+        } catch (error) {
+          console.error(`Live update handler failed (${this.name}):`, error);
         }
-      });
-    } catch {
-      // Offline or signed out; try again on the next tick.
-    }
+      }
+    });
   }
 
   subscribe(statusCallback) {
-    if (this.timer) return this;
-    this.check();
-    this.timer = setInterval(() => this.check(), CHANGE_POLL_INTERVAL_MS);
-    this.appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') this.check();
-    });
+    if (this.subscribed) return this;
+    this.subscribed = true;
+    changeHub.add(this);
     if (typeof statusCallback === 'function') statusCallback('SUBSCRIBED');
     return this;
   }
 
   unsubscribe() {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-    this.appStateSub?.remove();
-    this.appStateSub = null;
+    if (!this.subscribed) return;
+    this.subscribed = false;
+    changeHub.remove(this);
   }
 }
 
