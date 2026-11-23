@@ -660,7 +660,18 @@ export default function SettingsScreen({ navigation, onLogout }) {
       </Sheet>
 
       {/* Password sheet */}
-      <Sheet visible={passwordModal} onClose={() => setPasswordModal(false)} colors={colors} title="Change password">
+      <Sheet
+        visible={passwordModal}
+        onClose={() => {
+          // Never keep typed passwords around after the sheet closes.
+          setPasswordModal(false);
+          setCurrentPassword('');
+          setNewPassword('');
+          setConfirmPassword('');
+        }}
+        colors={colors}
+        title="Change password"
+      >
         <Text style={s.label}>Current password</Text>
         <TextInput
           style={s.input}

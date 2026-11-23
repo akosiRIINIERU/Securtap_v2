@@ -500,6 +500,7 @@ const changeHub = {
   timer: null,
   appStateSub: null,
   inFlight: false,
+  again: false,
 
   add(channel) {
     this.channels.add(channel);
@@ -525,10 +526,15 @@ const changeHub = {
   async check() {
     // Read the app state live: in a built APK the first screen opens before Android
     // reports "active", so a value saved at that moment would stop all updates.
-    if (this.inFlight || isAppInBackground() || !this.channels.size) return;
+    if (isAppInBackground() || !this.channels.size) return;
+    if (this.inFlight) {
+      this.again = true; // a screen opened meanwhile: check once more right after
+      return;
+    }
     const tables = [...new Set([...this.channels].flatMap((c) => c.tables()))];
     if (!tables.length) return;
     this.inFlight = true;
+    this.again = false;
     try {
       const stamps = await authed(`/api/data/changes/?tables=${encodeURIComponent(tables.join(','))}`);
       [...this.channels].forEach((channel) => channel.receive(stamps));
@@ -537,6 +543,7 @@ const changeHub = {
     } finally {
       this.inFlight = false;
     }
+    if (this.again) this.check();
   },
 };
 
@@ -559,13 +566,18 @@ class Channel {
     return [...new Set(this.handlers.map((h) => h.table))];
   }
 
+  // Compares only the tables this reply actually covers: a screen opened while a check was
+  // running gets a reply without its tables, which must not count as "changed" later.
+  // The first stamp seen for a table only records where things stand.
   receive(allStamps) {
-    const tables = this.tables();
-    const stamps = Object.fromEntries(tables.map((t) => [t, allStamps?.[t]]));
-    const previous = this.stamps;
-    this.stamps = stamps;
-    if (!previous) return; // first check only records where we are
-    const changed = new Set(tables.filter((t) => stamps[t] !== previous[t]));
+    if (!this.stamps) this.stamps = {};
+    const changed = new Set();
+    this.tables().forEach((t) => {
+      if (!allStamps || !Object.prototype.hasOwnProperty.call(allStamps, t)) return;
+      const known = Object.prototype.hasOwnProperty.call(this.stamps, t);
+      if (known && this.stamps[t] !== allStamps[t]) changed.add(t);
+      this.stamps[t] = allStamps[t];
+    });
     if (!changed.size) return;
     const called = new Set();
     this.handlers.forEach(({ table, callback }) => {

@@ -1,19 +1,23 @@
 // Small, subtle animations used across the app. Built on React Native's Animated
 // (native driver), so they run smoothly without extra libraries. Every animation is
 // skipped when the phone's "Remove animations" accessibility setting is on.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 let reduceMotion = false;
-AccessibilityInfo.isReduceMotionEnabled?.()
-  .then((on) => {
+try {
+  Promise.resolve(AccessibilityInfo.isReduceMotionEnabled?.())
+    .then((on) => {
+      reduceMotion = !!on;
+    })
+    .catch(() => {});
+  AccessibilityInfo.addEventListener?.('reduceMotionChanged', (on) => {
     reduceMotion = !!on;
-  })
-  .catch(() => {});
-AccessibilityInfo.addEventListener?.('reduceMotionChanged', (on) => {
-  reduceMotion = !!on;
-});
+  });
+} catch {
+  // Older systems without the setting: keep animations on.
+}
 
 export function motionEnabled() {
   return !reduceMotion;
@@ -123,21 +127,23 @@ export function AnimatedLockIcon({ name, size, color, state }) {
 // A status dot with a soft ripple, for "Online".
 export function PulseDot({ color, size = 8, active = true, style }) {
   const ripple = useRef(new Animated.Value(0)).current;
-  const [on] = useState(() => active && motionEnabled());
+  // Worked out on every render, so a lock that comes online later starts pulsing.
+  const on = active && motionEnabled();
 
   useEffect(() => {
-    if (!active || !on) return undefined;
+    if (!on) return undefined;
+    ripple.setValue(0);
     const loop = Animated.loop(
       Animated.timing(ripple, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: true })
     );
     loop.start();
     return () => loop.stop();
-  }, [active, on]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dot = { width: size, height: size, borderRadius: size / 2, backgroundColor: color };
   return (
     <Animated.View style={[{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }, style]}>
-      {active && on ? (
+      {on ? (
         <Animated.View
           style={[
             dot,

@@ -154,6 +154,10 @@ class SignUpView(_Public):
         user.updated_at = timezone.now()
         user.save()
 
+        if not _codes_left_today(user):
+            # Stops anyone from flooding an invited person's inbox by signing up again and again.
+            return error("Too many codes requested today. Try again tomorrow.", status=429,
+                         code="over_email_send_rate_limit")
         try:
             _create_and_send_code(user, EmailCode.SIGNUP)
         except EmailError:

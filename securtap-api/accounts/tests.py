@@ -366,6 +366,14 @@ class SecurityHardeningTests(TestCase):
             self.client.post("/api/auth/recover/", {"email": "owner@example.com"}, format="json")
         self.assertEqual(len(self.sent), 5)                                   # EMAIL_CODES_PER_DAY
 
+    def test_signing_up_again_and_again_cannot_flood_an_inbox(self):
+        AdminInvite.objects.create(email="owner2@example.com", invited_by=self.user.id)
+        sent_before = len(self.sent)
+        codes = [self.client.post("/api/auth/signup/", {"email": "owner2@example.com", "password": "password123"},
+                                  format="json").status_code for _ in range(7)]
+        self.assertEqual(len(self.sent) - sent_before, 5)
+        self.assertEqual(codes[-1], 429)
+
     def test_wrong_code_guesses_are_capped_per_day(self):
         def guess(token):
             return self.client.post("/api/auth/verify/", {"email": "owner@example.com", "token": token,
