@@ -21,6 +21,7 @@ import {
   getErrorMessage,
 } from '../lib/api';
 import { PageTitle } from '../components/PageTitle';
+import { FadeInView } from '../components/Motion';
 import { propertyStatus, statusCounts } from '../lib/propertyStatus';
 import { useTheme } from '../context/ThemeContext';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
@@ -434,7 +435,7 @@ export default function DashboardScreen() {
           {new Date().toLocaleDateString()}
         </Text>
 
-        <View style={styles.metricsRow}>
+        <FadeInView index={0} style={styles.metricsRow}>
 
           <View style={styles.metricCard}>
             <View style={styles.iconCircle}>
@@ -490,9 +491,9 @@ export default function DashboardScreen() {
             </Text>
           </View>
 
-        </View>
+        </FadeInView>
 
-        <View style={styles.section}>
+        <FadeInView index={1} style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Property Status</Text>
           </View>
@@ -545,9 +546,9 @@ export default function DashboardScreen() {
               })()}
             </>
           )}
-        </View>
+        </FadeInView>
 
-        <View style={styles.section}>
+        <FadeInView index={2} style={styles.section}>
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
@@ -639,9 +640,9 @@ export default function DashboardScreen() {
             })
           )}
 
-        </View>
+        </FadeInView>
 
-        <View style={styles.section}>
+        <FadeInView index={3} style={styles.section}>
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
@@ -709,9 +710,9 @@ export default function DashboardScreen() {
             })
           )}
 
-        </View>
+        </FadeInView>
 
-        <View style={styles.section}>
+        <FadeInView index={4} style={styles.section}>
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
@@ -768,7 +769,7 @@ export default function DashboardScreen() {
             ))
           )}
 
-        </View>
+        </FadeInView>
 
       </ScrollView>
     </SafeAreaView>

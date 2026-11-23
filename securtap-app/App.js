@@ -40,6 +40,8 @@ function MainAppTabs({ onLogout }) {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
+        // Tabs slide and fade into each other instead of switching instantly.
+        animation: 'shift',
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
@@ -69,7 +71,7 @@ function MainAppTabs({ onLogout }) {
       <Tab.Screen name="Lock" component={LockManagementScreen} />
       <Tab.Screen name="Settings">
         {() => (
-          <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
+          <SettingsStack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
             <SettingsStack.Screen name="SettingsHome">
               {(props) => <SettingsScreen {...props} onLogout={onLogout} />}
             </SettingsStack.Screen>

@@ -27,6 +27,7 @@ import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 import { useTheme } from '../context/ThemeContext';
 import { useRole } from '../lib/useRole';
 import { PageTitle } from '../components/PageTitle';
+import { AnimatedLockIcon, FadeInView, PulseDot } from '../components/Motion';
 import { APP_NAME, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
 
 const LOCK_COLUMNS = [
@@ -734,7 +735,7 @@ Enter it on the lock keypad.`,
             </Text>
           </View>
         ) : (
-          locks.map((lock) => {
+          locks.map((lock, lockIndex) => {
             const property = properties.find(
               (item) => item.id === lock.property_id
             );
@@ -749,8 +750,8 @@ Enter it on the lock keypad.`,
             const conn = connectionInfo(lock);
 
             return (
+              <FadeInView key={lock.id} index={lockIndex}>
               <TouchableOpacity
-                key={lock.id}
                 activeOpacity={0.85}
                 onPress={() => openLockDetails(lock)}
                 style={[
@@ -760,7 +761,7 @@ Enter it on the lock keypad.`,
               >
                 <View style={styles.lockTop}>
                   <View style={[styles.lockIcon, { backgroundColor: `${st.color}22` }]}>
-                    <Ionicons name={st.icon} size={26} color={st.color} />
+                    <AnimatedLockIcon name={st.icon} size={26} color={st.color} state={lock.status} />
                   </View>
 
                   <View style={styles.lockInfo}>
@@ -784,7 +785,7 @@ Enter it on the lock keypad.`,
 
                     <View style={styles.pillRow}>
                       <View style={[styles.pill, { backgroundColor: `${conn.color}1f` }]}>
-                        <View style={[styles.connDot, { backgroundColor: conn.color }]} />
+                        <PulseDot color={conn.color} active={conn.state === 'online'} />
                         <Text style={[styles.pillText, { color: conn.color }]}>{conn.label}</Text>
                       </View>
                       <View style={[styles.pill, { backgroundColor: `${st.color}1f` }]}>
@@ -818,6 +819,7 @@ Enter it on the lock keypad.`,
                   ) : null}
                 </View>
               </TouchableOpacity>
+              </FadeInView>
             );
           })
         )}
@@ -872,7 +874,7 @@ Enter it on the lock keypad.`,
                 return (
                   <View style={styles.tileRow}>
                     <View style={[styles.tile, { backgroundColor: colors.card }]}>
-                      <Ionicons name={st.icon} size={28} color={st.color} />
+                      <AnimatedLockIcon name={st.icon} size={28} color={st.color} state={selectedLock?.status} />
                       <Text style={[styles.tileValue, { color: st.color }]}>{st.label}</Text>
                       <Text style={[styles.tileLabel, { color: colors.secondaryText }]}>Lock</Text>
                     </View>

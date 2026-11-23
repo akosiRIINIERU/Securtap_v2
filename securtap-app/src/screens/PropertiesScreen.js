@@ -20,6 +20,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useRole } from '../lib/useRole';
 import { APP_NAME } from '../constants';
 import { PageTitle } from '../components/PageTitle';
+import { FadeInView } from '../components/Motion';
 import { propertyStatus } from '../lib/propertyStatus';
 
 // Only needed for troubleshooting now: the Google Forms list properties by name.
@@ -548,7 +549,7 @@ export default function PropertiesScreen({ navigation }) {
             </Text>
           </View>
         ) : (
-          properties.map((property) => {
+          properties.map((property, propertyIndex) => {
             const propertyName =
               property.property_name ||
               property.name ||
@@ -556,8 +557,8 @@ export default function PropertiesScreen({ navigation }) {
             const { status, detail } = propertyStatus(property.id, guests);
 
             return (
+              <FadeInView key={property.id} index={propertyIndex}>
               <TouchableOpacity
-                key={property.id}
                 style={[
                   styles.propertyCard,
                   { backgroundColor: colors.card },
@@ -620,6 +621,7 @@ export default function PropertiesScreen({ navigation }) {
                   color={colors.secondaryText}
                 />
               </TouchableOpacity>
+              </FadeInView>
             );
           })
         )}

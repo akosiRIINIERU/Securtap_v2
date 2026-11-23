@@ -32,6 +32,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { useRole } from '../lib/useRole';
 import { PageTitle } from '../components/PageTitle';
+import { FadeInView, PressableScale } from '../components/Motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComplaintsList } from './ComplaintsScreen';
 
@@ -1229,7 +1230,7 @@ export default function GuestsScreen() {
     );
   }
 
-  function renderGuest({ item }) {
+  function renderGuest({ item, index }) {
     const daysRemaining =
       getDaysRemaining(
         item.deletion_scheduled_at
@@ -1278,7 +1279,7 @@ export default function GuestsScreen() {
     );
 
     return (
-      <View style={[styles.guestCard, expanded && styles.guestCardOpen]}>
+      <FadeInView index={index} style={[styles.guestCard, expanded && styles.guestCardOpen]}>
         <Pressable
           style={styles.guestTop}
           onPress={() => toggleGuest(item.id)}
@@ -1472,7 +1473,7 @@ export default function GuestsScreen() {
             ) : null}
           </View>
         ) : null}
-      </View>
+      </FadeInView>
     );
   }
 
@@ -2378,16 +2379,19 @@ export default function GuestsScreen() {
           </Text>
         </View>
 
-        <Pressable
+        <PressableScale
           style={styles.addButton}
           onPress={openRegistration}
+          scaleTo={0.9}
+          accessibilityRole="button"
+          accessibilityLabel="Register guest"
         >
           <Ionicons
             name="add"
             size={25}
             color={colors.onPrimary}
           />
-        </Pressable>
+        </PressableScale>
 
       </View>
 
