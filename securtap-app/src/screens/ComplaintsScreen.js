@@ -65,7 +65,6 @@ function formatWhen(value) {
 // Full-page screen (Settings > Complaints).
 export default function ComplaintsScreen({ navigation }) {
   const { colors } = useTheme();
-  const { isOwner } = useRole(); // only owners may delete complaints
 
   return (
     <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.background }]}>
@@ -85,6 +84,8 @@ export default function ComplaintsScreen({ navigation }) {
 // Filters, complaint cards and the details sheet. Also used as a tab in the Guests screen.
 export function ComplaintsList({ horizontalPadding = 18 }) {
   const { colors } = useTheme();
+  // Used here (also as the Complaints tab on the Guests screen): only owners may delete complaints.
+  const { isOwner } = useRole();
   const [complaints, setComplaints] = useState([]);
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
