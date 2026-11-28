@@ -390,3 +390,69 @@ class SecurityHardeningTests(TestCase):
     def test_hsts_on_https(self):
         r = self.client.get("/api/health/", secure=True)
         self.assertIn("Strict-Transport-Security", r.headers)
+
+
+@override_settings(LOGIN_MAX_FAILURES=5, LOGIN_LOCK_SECONDS=60, LOGIN_LOCK_MAX_SECONDS=900)
+class SignInLockTests(TestCase):
+    """5 wrong passwords lock sign-in for at least a minute; repeated locks wait longer."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        u = User(email="owner@example.com", email_verified=True, role="owner")
+        u.set_password("password123")
+        u.save()
+
+    def login(self, password, ip="1.1.1.1"):
+        return self.client.post("/api/auth/login/", {"email": "owner@example.com", "password": password},
+                                format="json", HTTP_X_FORWARDED_FOR=ip)
+
+    def test_fifth_wrong_password_locks_for_one_minute(self):
+        lefts = [self.login("wrong").json().get("attempts_left") for _ in range(4)]
+        self.assertEqual(lefts, [4, 3, 2, 1])
+        r = self.login("wrong")                                      # 5th
+        self.assertEqual((r.status_code, r.json()["code"], r.json()["retry_after"]), (429, "login_locked", 60))
+        self.assertEqual(r["Retry-After"], "60")
+        # Even the right password waits while locked.
+        r = self.login("password123")
+        self.assertEqual(r.status_code, 429)
+        self.assertLessEqual(r.json()["retry_after"], 61)
+
+    def test_can_sign_in_after_the_minute(self):
+        for _ in range(5):
+            self.login("wrong")
+        cache.delete("login-lock:owner@example.com:1.1.1.1")       # the minute has passed (key expired)
+        self.assertEqual(self.login("password123").status_code, 200)
+
+    def test_repeated_locks_wait_longer(self):
+        waits = []
+        for _ in range(4):
+            for _ in range(4):
+                self.login("wrong")
+            waits.append(self.login("wrong").json()["retry_after"])
+            cache.delete("login-lock:owner@example.com:1.1.1.1")   # wait it out
+        self.assertEqual(waits, [60, 120, 240, 480])
+        for _ in range(3):
+            for _ in range(5):
+                self.login("wrong")
+            cache.delete("login-lock:owner@example.com:1.1.1.1")
+        for _ in range(4):
+            self.login("wrong")
+        self.assertEqual(self.login("wrong").json()["retry_after"], 900)   # capped at 15 minutes
+
+    def test_successful_sign_in_resets_the_count(self):
+        for _ in range(4):
+            self.login("wrong")
+        self.assertEqual(self.login("password123").status_code, 200)
+        self.assertEqual(self.login("wrong").json()["attempts_left"], 4)
+
+    def test_lock_is_per_phone_or_network(self):
+        for _ in range(5):
+            self.login("wrong", ip="6.6.6.6")
+        self.assertEqual(self.login("password123", ip="6.6.6.6").status_code, 429)
+        self.assertEqual(self.login("password123", ip="1.1.1.1").status_code, 200)
+
+    def test_attempts_warning_text(self):
+        for _ in range(3):
+            r = self.login("wrong")
+        self.assertIn("2 attempts left", r.json()["error"])

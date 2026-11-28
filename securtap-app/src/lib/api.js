@@ -18,11 +18,13 @@ const SECURE_SESSION_KEY = 'securtap_session';
 const REFRESH_MARGIN_SECONDS = 60;
 
 export class ApiError extends Error {
-  constructor(message, { code = null, status = null } = {}) {
+  constructor(message, { code = null, status = null, retryAfter = null, attemptsLeft = null } = {}) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.status = status;
+    this.retryAfter = retryAfter; // seconds to wait (sign-in lock)
+    this.attemptsLeft = attemptsLeft; // wrong passwords left before the sign-in lock
   }
 }
 
@@ -78,6 +80,8 @@ async function request(path, { method = 'GET', body, token } = {}) {
     throw new ApiError(data?.error || `Request failed (HTTP ${response.status}).`, {
       code: data?.code || null,
       status: response.status,
+      retryAfter: Number.isFinite(data?.retry_after) ? data.retry_after : null,
+      attemptsLeft: Number.isFinite(data?.attempts_left) ? data.attempts_left : null,
     });
   }
 

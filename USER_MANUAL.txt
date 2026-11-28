@@ -131,6 +131,12 @@ B. SIGN IN
   2. Tap "Log In".
   You stay signed in until you tap "Log Out" at the bottom of the SETTINGS tab.
 
+  SIGN-IN LOCK: after 5 wrong passwords, sign-in is locked for 1 minute on
+  that phone or network. The Log In button shows a countdown. If it happens
+  again the same day, the wait doubles each time (2, 4, 8 minutes, up to 15).
+  Signing in successfully resets it. Forgot your password? Use "Forgot
+  password?" instead of guessing.
+
 C. FORGOT YOUR PASSWORD
 -----------------------
   Use this when you are signed out and cannot remember your password.

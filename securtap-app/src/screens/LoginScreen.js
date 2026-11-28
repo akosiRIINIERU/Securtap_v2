@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import {
@@ -28,12 +28,39 @@ export default function LoginScreen({
   // (type 'recovery' for a password reset, 'signup' for an unverified account).
   const [codeStep, setCodeStep] = useState(null);
 
+  // Sign-in lock: after 5 wrong passwords the server locks sign-in for at least a minute
+  // (longer if it keeps happening). The server enforces it; this only shows the countdown.
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [lockedEmail, setLockedEmail] = useState('');
+  const [now, setNow] = useState(Date.now());
+  // The lock is per account: typing another email clears the countdown (the server decides anyway).
+  const sameEmail = email.trim().toLowerCase() === lockedEmail;
+  const secondsLeft = sameEmail ? Math.max(0, Math.ceil((lockedUntil - now) / 1000)) : 0;
+  const locked = secondsLeft > 0;
+
+  useEffect(() => {
+    if (!lockedUntil) return undefined;
+    const timer = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= lockedUntil) {
+        clearInterval(timer);
+        setLockedUntil(0);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockedUntil]);
+
+  const countdown = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`;
+
   // =========================
   // LOGIN
   // =========================
 
   const handleLogin = async () => {
     const cleanEmail = email.trim().toLowerCase();
+
+    if (locked) return;
 
     if (!cleanEmail || !password) {
       Alert.alert(
@@ -59,6 +86,16 @@ export default function LoginScreen({
           // The server emailed a fresh code; verifying it signs the user in.
           Alert.alert('Verify Your Email', getErrorMessage(error));
           setCodeStep({ email: cleanEmail, type: 'signup' });
+          return;
+        }
+
+        if (error.code === 'login_locked' || (error.status === 429 && error.retryAfter)) {
+          const t = Date.now();
+          setNow(t);
+          setLockedUntil(t + (error.retryAfter || 60) * 1000);
+          setLockedEmail(cleanEmail);
+          setPassword('');
+          Alert.alert('Sign-in Locked', getErrorMessage(error));
           return;
         }
 
@@ -212,12 +249,18 @@ const handleForgotPassword = async () => {
         />
       </View>
 
+      {locked ? (
+        <InfoNote icon="lock-closed-outline">
+          Too many failed attempts. For your security, sign-in is locked. Try again in {countdown}.
+        </InfoNote>
+      ) : null}
+
       <PrimaryButton
-        label="Log In"
-        icon="arrow-forward"
+        label={locked ? `Locked · ${countdown}` : 'Log In'}
+        icon={locked ? 'lock-closed' : 'arrow-forward'}
         onPress={handleLogin}
         loading={loading}
-        disabled={forgotLoading}
+        disabled={forgotLoading || locked}
       />
     </AuthScreen>
   );

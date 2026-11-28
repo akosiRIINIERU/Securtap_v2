@@ -300,6 +300,10 @@ export const MANUAL = [
         "text": "You stay signed in until you tap \"Log Out\" at the bottom of the SETTINGS tab."
       },
       {
+        "type": "text",
+        "text": "SIGN-IN LOCK: after 5 wrong passwords, sign-in is locked for 1 minute on that phone or network. The Log In button shows a countdown. If it happens again the same day, the wait doubles each time (2, 4, 8 minutes, up to 15). Signing in successfully resets it. Forgot your password? Use \"Forgot password?\" instead of guessing."
+      },
+      {
         "type": "heading",
         "text": "C. FORGOT YOUR PASSWORD"
       },

@@ -89,25 +89,70 @@ def _bump(key, seconds):
     cache.set(key, _count(key) + 1, seconds)
 
 
-def _login_keys(email, ip):
-    # (cache key, limit, window): this account from this IP / this IP for any account /
-    # this account from everywhere. An attacker can no longer lock the real owner out from
-    # their own phone, and one source cannot try password after password on many accounts.
-    window = settings.LOGIN_LOCKOUT_SECONDS
+# ---- Sign-in lock ----
+# LOGIN_MAX_FAILURES (5) wrong passwords for one account from one IP lock it there for
+# LOGIN_LOCK_SECONDS (1 minute). Each further lock within a day doubles the wait, up to
+# LOGIN_LOCK_MAX_SECONDS (15 minutes), so guessing stays slow. The lock is per account AND
+# IP, so an attacker cannot lock the real owner out of their own phone. Two wider limits
+# stay as a safety net: one IP across many accounts, and one account from many IPs.
+
+def _lock_keys(email, ip):
+    pair = f"{email}:{ip}"
+    return f"login-fail:{pair}", f"login-lock:{pair}", f"login-locks:{pair}"
+
+
+def _wide_keys(email, ip):
+    # (cache key, limit, window)
     return [
-        (f"login-fail:{email}:{ip}", settings.LOGIN_MAX_FAILURES, window),
-        (f"login-fail-ip:{ip}", settings.LOGIN_IP_MAX_FAILURES, window),
+        (f"login-fail-ip:{ip}", settings.LOGIN_IP_MAX_FAILURES, settings.LOGIN_LOCKOUT_SECONDS),
         (f"login-fail-acct:{email}", settings.LOGIN_ACCOUNT_MAX_FAILURES, 3600),
     ]
 
 
-def _too_many_logins(email, ip):
-    return any(_count(key) >= limit for key, limit, _ in _login_keys(email, ip))
+def _login_wait(email, ip):
+    """Seconds until this account may try again from this IP (0 = may try now)."""
+    _, lock_key, _ = _lock_keys(email, ip)
+    until = cache.get(lock_key)
+    if until:
+        left = int(until - timezone.now().timestamp()) + 1
+        if left > 0:
+            return left
+    for key, limit, window in _wide_keys(email, ip):
+        if _count(key) >= limit:
+            return window
+    return 0
 
 
 def _record_login_failure(email, ip):
-    for key, _, window in _login_keys(email, ip):
+    """Counts a wrong password. Returns (attempts left before the lock, lock seconds or 0)."""
+    for key, _, window in _wide_keys(email, ip):
         _bump(key, window)
+    fail_key, lock_key, locks_key = _lock_keys(email, ip)
+    _bump(fail_key, settings.LOGIN_LOCKOUT_SECONDS)
+    failures = _count(fail_key)
+    if failures < settings.LOGIN_MAX_FAILURES:
+        return settings.LOGIN_MAX_FAILURES - failures, 0
+    locks = _count(locks_key)
+    seconds = min(settings.LOGIN_LOCK_SECONDS * (2 ** locks), settings.LOGIN_LOCK_MAX_SECONDS)
+    cache.set(lock_key, timezone.now().timestamp() + seconds, seconds)
+    cache.set(locks_key, locks + 1, DAY)
+    cache.delete(fail_key)  # after the wait, LOGIN_MAX_FAILURES more tries
+    return 0, seconds
+
+
+def _wait_text(seconds):
+    if seconds < 60:
+        return f"{seconds} seconds"
+    minutes = (seconds + 59) // 60
+    return f"{minutes} minute{'s' if minutes != 1 else ''}"
+
+
+def _locked_response(seconds):
+    return Response({
+        "error": f"Too many failed attempts. For your security, sign-in is locked. Try again in {_wait_text(seconds)}.",
+        "code": "login_locked",
+        "retry_after": seconds,
+    }, status=429, headers={"Retry-After": str(seconds)})
 
 
 DAY = 24 * 3600
@@ -265,14 +310,18 @@ class LoginView(_Public):
         password = body.get("password") if isinstance(body.get("password"), str) else ""
 
         ip = client_ip(request)
-        if _too_many_logins(email, ip):
-            return error("Too many failed attempts. Try again in a few minutes.", status=429,
-                         code="over_request_rate_limit")
+        wait = _login_wait(email, ip)
+        if wait:
+            return _locked_response(wait)
 
         user = User.objects.filter(email=email).first()
         if user is None or not user.check_password(password):
-            _record_login_failure(email, ip)
-            return error("The email or password is incorrect.", code="invalid_credentials")
+            left, locked_for = _record_login_failure(email, ip)
+            if locked_for:
+                return _locked_response(locked_for)
+            hint = f" {left} attempt{'s' if left != 1 else ''} left before sign-in is locked." if left <= 3 else ""
+            return Response({"error": "The email or password is incorrect." + hint, "code": "invalid_credentials",
+                             "attempts_left": left}, status=400)
         if not user.is_active:
             return error(f"This account no longer has access to {settings.ORGANIZATION_NAME}. Ask an admin to "
                          "invite you again.", status=403, code="access_removed")
@@ -286,7 +335,8 @@ class LoginView(_Public):
             return error("Please verify your email before logging in. We sent you a new code.",
                          code="email_not_confirmed")
 
-        cache.delete(f"login-fail:{email}:{ip}")
+        fail_key, _, locks_key = _lock_keys(email, ip)
+        cache.delete_many([fail_key, locks_key])  # signed in: start fresh
         return Response({"user": user.as_json(), "session": tokens.issue_session(user)})
 
 
