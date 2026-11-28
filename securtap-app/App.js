@@ -70,7 +70,12 @@ function MainAppTabs({ onLogout }) {
       <Tab.Screen name="Properties" component={PropertiesScreen} />
       <Tab.Screen name="Guests" component={GuestsScreen} />
       <Tab.Screen name="Lock" component={LockManagementScreen} />
-      <Tab.Screen name="Settings">
+      <Tab.Screen
+        name="Settings"
+        // Leaving the tab closes any Settings sub-page, so tapping Settings always opens
+        // the Settings page itself.
+        options={{ popToTopOnBlur: true }}
+      >
         {() => (
           <SettingsStack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
             <SettingsStack.Screen name="SettingsHome">

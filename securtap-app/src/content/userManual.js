@@ -237,7 +237,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "SecurTap is for Mesa Verde staff only. Before you sign up, an existing admin must invite your email (SETTINGS > Admin accounts, section 4-F). The very first account needs no invitation."
+        "text": "SecurTap is for Mesa Verte staff only. Before you sign up, an existing admin must invite your email (SETTINGS > Admin accounts, section 4-F). The very first account needs no invitation."
       },
       {
         "type": "item",
@@ -594,7 +594,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Every property has a Property ID (a long code). Tap the property to see it. The Google Forms do NOT need it any more: guests choose the property by its name (section 14), so give every property a clear name, for example \"Mesa Verde Unit 3\". A new or renamed property shows up in the forms within 5 minutes, without changing the script."
+        "text": "Every property has a Property ID (a long code). Tap the property to see it. The Google Forms do NOT need it any more: guests choose the property by its name (section 14), so give every property a clear name, for example \"Mesa Verte Unit 3\". A new or renamed property shows up in the forms within 5 minutes, without changing the script."
       },
       {
         "type": "heading",
@@ -898,6 +898,12 @@ export const MANUAL = [
         "marker": "•",
         "level": 0,
         "text": "Online / Offline (first pill, green or red dot): whether the lock is connected to Wi-Fi and Tuya Cloud right now. Checked every few seconds while the LOCK page is open."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Not responding (red): Tuya still calls the lock online, but it has not reported anything (and had no door events) for 24 hours. Battery locks sleep, so Tuya often keeps them \"online\" after they lose power or Wi-Fi. Check the batteries and the Wi-Fi. The lock details show when it last reported."
       },
       {
         "type": "item",
@@ -1239,7 +1245,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Remember: an offline PIN cannot be deleted early. Keep it short."
+        "text": "REMOVING AN OFFLINE PIN: it is stored inside the lock, so it can only be removed at the door. Tap the bin icon next to it > \"Get clear code\". Type the clear code on the keypad (then # or the lock button): EVERY offline PIN on that lock stops working. Then tap \"I entered it at the door\". The clear code works for 1 hour. Some lock models do not support clear codes; their offline PINs stop by themselves at the end time."
       },
       {
         "type": "text",
@@ -1669,7 +1675,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Admin accounts",
-        "desc": "Everyone who shares this Mesa Verde account. Invite a new admin by email, cancel an invitation, or remove an admin (section 4-F)."
+        "desc": "Everyone who shares this Mesa Verte account. Invite a new admin by email, cancel an invitation, or remove an admin (section 4-F)."
       },
       {
         "type": "heading",
@@ -1720,7 +1726,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "About Us",
-        "desc": "The SecurTap logo, \"Exclusive to Mesa Verde\", what the app does, privacy and data, how to contact us, server status (online / offline and how fast it answers; tap it to check again) and the app version."
+        "desc": "The SecurTap logo, \"Exclusive to Mesa Verte\", what the app does, privacy and data, how to contact us, server status (online / offline and how fast it answers; tap it to check again) and the app version."
       },
       {
         "type": "row",
@@ -1811,7 +1817,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "4.",
         "level": 0,
-        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not needed: the forms list the properties from the app by themselves. Optional: PROPERTY_NAME (default \"Mesa Verde\"), PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK)."
+        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not needed: the forms list the properties from the app by themselves. Optional: PROPERTY_NAME (default \"Mesa Verte\"), PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK)."
       },
       {
         "type": "item",
@@ -2264,7 +2270,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "SecurTap is exclusive to Mesa Verde. It is not on the Play Store or any public site: only Mesa Verde's owner and admins get a copy of the app. Even if someone outside gets the app and signs up with their own Gmail, they are refused, because only emails invited by an admin (SETTINGS > Admin accounts) can create an account. Without an account they cannot see or open any lock, PIN or guest."
+        "text": "SecurTap is exclusive to Mesa Verte. It is not on the Play Store or any public site: only Mesa Verte's owner and admins get a copy of the app. Even if someone outside gets the app and signs up with their own Gmail, they are refused, because only emails invited by an admin (SETTINGS > Admin accounts) can create an account. Without an account they cannot see or open any lock, PIN or guest."
       },
       {
         "type": "item",

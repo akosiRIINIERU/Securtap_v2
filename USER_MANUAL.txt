@@ -4,7 +4,7 @@
 ===============================================================================
 
 Version 1.5 (November 2026)                                    For Android only
-Made exclusively for Mesa Verde.
+Made exclusively for Mesa Verte.
 
 
 CONTENTS
@@ -108,7 +108,7 @@ C. UNINSTALLING
 
 A. CREATE AN ACCOUNT
 --------------------
-  SecurTap is for Mesa Verde staff only. Before you sign up, an existing admin
+  SecurTap is for Mesa Verte staff only. Before you sign up, an existing admin
   must invite your email (SETTINGS > Admin accounts, section 4-F). The very
   first account needs no invitation.
 
@@ -266,7 +266,7 @@ C. PROPERTY ID
   Every property has a Property ID (a long code). Tap the property to see it.
   The Google Forms do NOT need it any more: guests choose the property by its
   name (section 14), so give every property a clear name, for example
-  "Mesa Verde Unit 3". A new or renamed property shows up in the forms within
+  "Mesa Verte Unit 3". A new or renamed property shows up in the forms within
   5 minutes, without changing the script.
 
 D. REMOVE A PROPERTY
@@ -394,6 +394,11 @@ E. LOCK CARD
   - Online / Offline (first pill, green or red dot): whether the lock is
     connected to Wi-Fi and Tuya Cloud right now. Checked every few seconds
     while the LOCK page is open.
+  - Not responding (red): Tuya still calls the lock online, but it has not
+    reported anything (and had no door events) for 24 hours. Battery locks
+    sleep, so Tuya often keeps them "online" after they lose power or Wi-Fi.
+    Check the batteries and the Wi-Fi. The lock details show when it last
+    reported.
   - Lock: Locked / Unlocked. "Unlocked" shows for about 8 seconds after the
     door is opened, then the lock's own state. While a lock is unlocked the
     app checks it every 2 seconds, so "Locked" appears soon after it relocks
@@ -547,7 +552,12 @@ F. OFFLINE PINS
     - keeps an encrypted copy on your phone, so the list still opens when
       your phone has no signal ("Showing the copy saved on this phone").
       Logging out deletes that copy.
-  Remember: an offline PIN cannot be deleted early. Keep it short.
+  REMOVING AN OFFLINE PIN: it is stored inside the lock, so it can only be
+  removed at the door. Tap the bin icon next to it > "Get clear code". Type
+  the clear code on the keypad (then # or the lock button): EVERY offline PIN
+  on that lock stops working. Then tap "I entered it at the door". The clear
+  code works for 1 hour. Some lock models do not support clear codes; their
+  offline PINs stop by themselves at the end time.
 
   Offline PINs need a lock model that supports them (most Tuya Wi-Fi keypad
   locks do). Test it once: with the lock's Wi-Fi off, register a test guest
@@ -772,7 +782,7 @@ from top to bottom:
   Complaints        Guest concerns from the complaints form (section 10).
 
   TEAM
-  Admin accounts    Everyone who shares this Mesa Verde account. Invite a new
+  Admin accounts    Everyone who shares this Mesa Verte account. Invite a new
                     admin by email, cancel an invitation, or remove an admin
                     (section 4-F).
 
@@ -800,7 +810,7 @@ from top to bottom:
   APPEARANCE        Light, Dark, or System (follows the phone's setting).
 
   ABOUT
-  About Us          The SecurTap logo, "Exclusive to Mesa Verde", what the app
+  About Us          The SecurTap logo, "Exclusive to Mesa Verte", what the app
                     does, privacy and data,
                     how to contact us, server status (online / offline and how
                     fast it answers; tap it to check again) and the app version.
@@ -867,7 +877,7 @@ and publishing the app). Summary:
   4. GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs.
      Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not
      needed: the forms list the properties from the app by themselves.
-     Optional: PROPERTY_NAME (default "Mesa Verde"), PIN_SEND_MINUTES_BEFORE.
+     Optional: PROPERTY_NAME (default "Mesa Verte"), PIN_SEND_MINUTES_BEFORE.
      Run "setupForms" (copy the form links from the log), then "checkSetup"
      (all lines should say OK).
   5. APP: build the Android APK with EAS (BUILD.md, "preview" profile) and give
@@ -1079,8 +1089,8 @@ NOTIFICATIONS
   - Guest records are deleted automatically after the retention period
     (default 3 years after check-out or cancellation).
   - PINs are never shown in notifications or activity history.
-  - SecurTap is exclusive to Mesa Verde. It is not on the Play Store or any
-    public site: only Mesa Verde's owner and admins get a copy of the app.
+  - SecurTap is exclusive to Mesa Verte. It is not on the Play Store or any
+    public site: only Mesa Verte's owner and admins get a copy of the app.
     Even if someone outside gets the app and signs up with their own Gmail,
     they are refused, because only emails invited by an admin
     (SETTINGS > Admin accounts) can create an account. Without an account

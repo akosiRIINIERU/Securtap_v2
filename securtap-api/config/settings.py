@@ -103,7 +103,7 @@ SECURE_REFERRER_POLICY = "same-origin"
 
 APP_NAME = os.environ.get("APP_NAME", "SecurTap")
 # SecurTap runs as one shared workspace for this organization (see locks/workspace.py).
-ORGANIZATION_NAME = os.environ.get("ORGANIZATION_NAME", "Mesa Verde")
+ORGANIZATION_NAME = os.environ.get("ORGANIZATION_NAME", "Mesa Verte")
 # Emails that may always create an admin account, even without an invitation (comma
 # separated). A safety net in case nobody can sign in to invite a new admin.
 ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
@@ -159,6 +159,10 @@ TUYA_TOKEN_DEFAULT_LIFETIME = env_int("TUYA_TOKEN_DEFAULT_LIFETIME", 7200)
 # ---- Tuya API quota savers (seconds unless noted) ----
 # Online state changes slowly; one read is reused this long.
 TUYA_ONLINE_CACHE_SECONDS = env_int("TUYA_ONLINE_CACHE_SECONDS", 120)
+# Battery locks sleep, and Tuya often keeps calling them "online" after they lose power or
+# Wi-Fi. A lock that has not reported anything for this many hours is shown as offline
+# ("not responding"). 0 = trust Tuya's flag only.
+LOCK_STALE_HOURS = env_int("LOCK_STALE_HOURS", 24)
 # One live status read is shared by every phone and screen for this long.
 TUYA_STATUS_CACHE_SECONDS = env_int("TUYA_STATUS_CACHE_SECONDS", 30)
 # The Refresh button reads the lock again only if the last read is older than this.

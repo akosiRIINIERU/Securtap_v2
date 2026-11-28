@@ -22,6 +22,7 @@ import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
 import { useRole } from '../lib/useRole';
 import { PageTitleRow } from '../components/PageTitle';
+import { FadeInView } from '../components/Motion';
 
 // Matches the categories in the complaints Google Form (server keys).
 const CATEGORY = {
@@ -74,9 +75,6 @@ export default function ComplaintsScreen({ navigation }) {
             title="COMPLAINTS"
             onBack={navigation?.canGoBack?.() ? () => navigation.goBack() : undefined}
           />
-          <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
-            From the guest complaints form
-          </Text>
         </View>
       </View>
       <ComplaintsList />
@@ -225,11 +223,12 @@ export function ComplaintsList({ horizontalPadding = 18 }) {
   const contact = (url) =>
     Linking.openURL(url).catch(() => Alert.alert('Could not open', 'No app on this phone can open that link.'));
 
-  const renderItem = ({ item }) => {
+  const renderItem = ({ item, index }) => {
     const cat = CATEGORY[item.category] || CATEGORY.other;
     const urg = URGENCY[item.urgency] || URGENCY.medium;
     const st = STATUS[item.status] || STATUS.open;
     return (
+      <FadeInView index={index}>
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => open(item)}
@@ -265,6 +264,7 @@ export function ComplaintsList({ horizontalPadding = 18 }) {
           <Text style={[styles.cardTime, { color: colors.secondaryText }]}>{formatWhen(item.created_at)}</Text>
         </View>
       </TouchableOpacity>
+      </FadeInView>
     );
   };
 

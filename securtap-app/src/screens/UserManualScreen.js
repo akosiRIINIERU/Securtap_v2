@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useTheme } from '../context/ThemeContext';
 import { PageTitleRow } from '../components/PageTitle';
-import { MANUAL, MANUAL_META } from '../content/userManual';
+import { MANUAL } from '../content/userManual';
 
 // Settings > User Manual. The content comes from USER_MANUAL.txt
 // (generated into src/content/userManual.js by `npm run manual`).
@@ -69,10 +69,6 @@ export default function UserManualScreen({ navigation }) {
         title="USER MANUAL"
         onBack={navigation?.canGoBack?.() ? () => navigation.goBack() : undefined}
       />
-      <Text style={s.subtitle}>
-        {MANUAL_META.subtitle}
-        {MANUAL_META.version ? ` · ${MANUAL_META.version}` : ''}
-      </Text>
 
       <View style={s.search}>
         <Ionicons name="search" size={18} color={colors.muted} />

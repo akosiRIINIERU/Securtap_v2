@@ -40,6 +40,7 @@ class FakeTuya:
         self.status_list = None             # override GET .../status (None = default)
         self.delete_queues = False          # like a sleeping lock: DELETE only queues it (phase 3)
         self.lose_deletes = False           # Tuya accepts the DELETE but forgets it
+        self.update_time = None             # device record: when the lock last reported (seconds)
 
     def __call__(self, method, path, access_token=None, body=None):
         self.calls.append((method, path, body))
@@ -79,7 +80,10 @@ class FakeTuya:
                 return {"result": self.status_list}
             return {"result": [{"code": "residual_electricity", "value": 64}, {"code": "closed_opened", "value": "closed"}]}
         if method == "GET" and path == "/v1.0/devices/dev123":
-            return {"result": {"id": "dev123", "online": self.device_online, "status": self.record_status}}
+            rec = {"id": "dev123", "online": self.device_online, "status": self.record_status}
+            if self.update_time is not None:
+                rec["update_time"] = self.update_time
+            return {"result": rec}
         raise AssertionError(f"Unexpected Tuya call: {method} {path}")
 
     def lock_wakes_up(self):

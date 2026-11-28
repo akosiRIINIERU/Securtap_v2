@@ -354,7 +354,7 @@ export default function PropertiesScreen({ navigation }) {
               </Text>
               <Text style={[styles.idBoxHelp, { color: colors.secondaryText }]}>
                 Not needed for the Google Forms: guests pick this property by its name in the form, and the list updates
-                by itself within 5 minutes. Keep the name clear (for example "Mesa Verde Unit 3").
+                by itself within 5 minutes. Keep the name clear (for example "Mesa Verte Unit 3").
               </Text>
               <TouchableOpacity style={styles.idCopyButton} onPress={() => copyPropertyId(editingProperty)}>
                 <Ionicons name="copy-outline" size={18} color="#fff" />

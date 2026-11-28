@@ -1,6 +1,6 @@
 /**
  * SecurTap Google Forms: builds and runs two forms.
- * SecurTap is set up for Mesa Verde: one shared workspace, so every admin account sees the
+ * SecurTap is set up for Mesa Verte: one shared workspace, so every admin account sees the
  * same properties and guests.
  *
  *   1. Guest registration  -> creates a "reserved" guest in the SecurTap app
@@ -13,7 +13,7 @@
  *        API_URL       https://securtap-api.onrender.com
  *        FORM_SECRET   same value as FORM_SECRET on Render (securtap-api > Environment)
  *      Optional:
- *        PROPERTY_NAME      shown on the forms and in emails (default "Mesa Verde")
+ *        PROPERTY_NAME      shown on the forms and in emails (default "Mesa Verte")
  *        PROPERTY_ID        not needed any more. The guest and complaint forms have a
  *                           "Which property" dropdown that lists every property in the app and
  *                           updates itself every 5 minutes (no script changes when you add one).
@@ -47,7 +47,7 @@
 // ---------------------------------------------------------------------------
 
 var DEFAULTS = {
-  PROPERTY_NAME: 'Mesa Verde',
+  PROPERTY_NAME: 'Mesa Verte',
   SEND_GUEST_EMAIL: 'true',
   AUTO_SEND_PINS: 'true',
   PIN_SEND_MINUTES_BEFORE: '5',

@@ -28,6 +28,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useRole } from '../lib/useRole';
 import { PageTitle } from '../components/PageTitle';
 import { AnimatedLockIcon, FadeInView, PulseDot } from '../components/Motion';
+import PinDigits from '../components/PinDigits';
 import { APP_NAME, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
 
 const LOCK_COLUMNS = [
@@ -112,12 +113,15 @@ const CONNECTION = {
   offline: { state: 'offline', label: 'Offline', icon: 'cloud-offline-outline', color: '#DC2626' },
   unknown: { state: 'unknown', label: 'Unknown', icon: 'help-circle-outline', color: '#8a8a8a' },
   checking: { state: 'checking', label: 'Checking…', icon: 'sync-outline', color: '#8a8a8a' },
+  // Tuya still says online, but the lock has gone quiet (sleeping battery lock with no power / Wi-Fi).
+  silent: { state: 'offline', label: 'Not responding', icon: 'cloud-offline-outline', color: '#DC2626' },
 };
 
 // Before the first live check: a lock seen online in the last few minutes.
 const RECENTLY_SEEN_MS = 5 * 60 * 1000;
 
 function connectionInfo(lock) {
+  if (lock?.not_responding) return CONNECTION.silent;
   if (lock?.online === true) return CONNECTION.online;
   if (lock?.online === false) return CONNECTION.offline;
   if (lock?.status === 'offline' || lock?.offline_notified) return CONNECTION.offline;
@@ -131,6 +135,11 @@ function connectionInfo(lock) {
 // "Online now" / "Offline · last online Nov 15, 2:05 PM".
 function connectionDetail(lock) {
   const c = connectionInfo(lock);
+  if (lock?.not_responding) {
+    return lock?.reported_at
+      ? `Tuya still lists this lock as online, but it has not reported since ${formatDateTime(lock.reported_at)}. It may have no power or Wi-Fi.`
+      : 'Tuya still lists this lock as online, but it has stopped reporting. It may have no power or Wi-Fi.';
+  }
   if (c.state === 'online') {
     return 'Connected to Wi-Fi and Tuya Cloud. Tuya can take a few minutes to notice a lock that just lost Wi-Fi or power.';
   }
@@ -290,6 +299,8 @@ export default function LockManagementScreen() {
             // true / false from Tuya, or null when Tuya could not say (never "online" by default).
             online: typeof result?.online === 'boolean' ? result.online : null,
             checked_at: Date.now(),
+            not_responding: result?.notResponding === true,
+            reported_at: result?.reportedAt ?? item.reported_at,
             // What the lock itself reported (shown under "Technical details" to diagnose
             // locks whose battery / lock state codes are unusual).
             raw_status: Array.isArray(result?.status) ? result.status : item.raw_status,
@@ -976,19 +987,12 @@ Enter it on the lock keypad.`,
                     <Text style={styles.pinHeroLabel}>
                       {newPin ? 'NEW PIN · SENT TO LOCK' : offlinePin ? 'OFFLINE PIN · WORKS WITHOUT INTERNET' : 'CURRENT PIN'}
                     </Text>
-                    <Text
-                      selectable
-                      style={styles.pinHeroValue}
-                      adjustsFontSizeToFit
-                      numberOfLines={1}
-                    >
-                      {pin.split('').join(' ')}
-                    </Text>
+                    <PinDigits pin={pin} dark />
                     {isCurrent ? (
                       <Text style={styles.pinHeroMeta}>
                         {current.label} · {timeLeft(until)}
                         {until ? `\nUntil ${formatDateTime(until)}` : ''}
-                        {offlinePin ? "\nMade while the lock had no internet. It can't be deleted early: it stops at the time above." : ''}
+                        {offlinePin ? "\nMade while the lock had no internet. It works until the time above. To remove it early: Settings › Offline PINs." : ''}
                       </Text>
                     ) : null}
                     <View style={styles.pinHeroActions}>
@@ -1066,7 +1070,7 @@ Enter it on the lock keypad.`,
                   {activePins.slice(1).map((p) => (
                     <View key={p.id} style={[styles.pinRow, { backgroundColor: colors.card }]}>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.pinRowCode, { color: colors.text }]}>{p.passcode}</Text>
+                        <Text style={[styles.pinRowCode, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{p.passcode}</Text>
                         <Text style={[styles.pinRowMeta, { color: colors.secondaryText }]}>
                           {p.label} · {timeLeft(p.valid_until)}
                           {p.kind === 'offline' ? " · offline PIN, can't be deleted early" : p.tuya_password_id ? '' : ' · not on lock'}
@@ -1466,7 +1470,7 @@ const styles = StyleSheet.create({
   pinHeroButtonText: { color: '#111', fontWeight: '800', fontSize: 14 },
 
   pinRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 14, marginBottom: 8 },
-  pinRowCode: { fontSize: 22, fontWeight: '800', letterSpacing: 3 },
+  pinRowCode: { fontSize: 20, fontWeight: '800', letterSpacing: 2, fontVariant: ['tabular-nums'] },
   pinRowMeta: { fontSize: 13, marginTop: 2 },
   pinRowAction: { fontSize: 15, fontWeight: '800' },
   buttonInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },

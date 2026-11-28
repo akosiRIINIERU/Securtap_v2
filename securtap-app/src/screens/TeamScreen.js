@@ -29,11 +29,6 @@ function formatDate(value) {
   return new Date(value).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-const ROLE_INFO = {
-  owner: 'Everything, including admin accounts, removing properties and locks, deleting records and logs, and data retention.',
-  staff: 'Day-to-day work: guests, check-in and check-out, PINs, lock and unlock, complaints.',
-};
-
 // Settings > Admin accounts. Everyone listed here shares the same properties, locks and
 // guests. Only invited emails can sign up. Owners manage this list; staff can only view it.
 export default function TeamScreen({ navigation }) {
@@ -189,18 +184,9 @@ export default function TeamScreen({ navigation }) {
           onBack={navigation?.canGoBack?.() ? () => navigation.goBack() : undefined}
         />
 
-        <View style={s.banner}>
-          <Ionicons name="business-outline" size={20} color={colors.onPrimary} />
-          <Text style={s.bannerText}>
-            Every admin below shares the same {ORGANIZATION_NAME} properties, locks, guests and logs, and gets the
-            same alerts. Only invited emails can create an account.
-          </Text>
-        </View>
-
         {team.you ? (
           <View style={[s.card, s.cardPad, { marginTop: 14 }]}>
             <Text style={s.rowTitle}>You are {isOwner ? 'an Owner' : 'Staff'}</Text>
-            <Text style={s.hint}>{ROLE_INFO[isOwner ? 'owner' : 'staff']}</Text>
             {!isOwner ? (
               <Text style={s.hint}>Only owners can invite, remove or change admins.</Text>
             ) : null}
@@ -238,7 +224,6 @@ export default function TeamScreen({ navigation }) {
               </Pressable>
             ))}
           </View>
-          <Text style={s.hint}>{ROLE_INFO[inviteRole]}</Text>
           <Pressable style={[s.button, busy && { opacity: 0.7 }]} onPress={invite} disabled={busy} accessibilityRole="button">
             {busy ? <ActivityIndicator color={colors.onPrimary} /> : (
               <>

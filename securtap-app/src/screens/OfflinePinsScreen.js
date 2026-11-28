@@ -20,6 +20,7 @@ import { invokeTuyaLock } from '../lib/tuya';
 import { useTheme } from '../context/ThemeContext';
 import { PageTitleRow } from '../components/PageTitle';
 import { FadeInView } from '../components/Motion';
+import PinDigits from '../components/PinDigits';
 
 // Settings > Offline PINs.
 // An offline PIN is a Tuya PIN the lock checks by itself, so it opens the door even when
@@ -85,6 +86,9 @@ export default function OfflinePinsScreen({ navigation }) {
   const [label, setLabel] = useState('');
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState(null);
+  // { lockId, lockName, deviceId, code, validUntil } while a clear code is shown.
+  const [clearing, setClearing] = useState(null);
+  const [clearBusy, setClearBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -170,6 +174,67 @@ export default function OfflinePinsScreen({ navigation }) {
     }
   };
 
+  // Offline PINs live only inside the lock, so they cannot be deleted over the internet.
+  // Tuya gives a one-time clear code instead; typed on the keypad, it erases every offline
+  // PIN on that lock.
+  const removePin = (p) => {
+    const lock = locks.find((l) => l.id === p.lock_id);
+    if (!lock) {
+      Alert.alert('Needs internet', 'Connect this phone to the internet to remove an offline PIN.');
+      return;
+    }
+    const others = pins.filter((x) => x.lock_id === p.lock_id).length - 1;
+    Alert.alert(
+      'Remove offline PIN?',
+      `An offline PIN is stored inside the lock, so it can only be removed AT THE DOOR.\n\n` +
+        `SecurTap gets a one-time clear code. Type it on ${lock.lock_name || 'the lock'}'s keypad and ` +
+        `${others > 0 ? `all ${others + 1} offline PINs on this lock stop` : 'this offline PIN stops'} working.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Get clear code', onPress: () => getClearCode(lock) },
+      ]
+    );
+  };
+
+  const getClearCode = async (lock) => {
+    setClearBusy(true);
+    try {
+      const deviceId = lock.device_id || lock.tuya_device_id;
+      const result = await invokeTuyaLock({ action: 'pin_offline_clear', deviceId });
+      setClearing({ lockId: lock.id, lockName: lock.lock_name || 'Door', deviceId, code: result.clearCode, validUntil: result.validUntil });
+    } catch (error) {
+      Alert.alert(
+        'Could not get a clear code',
+        `${error?.message || getErrorMessage(error)}\n\nSome lock models do not support clearing offline PINs. ` +
+          'The PIN then stops working by itself at its end time.'
+      );
+    } finally {
+      setClearBusy(false);
+    }
+  };
+
+  const confirmCleared = () => {
+    Alert.alert('Did you type the clear code at the door?', 'Only confirm after entering it on the keypad.', [
+      { text: 'Not yet', style: 'cancel' },
+      {
+        text: 'Yes, cleared',
+        onPress: async () => {
+          setClearBusy(true);
+          try {
+            const result = await invokeTuyaLock({ action: 'pin_offline_cleared', deviceId: clearing.deviceId });
+            setClearing(null);
+            await load();
+            Alert.alert('Offline PINs removed', `${result.cleared || 0} offline PIN(s) on this lock are marked as removed.`);
+          } catch (error) {
+            Alert.alert('Could not update', error?.message || getErrorMessage(error));
+          } finally {
+            setClearBusy(false);
+          }
+        },
+      },
+    ]);
+  };
+
   const share = (pin) => {
     Share.share({
       message:
@@ -208,11 +273,31 @@ export default function OfflinePinsScreen({ navigation }) {
         {created ? (
           <FadeInView style={[s.newCard, { borderColor: colors.success }]}>
             <Text style={[s.newTitle, { color: colors.success }]}>NEW OFFLINE PIN · {created.lockName}</Text>
-            <Text style={s.bigPin} selectable>{created.pin}</Text>
+            <PinDigits pin={created.pin} maxSize={40} />
             <Text style={s.meta}>Works until {formatWhen(created.validUntil)} · {created.label}</Text>
             <Pressable style={s.shareBtn} onPress={() => share({ ...created, passcode: created.pin, valid_until: created.validUntil })}>
               <Ionicons name="share-outline" size={18} color={colors.onPrimary} />
               <Text style={s.shareText}>Share PIN</Text>
+            </Pressable>
+          </FadeInView>
+        ) : null}
+
+        {/* Clear code to type at the door */}
+        {clearing ? (
+          <FadeInView style={[s.newCard, { borderColor: colors.danger }]}>
+            <Text style={[s.newTitle, { color: colors.danger }]}>CLEAR CODE · {clearing.lockName}</Text>
+            <PinDigits pin={clearing.code} maxSize={40} />
+            <Text style={[s.meta, { textAlign: 'center', marginTop: 10 }]}>
+              1. Go to the door.{'\n'}2. Type this code on the keypad, then # (or the lock button).{'\n'}
+              3. Every offline PIN on this lock stops working.{'\n'}
+              Works until {formatWhen(clearing.validUntil)}.
+            </Text>
+            <Pressable style={[s.createBtn, { alignSelf: 'stretch' }, clearBusy && { opacity: 0.5 }]} onPress={confirmCleared} disabled={clearBusy}>
+              <Ionicons name="checkmark-done-outline" size={19} color={colors.onPrimary} />
+              <Text style={s.shareText}>I entered it at the door</Text>
+            </Pressable>
+            <Pressable onPress={() => setClearing(null)} style={{ marginTop: 12 }} hitSlop={8}>
+              <Text style={[s.meta, { fontWeight: '700' }]}>Cancel</Text>
             </Pressable>
           </FadeInView>
         ) : null}
@@ -237,9 +322,21 @@ export default function OfflinePinsScreen({ navigation }) {
                   <Text style={s.meta}>{p.lockName} · {p.label}</Text>
                   <Text style={s.meta}>Until {formatWhen(p.valid_until)} · {timeLeft(p.valid_until)}</Text>
                 </View>
-                <Pressable onPress={() => share(p)} hitSlop={10} accessibilityLabel={`Share PIN for ${p.lockName}`}>
-                  <Ionicons name="share-outline" size={22} color={colors.text} />
-                </Pressable>
+                <View style={{ gap: 18, alignItems: 'center' }}>
+                  <Pressable onPress={() => share(p)} hitSlop={10} accessibilityLabel={`Share PIN for ${p.lockName}`}>
+                    <Ionicons name="share-outline" size={22} color={colors.text} />
+                  </Pressable>
+                  {!offlineCopy ? (
+                    <Pressable
+                      onPress={() => removePin(p)}
+                      hitSlop={10}
+                      disabled={clearBusy}
+                      accessibilityLabel={`Remove offline PIN for ${p.lockName}`}
+                    >
+                      <Ionicons name="trash-outline" size={21} color={colors.danger} />
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
             </FadeInView>
           ))

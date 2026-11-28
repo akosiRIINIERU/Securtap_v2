@@ -455,6 +455,9 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True, check_door_ev
         })
 
     report["eventsInWindow"] = len(events)
+    if events:
+        # A door event proves the lock is alive, even if Tuya's own "last report" time is old.
+        tuya.note_activity(lock.device_id, max(ev["time_ms"] for ev in events) // 1000)
 
     # One shared workspace: each door event is stored once and every admin is notified.
     seen = set(EntryLog.objects.filter(

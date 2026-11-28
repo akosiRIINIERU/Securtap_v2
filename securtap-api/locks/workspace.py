@@ -1,4 +1,4 @@
-"""One shared workspace: SecurTap is run for Mesa Verde only.
+"""One shared workspace: SecurTap is run for Mesa Verte only.
 
 Every admin account (active, email verified) sees and manages the same properties,
 locks, guests, complaints, entry logs and activity, and every admin gets the alerts.

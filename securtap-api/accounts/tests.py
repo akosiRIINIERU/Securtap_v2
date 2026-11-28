@@ -122,7 +122,7 @@ class AuthFlowTests(TestCase):
 
 @override_settings(EMAIL_PROVIDER="console", EMAIL_RESEND_SECONDS=0)
 class TeamTests(TestCase):
-    """Mesa Verde only: invited emails can sign up, admins can remove each other."""
+    """Mesa Verte only: invited emails can sign up, admins can remove each other."""
 
     def setUp(self):
         from accounts.tokens import make_access_token
@@ -147,7 +147,7 @@ class TeamTests(TestCase):
         r = self.signup("stranger@example.com")
         self.assertEqual(r.status_code, 403)
         self.assertEqual(r.json()["code"], "not_invited")
-        self.assertIn("Mesa Verde", r.json()["error"])
+        self.assertIn("Mesa Verte", r.json()["error"])
 
     def test_invited_email_signs_up_and_the_invite_is_used(self):
         r = self.api.post("/api/auth/team/", {"email": "Staff@Example.com"}, format="json")

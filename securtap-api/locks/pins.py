@@ -18,7 +18,8 @@ from .tuya import TuyaApiError, encode_id
 
 logger = logging.getLogger(__name__)
 
-PIN_ACTIONS = ["pin_create", "pin_modify", "pin_revoke", "pin_regenerate", "pin_reset_all", "pin_offline_create"]
+PIN_ACTIONS = ["pin_create", "pin_modify", "pin_revoke", "pin_regenerate", "pin_reset_all", "pin_offline_create",
+               "pin_offline_clear", "pin_offline_cleared"]
 
 # Wi-Fi lock phases: 0 deleted, 1 to be sent, 2 sent, 3 to be deleted.
 # (Zigbee uses 4 = deleted and 5 = failed, so those count as gone too.)
@@ -101,8 +102,10 @@ def _hour_ceil(seconds):
     return seconds if seconds % 3600 == 0 else seconds - seconds % 3600 + 3600
 
 
-def create_offline_pin(device_id, token, name, effective, invalid):
-    """Tuya offline temporary password ("multiple" use) for a lock with no internet.
+def create_offline_pin(device_id, token, name, effective, invalid, kind="multiple"):
+    """Tuya offline temporary password for a lock with no internet. kind "multiple" is a
+    normal offline PIN; kind "clear" is a one-time CLEAR CODE: typed on the keypad, it erases
+    every offline PIN on that lock (the only way to remove them early).
 
     The lock checks it with its own algorithm, so only this server needs internet.
     Tuya works in whole hours: the start is rounded down and the end rounded up to the
@@ -113,7 +116,7 @@ def create_offline_pin(device_id, token, name, effective, invalid):
         "POST",
         f"/v1.1/devices/{encode_id(device_id)}/door-lock/offline-temp-password",
         token,
-        {"type": "multiple", "name": name[:settings.PIN_NAME_MAX_LENGTH],
+        {"type": kind, "name": name[:settings.PIN_NAME_MAX_LENGTH],
          "effective_time": start, "invalid_time": end},
     )
     result = data.get("result") or {}
@@ -650,6 +653,22 @@ def handle_pin_action(action, body, lock, device_id, token):
                 "validFrom": _ts(made["effective"]).isoformat().replace("+00:00", "Z"),
                 "validUntil": _ts(made["invalid"]).isoformat().replace("+00:00", "Z")}
 
+    if action == "pin_offline_clear":
+        # Offline PINs live only in the lock, so they cannot be deleted over the internet.
+        # Tuya can give a one-time clear code instead: typed on the keypad, it erases every
+        # offline PIN on this lock. It works for one hour.
+        now = int(time.time())
+        made = create_offline_pin(device_id, token, "Clear offline PINs", now, now + 3600, kind="clear")
+        return {"success": True, "action": action, "deviceId": device_id, "clearCode": made["pin"],
+                "validUntil": _ts(made["invalid"]).isoformat().replace("+00:00", "Z")}
+
+    if action == "pin_offline_cleared":
+        # The admin typed the clear code at the door: every offline PIN on this lock is gone.
+        now = datetime.now(timezone.utc)
+        cleared = LockPasscode.objects.filter(lock_id=lock.id, kind="offline", status="active").update(
+            status="revoked", updated_at=now)
+        return {"success": True, "action": action, "deviceId": device_id, "cleared": cleared}
+
     if action == "pin_reset_all":
         clear_error = None
         try:
@@ -707,6 +726,11 @@ def record_pin_activity(action, body, lock, actor_id, recipients):
         "pin_revoke": ("pin_revoked", "PIN revoked", f"A PIN was deleted from {lock_name}."),
         "pin_regenerate": ("pin_regenerated", "PIN regenerated", f"A PIN on {lock_name} was replaced with a new one."),
         "pin_reset_all": ("pin_reset", "All PINs reset", f"Every PIN on {lock_name} was deleted."),
+        "pin_offline_clear": ("pin_offline_clear", "Offline PIN clear code made",
+                              f"A clear code for {lock_name} was made. Typed on the keypad, it removes every "
+                              "offline PIN on that lock."),
+        "pin_offline_cleared": ("pin_offline_cleared", "Offline PINs removed",
+                                f"Every offline PIN on {lock_name} was cleared with a clear code at the door."),
         "pin_offline_create": ("pin_offline", "Offline PIN created",
                                f"An offline PIN{label_text} was made for {lock_name}. It works without internet "
                                "and cannot be deleted early."),

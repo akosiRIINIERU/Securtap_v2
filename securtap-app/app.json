@@ -2,7 +2,7 @@
   "expo": {
     "name": "SecurTap",
     "slug": "securtap",
-    "version": "1.0.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "scheme": "securtapp",
     "icon": "./assets/icon.png",

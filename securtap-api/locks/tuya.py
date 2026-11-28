@@ -322,7 +322,7 @@ def get_device_online(device_id, access_token):
     cache_key = f"tuya-online:{device_id}"
     cached = cache.get(cache_key)
     if cached is not None:
-        return cached["online"]
+        return _fresh_online(cached, device_id)
 
     i = encode_id(device_id)
     try:
@@ -344,9 +344,53 @@ def get_device_online(device_id, access_token):
     elif isinstance(result, dict) and isinstance(result.get("is_online"), bool):
         online = result["is_online"]
     record_status = result.get("status") if isinstance(result, dict) and isinstance(result.get("status"), list) else []
+    reported_at = _seconds(result.get("update_time")) if isinstance(result, dict) else None
+    entry = {"online": online, "status": record_status, "reported_at": reported_at}
     # Online state changes slowly; reusing it saves Tuya API quota on fast polls.
-    cache.set(cache_key, {"online": online, "status": record_status}, settings.TUYA_ONLINE_CACHE_SECONDS)
+    cache.set(cache_key, entry, settings.TUYA_ONLINE_CACHE_SECONDS)
+    cache.set(f"tuya-reported:{device_id}", reported_at, 24 * 3600)
+    return _fresh_online(entry, device_id)
+
+
+def _seconds(value):
+    try:
+        n = int(float(value))
+    except (TypeError, ValueError):
+        return None
+    if n <= 0:
+        return None
+    return n // 1000 if n > 10**12 else n
+
+
+def note_activity(device_id, seconds):
+    """Something the lock did (a door event) at this time: proof it is reachable."""
+    key = f"tuya-activity:{device_id}"
+    if seconds and seconds > (cache.get(key) or 0):
+        cache.set(key, int(seconds), 7 * 24 * 3600)
+
+
+def _fresh_online(entry, device_id=None):
+    """Tuya's online flag, corrected for sleeping battery locks: Tuya often keeps such a
+    lock "online" long after it lost power or Wi-Fi. If the lock has not reported anything
+    (nor had a door event) for LOCK_STALE_HOURS, it counts as offline (not responding)."""
+    online = entry.get("online")
+    reported = max(entry.get("reported_at") or 0, cache.get(f"tuya-activity:{device_id}") or 0 if device_id else 0)
+    hours = settings.LOCK_STALE_HOURS
+    if online is True and reported and hours > 0 and time.time() - reported > hours * 3600:
+        return False
     return online
+
+
+def reported_at(device_id):
+    """When the lock last reported anything to Tuya or had a door event (epoch seconds)."""
+    values = [cache.get(f"tuya-reported:{device_id}") or 0, cache.get(f"tuya-activity:{device_id}") or 0]
+    return max(values) or None
+
+
+def is_stale(device_id):
+    """True when Tuya says online but the lock has been silent for LOCK_STALE_HOURS."""
+    entry = cache.get(f"tuya-online:{device_id}") or {}
+    return entry.get("online") is True and _fresh_online(entry, device_id) is False
 
 
 def get_device_record_status(device_id, access_token):

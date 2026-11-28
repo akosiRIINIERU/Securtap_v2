@@ -6,7 +6,7 @@
     DELETE /api/data/<table>/?id=eq.<uuid>
     GET    /api/data/changes/?tables=a,b  -> a cheap "has anything changed" stamp per table
 
-SecurTap is one shared workspace (Mesa Verde, see locks/workspace.py): every admin sees
+SecurTap is one shared workspace (Mesa Verte, see locks/workspace.py): every admin sees
 the same properties, locks, guests and logs. Per-admin rows (notifications, settings,
 push tokens) stay private. Owner columns are always set by the server, never trusted
 from the app.

@@ -41,7 +41,7 @@ services:
         value: SecurTap
       # One shared workspace: every admin account sees the same properties, locks and guests.
       - key: ORGANIZATION_NAME
-        value: Mesa Verde
+        value: Mesa Verte
       # Optional safety net: emails that may sign up without an invitation (comma separated).
       - key: ADMIN_EMAILS
         sync: false

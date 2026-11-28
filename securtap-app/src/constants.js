@@ -60,4 +60,4 @@ export const SUPPORT_PHONE = process.env.EXPO_PUBLIC_SUPPORT_PHONE || '099716811
 export const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || 'securtap.capstone@gmail.com';
 
 // SecurTap is run for this organization only: one shared workspace for all admin accounts.
-export const ORGANIZATION_NAME = process.env.EXPO_PUBLIC_ORGANIZATION_NAME || 'Mesa Verde';
+export const ORGANIZATION_NAME = process.env.EXPO_PUBLIC_ORGANIZATION_NAME || 'Mesa Verte';

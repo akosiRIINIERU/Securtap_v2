@@ -9,7 +9,7 @@ const MARK = require('../../assets/logo-mark.png');
 const TITLE = require('../../assets/title-logo.png');
 
 const MARK_RATIO = 440 / 748; // width / height
-const TITLE_RATIO = 921 / 191;
+const TITLE_RATIO = 872 / 198; // the new wordmark (from "logo (1).png")
 
 // Works outside ThemeProvider too (e.g. the app's first loading screen).
 function useLogoColor(color) {

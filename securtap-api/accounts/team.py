@@ -1,4 +1,4 @@
-"""Admin accounts for the one shared workspace (Mesa Verde).
+"""Admin accounts for the one shared workspace (Mesa Verte).
 
 GET    /api/auth/team/                          -> {"organization", "you", "members": [...], "invites": [...]}
 POST   /api/auth/team/  {"email", "role"}       -> invite that email (or give a removed admin access again)

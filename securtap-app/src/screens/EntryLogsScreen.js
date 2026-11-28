@@ -21,6 +21,7 @@ import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
 import { useRole } from '../lib/useRole';
 import { BackButton, PageTitle } from '../components/PageTitle';
+import { FadeInView } from '../components/Motion';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -275,6 +276,7 @@ export default function EntryLogsScreen({ navigation }) {
     const open = openId === item.id;
     const last = index === section.data.length - 1;
     return (
+      <FadeInView index={index} distance={8}>
       <Pressable
         onPress={() => toggle(item.id)}
         style={[s.item, index === 0 && s.itemFirst, last && s.itemLast, !last && s.itemBorder]}
@@ -317,6 +319,7 @@ export default function EntryLogsScreen({ navigation }) {
           </View>
         ) : null}
       </Pressable>
+      </FadeInView>
     );
   };
 
@@ -350,7 +353,7 @@ export default function EntryLogsScreen({ navigation }) {
                 </TouchableOpacity>
               ) : null}
             </View>
-            <Text style={s.subtitle}>Every door event from your locks · updates live</Text>
+            <Text style={s.subtitle}>Every door event from your locks</Text>
 
             <View style={s.stats}>
               {[

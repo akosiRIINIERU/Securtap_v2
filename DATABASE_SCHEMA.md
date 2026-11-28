@@ -224,7 +224,7 @@ erDiagram
 |---|---|
 | `users` | Owner / admin accounts (email login) |
 | `auth_refresh_tokens`, `auth_email_codes` | Sign-in sessions and 6-digit email codes |
-| `auth_admin_invites` | Emails allowed to sign up (Mesa Verde staff only); removed when the person verifies |
+| `auth_admin_invites` | Emails allowed to sign up (Mesa Verte staff only); removed when the person verifies |
 | `properties`, `property_units` | The owner's properties and their rooms or units |
 | `smart_locks` | Tuya locks linked to a property, with their status and battery |
 | `lock_passcodes` | Door PINs created through the app or the check-in automation. `kind` is `online` (normal Tuya PIN) or `offline` (Tuya offline PIN made while the lock had no internet; it has no `tuya_password_id` and cannot be deleted early). `status` `revoking` (with `delete_requested_at`) means the delete was sent but the lock has not confirmed it yet, so the PIN may still work; the scheduled sync keeps checking until it is `revoked` |

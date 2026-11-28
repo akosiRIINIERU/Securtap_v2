@@ -158,3 +158,68 @@ class OfflinePinOnDemandTests(TransactionTestCase):
         pid = r.json()["passcodeId"]
         for action in ("pin_revoke", "pin_regenerate"):
             self.assertEqual(self.call({"action": action, "deviceId": "dev123", "passcodeId": pid}).status_code, 400)
+
+
+@override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET=SECRET, SYNC_SECRET="sync-secret", LOCK_STALE_HOURS=24)
+class NotRespondingTests(TransactionTestCase):
+    """A sleeping battery lock that lost power or Wi-Fi: Tuya still says "online"."""
+    setUp = test_api.ApiTests.setUp
+    call = test_api.ApiTests.call
+
+    def status(self):
+        return self.call({"action": "status", "deviceId": "dev123", "fresh": True}).json()
+
+    def test_silent_for_two_days_shows_offline(self):
+        import time
+        self.tuya.device_online = True
+        self.tuya.update_time = int(time.time()) - 2 * 24 * 3600
+        r = self.status()
+        self.assertEqual((r["online"], r["notResponding"]), (False, True))
+        self.assertEqual(r["lock"]["status"], "offline")
+        self.assertIsNotNone(r["reportedAt"])
+
+    def test_recent_report_stays_online(self):
+        import time
+        self.tuya.device_online = True
+        self.tuya.update_time = int(time.time()) - 600
+        r = self.status()
+        self.assertEqual((r["online"], r["notResponding"]), (True, False))
+
+    def test_a_recent_door_event_counts_as_alive(self):
+        import time
+        from locks import tuya
+        self.tuya.device_online = True
+        self.tuya.update_time = int(time.time()) - 3 * 24 * 3600
+        tuya.note_activity("dev123", int(time.time()) - 300)
+        self.assertEqual(self.status()["online"], True)
+
+    def test_no_report_time_trusts_tuya(self):
+        self.tuya.device_online = True
+        self.assertEqual(self.status()["online"], True)
+
+    @override_settings(LOCK_STALE_HOURS=0)
+    def test_can_be_switched_off(self):
+        import time
+        self.tuya.device_online = True
+        self.tuya.update_time = int(time.time()) - 9 * 24 * 3600
+        self.assertEqual(self.status()["online"], True)
+
+
+@override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET=SECRET, SYNC_SECRET="sync-secret")
+class OfflinePinClearTests(TransactionTestCase):
+    """Removing offline PINs: a one-time clear code typed on the keypad."""
+    setUp = test_api.ApiTests.setUp
+    call = test_api.ApiTests.call
+
+    def test_clear_code_then_confirm(self):
+        made = self.call({"action": "pin_offline_create", "deviceId": "dev123", "hours": 24}).json()
+        r = self.call({"action": "pin_offline_clear", "deviceId": "dev123"})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.json()["clearCode"])
+        self.assertEqual(self.tuya.offline_requests[-1]["type"], "clear")
+        # Not removed until the admin says the code was typed at the door.
+        self.assertEqual(LockPasscode.objects.get(id=made["passcodeId"]).status, "active")
+        r = self.call({"action": "pin_offline_cleared", "deviceId": "dev123"})
+        self.assertEqual(r.json()["cleared"], 1)
+        self.assertEqual(LockPasscode.objects.get(id=made["passcodeId"]).status, "revoked")
+        self.assertTrue(ActivityLog.objects.filter(activity_type="pin_offline_cleared").exists())

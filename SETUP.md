@@ -77,7 +77,7 @@ Optional check: `npx expo-doctor` should report no issues.
 4. If the phone cannot connect (guest Wi-Fi, office network, firewall), use `npx expo start --tunnel`.
 5. Create your admin account in the app: **Sign Up** -> enter the 6-digit code from your email.
    The first account needs no invitation. Everyone after that must be invited by an admin in
-   **Settings › Admin accounts** (SecurTap is one shared workspace for Mesa Verde: every admin sees the same
+   **Settings › Admin accounts** (SecurTap is one shared workspace for Mesa Verte: every admin sees the same
    properties, locks and guests). If nobody can sign in any more, add the email to `ADMIN_EMAILS` in Render.
 
 Push notifications do not work in Expo Go. Everything else works. Use a build (4.4) to test push.
@@ -102,7 +102,7 @@ One Apps Script builds **both** forms in your Google account and sends their ans
 3. **Project Settings** (gear) > **Script properties** > add:
    - `API_URL` = `https://securtap-api.onrender.com`
    - `FORM_SECRET` = same value as `FORM_SECRET` in Render > securtap-api > Environment
-   - optional `PROPERTY_NAME` (shown on the forms and in guest emails, default "Mesa Verde"), `SEND_GUEST_EMAIL=false`
+   - optional `PROPERTY_NAME` (shown on the forms and in guest emails, default "Mesa Verte"), `SEND_GUEST_EMAIL=false`
      to turn off guest emails
    - `PROPERTY_ID` is **not needed** any more. The guest and complaint forms get a **"Which property are you staying
      at?"** dropdown that lists every property in the app. The `refreshPropertyChoices` trigger updates it every

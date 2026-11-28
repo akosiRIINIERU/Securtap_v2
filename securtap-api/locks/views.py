@@ -2,6 +2,7 @@ import hmac
 import json
 import logging
 import os
+from datetime import datetime, timezone as dt_timezone
 
 from django.conf import settings
 from django.core.cache import cache
@@ -173,9 +174,14 @@ class TuyaLockView(APIView):
             changed = fetched and tuya.lock_state(status, online) != lock.status
             _maybe_check_events(lock, token, changed=changed)
         saved = _save_lock_status(lock, status, online)
+        reported = tuya.reported_at(device_id)
         return {
             "success": True, "action": "status", "deviceId": device_id,
             "status": status, "online": online, "lock": saved,
+            # When the lock last reported anything, and whether it went quiet while Tuya still
+            # said "online" (sleeping battery lock that lost power or Wi-Fi).
+            "reportedAt": datetime.fromtimestamp(reported, tz=dt_timezone.utc).isoformat() if reported else None,
+            "notResponding": tuya.is_stale(device_id),
             **({"budgetLimited": True} if limited else {}),
         }
 

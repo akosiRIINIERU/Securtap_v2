@@ -192,12 +192,12 @@ DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 ---
 
 ## Security notes
-- **Exclusive to Mesa Verde: strangers cannot get in.** Suppose someone signs up with their own Gmail to reach the
+- **Exclusive to Mesa Verte: strangers cannot get in.** Suppose someone signs up with their own Gmail to reach the
   locks. Two things stop them:
   1. **The app is not public.** SecurTap is not on the Play Store or any public download site. The APK is handed only
-     to Mesa Verde's owner and admins, so outsiders normally never get a copy.
+     to Mesa Verte's owner and admins, so outsiders normally never get a copy.
   2. **Sign-up is invite-only on the server**, and this is the real protection. Even if the APK leaks, an email that
-     an admin has not invited (**Settings › Admin accounts**) is refused with "Mesa Verde staff only". No account
+     an admin has not invited (**Settings › Admin accounts**) is refused with "Mesa Verte staff only". No account
      means no access to any property, lock, PIN or guest. A password-reset code cannot get around it either, and a
      removed admin is signed out at once and cannot sign in again.
 - Secrets (Tuya keys, `SYNC_SECRET`, `FORM_SECRET`, Django secret key) live only in Render environment variables. **No `.env` file is committed.**

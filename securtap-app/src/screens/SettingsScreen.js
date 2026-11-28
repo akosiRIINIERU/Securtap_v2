@@ -24,10 +24,10 @@ import { registerForPush, unregisterPush } from '../lib/notifications';
 import { api, getErrorMessage } from '../lib/api';
 import { useTheme } from '../context/ThemeContext';
 import { useRole } from '../lib/useRole';
-import { APP_NAME, SUPPORT_EMAIL, SUPPORT_PHONE, ORGANIZATION_NAME } from '../constants';
+import { APP_NAME, ORGANIZATION_NAME } from '../constants';
 import { APP_LOCK_KEY } from '../components/AppLock';
 import { PageTitle } from '../components/PageTitle';
-import { openContact } from './AboutUsScreen';
+import { FadeInView } from '../components/Motion';
 
 const NOTIFICATIONS_KEY = '@securtap_notifications';
 const THEMES = [
@@ -367,7 +367,7 @@ export default function SettingsScreen({ navigation, onLogout }) {
 
         {/* Records */}
         <Text style={s.section}>RECORDS</Text>
-        <View style={s.card}>
+        <FadeInView index={0} style={s.card}>
           <Row
             icon="document-text-outline"
             tint={colors.info}
@@ -383,11 +383,11 @@ export default function SettingsScreen({ navigation, onLogout }) {
             onPress={() => navigation?.navigate('Complaints')}
             last
           />
-        </View>
+        </FadeInView>
 
         {/* Team */}
         <Text style={s.section}>TEAM</Text>
-        <View style={s.card}>
+        <FadeInView index={1} style={s.card}>
           <Row
             icon="people-outline"
             tint={colors.success}
@@ -398,11 +398,11 @@ export default function SettingsScreen({ navigation, onLogout }) {
             onPress={() => navigation?.navigate('Team')}
             last
           />
-        </View>
+        </FadeInView>
 
         {/* Security */}
         <Text style={s.section}>SECURITY</Text>
-        <View style={s.card}>
+        <FadeInView index={2} style={s.card}>
           <Row
             icon="key"
             tint={colors.danger}
@@ -432,11 +432,11 @@ export default function SettingsScreen({ navigation, onLogout }) {
             onPress={openReset}
             last
           />
-        </View>
+        </FadeInView>
 
         {/* Notifications */}
         <Text style={s.section}>NOTIFICATIONS</Text>
-        <View style={s.card}>
+        <FadeInView index={3} style={s.card}>
           <Row
             icon="notifications-outline"
             tint={colors.danger}
@@ -445,15 +445,11 @@ export default function SettingsScreen({ navigation, onLogout }) {
             right={<Switch value={notifications} onValueChange={toggleNotifications} />}
             last
           />
-        </View>
-        <Text style={s.hint}>
-          Door unlocks, wrong PIN / fingerprint / NFC alarms, tamper, low battery, lock offline, new guests
-          and complaints.
-        </Text>
+        </FadeInView>
 
         {/* Guest data */}
         <Text style={s.section}>GUEST DATA</Text>
-        <View style={s.card}>
+        <FadeInView index={4} style={s.card}>
           <Row
             icon="time-outline"
             tint={colors.info}
@@ -472,7 +468,7 @@ export default function SettingsScreen({ navigation, onLogout }) {
             }
             last
           />
-        </View>
+        </FadeInView>
 
         {/* Appearance */}
         <Text style={s.section}>APPEARANCE</Text>
@@ -496,25 +492,12 @@ export default function SettingsScreen({ navigation, onLogout }) {
 
         {/* About */}
         <Text style={s.section}>ABOUT</Text>
-        <View style={s.card}>
+        <FadeInView index={5} style={s.card}>
           <Row
             icon="information-circle-outline"
             title={`About Us`}
             subtitle={`${APP_NAME} · Version ${APP_VERSION}`}
             onPress={() => navigation?.navigate('AboutUs')}
-          />
-          <Row
-            icon="call-outline"
-            tint={colors.success}
-            title="Contact Us"
-            subtitle={`${SUPPORT_PHONE} · ${SUPPORT_EMAIL}`}
-            onPress={() =>
-              Alert.alert('Contact Us', `Phone: ${SUPPORT_PHONE}\nEmail: ${SUPPORT_EMAIL}`, [
-                { text: 'Call', onPress: () => openContact(`tel:${SUPPORT_PHONE}`, SUPPORT_PHONE) },
-                { text: 'Email', onPress: () => openContact(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL) },
-                { text: 'Close', style: 'cancel' },
-              ])
-            }
           />
           <Row
             icon="book-outline"
@@ -524,7 +507,7 @@ export default function SettingsScreen({ navigation, onLogout }) {
             onPress={() => navigation?.navigate('UserManual')}
             last
           />
-        </View>
+        </FadeInView>
 
         {/* Log out */}
         <TouchableOpacity

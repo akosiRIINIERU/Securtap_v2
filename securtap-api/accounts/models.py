@@ -85,7 +85,7 @@ class EmailCode(models.Model):
 
 
 class AdminInvite(models.Model):
-    """An email allowed to create an admin account (SecurTap is for Mesa Verde staff only).
+    """An email allowed to create an admin account (SecurTap is for Mesa Verte staff only).
     Removed once that person verifies their email."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4)
