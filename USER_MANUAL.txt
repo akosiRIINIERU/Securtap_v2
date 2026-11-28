@@ -539,6 +539,16 @@ F. OFFLINE PINS
   You get a notification and a Recent Activity "Offline PIN sent", and an
   email from the forms script.
 
+  WHERE TO FIND THEM: SETTINGS > Security > "Offline PINs". That page:
+    - lists every offline PIN that still works, on every lock, with Share;
+    - creates one on demand: choose the door, how long (1 hour to 7 days)
+      and who it is for. Use it when a lock has no internet and someone
+      needs to get in. Only your phone needs internet, not the lock;
+    - keeps an encrypted copy on your phone, so the list still opens when
+      your phone has no signal ("Showing the copy saved on this phone").
+      Logging out deletes that copy.
+  Remember: an offline PIN cannot be deleted early. Keep it short.
+
   Offline PINs need a lock model that supports them (most Tuya Wi-Fi keypad
   locks do). Test it once: with the lock's Wi-Fi off, register a test guest
   whose check-in is now, and try the emailed PIN on the keypad. If your lock

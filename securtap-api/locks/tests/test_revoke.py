@@ -11,14 +11,15 @@ from django.test import TransactionTestCase, override_settings
 from locks import pins
 from locks.models import ActivityLog, LockPasscode
 
-from .test_api import SECRET, ApiTests
+from . import test_api
+from .test_api import SECRET
 
 
 @override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET=SECRET, SYNC_SECRET="sync-secret")
 class RevokeTests(TransactionTestCase):
     # Same fake Tuya and sign-in as ApiTests, without running its tests a second time.
-    setUp = ApiTests.setUp
-    call = ApiTests.call
+    setUp = test_api.ApiTests.setUp
+    call = test_api.ApiTests.call
 
     def pin(self, tuya_id, label="Guest", **kw):
         self.tuya.on_lock.append({"id": tuya_id, "phase": 2})
@@ -133,8 +134,8 @@ class RevokeTests(TransactionTestCase):
 @override_settings(TUYA_ACCESS_ID="id", TUYA_ACCESS_SECRET=SECRET, SYNC_SECRET="sync-secret", OFFLINE_PIN_MAX_HOURS=168)
 class OfflinePinOnDemandTests(TransactionTestCase):
     """Settings > Offline PINs: an admin makes an offline PIN for a lock with no internet."""
-    setUp = ApiTests.setUp
-    call = ApiTests.call
+    setUp = test_api.ApiTests.setUp
+    call = test_api.ApiTests.call
 
     def test_creates_and_lists_an_offline_pin(self):
         r = self.call({"action": "pin_offline_create", "deviceId": "dev123", "hours": 24, "label": "Cleaner"})

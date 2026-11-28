@@ -1217,6 +1217,32 @@ export const MANUAL = [
       },
       {
         "type": "text",
+        "text": "WHERE TO FIND THEM: SETTINGS > Security > \"Offline PINs\". That page:"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "lists every offline PIN that still works, on every lock, with Share;"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "creates one on demand: choose the door, how long (1 hour to 7 days) and who it is for. Use it when a lock has no internet and someone needs to get in. Only your phone needs internet, not the lock;"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "keeps an encrypted copy on your phone, so the list still opens when your phone has no signal (\"Showing the copy saved on this phone\"). Logging out deletes that copy."
+      },
+      {
+        "type": "text",
+        "text": "Remember: an offline PIN cannot be deleted early. Keep it short."
+      },
+      {
+        "type": "text",
         "text": "Offline PINs need a lock model that supports them (most Tuya Wi-Fi keypad locks do). Test it once: with the lock's Wi-Fi off, register a test guest whose check-in is now, and try the emailed PIN on the keypad. If your lock does not support them, you get the usual \"PIN could not be created\" email and the script keeps trying every 5 minutes until the lock is back online. The owner can turn this off on the server (OFFLINE_PIN_FALLBACK=false)."
       }
     ]

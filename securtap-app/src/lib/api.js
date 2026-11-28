@@ -131,6 +131,7 @@ async function saveSession(next, event) {
       await SecureStore.setItemAsync(SECURE_SESSION_KEY, JSON.stringify(next));
     } else {
       await SecureStore.deleteItemAsync(SECURE_SESSION_KEY);
+      await SecureStore.deleteItemAsync('securtap_offline_pins'); // the phone copy of offline PINs
       await AsyncStorage.removeItem(SESSION_KEY);
     }
   } catch (error) {

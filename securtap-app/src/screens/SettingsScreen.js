@@ -404,6 +404,13 @@ export default function SettingsScreen({ navigation, onLogout }) {
         <Text style={s.section}>SECURITY</Text>
         <View style={s.card}>
           <Row
+            icon="key"
+            tint={colors.danger}
+            title="Offline PINs"
+            subtitle="Door PINs that work when a lock has no internet. Saved on this phone too."
+            onPress={() => navigation?.navigate('OfflinePins')}
+          />
+          <Row
             icon="finger-print"
             tint={colors.info}
             title="App lock"
