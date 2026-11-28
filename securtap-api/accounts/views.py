@@ -11,7 +11,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.cache import cache
+from django.core.cache import caches
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -23,6 +23,8 @@ from .mail import EmailError, send_code
 from .models import EmailCode, User, sha256
 
 logger = logging.getLogger(__name__)
+# Sign-in locks and code limits live in the shared database cache (see settings.CACHES).
+cache = caches["security"]
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_CODE_ATTEMPTS = 5
 
@@ -72,8 +74,13 @@ def _cooling_down(user, purpose):
 
 
 def client_ip(request):
-    """The caller's IP. Render's proxy appends the real address to X-Forwarded-For, so read
-    from the right (TRUSTED_PROXY_COUNT hops); anything further left can be faked."""
+    """The caller's real IP. Behind Cloudflare (Render) that is CF-Connecting-IP; without it,
+    read X-Forwarded-For from the right (TRUSTED_PROXY_COUNT hops), since anything further
+    left can be faked."""
+    for header in settings.CLIENT_IP_HEADERS:
+        value = request.headers.get(header, "").strip()
+        if value:
+            return value.split(",")[0].strip()[:64]
     hops = [h.strip() for h in request.headers.get("X-Forwarded-For", "").split(",") if h.strip()]
     n = settings.TRUSTED_PROXY_COUNT
     if n > 0 and len(hops) >= n:
@@ -319,7 +326,8 @@ class LoginView(_Public):
             left, locked_for = _record_login_failure(email, ip)
             if locked_for:
                 return _locked_response(locked_for)
-            hint = f" {left} attempt{'s' if left != 1 else ''} left before sign-in is locked." if left <= 3 else ""
+            # Shown on every wrong try, so it is clear sign-in locks after LOGIN_MAX_FAILURES (5).
+            hint = f" {left} attempt{'s' if left != 1 else ''} left before sign-in is locked."
             return Response({"error": "The email or password is incorrect." + hint, "code": "invalid_credentials",
                              "attempts_left": left}, status=400)
         if not user.is_active:

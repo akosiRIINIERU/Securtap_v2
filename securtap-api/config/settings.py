@@ -72,6 +72,15 @@ DATABASES = {
     )
 }
 
+# "default": fast in-memory cache (Tuya status, tokens). "security": sign-in locks, code
+# limits and password-confirm tries, kept in the database so every server process and
+# instance shares them and they survive restarts and deploys (the table is created by
+# accounts migration 0004).
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "security": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "security_cache"},
+}
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
 TIME_ZONE = "UTC"
@@ -113,7 +122,12 @@ LOGIN_ACCOUNT_MAX_FAILURES = env_int("LOGIN_ACCOUNT_MAX_FAILURES", 100)  # one a
 LOGIN_LOCKOUT_SECONDS = env_int("LOGIN_LOCKOUT_SECONDS", 900)
 EMAIL_CODES_PER_DAY = env_int("EMAIL_CODES_PER_DAY", 5)      # sign-up / reset codes per account per day
 CODE_GUESSES_PER_DAY = env_int("CODE_GUESSES_PER_DAY", 15)   # wrong codes per account per day
-# Proxies in front of the app that add to X-Forwarded-For (Render: 1). Used for per-IP limits.
+# Where the caller's real IP comes from, for per-IP limits. Render sits behind Cloudflare,
+# which puts the phone's IP in CF-Connecting-IP (and overwrites any value a caller sends).
+# X-Forwarded-For only holds Cloudflare's relay IPs, which change from request to request.
+CLIENT_IP_HEADERS = [h.strip() for h in os.environ.get("CLIENT_IP_HEADERS", "CF-Connecting-IP,True-Client-IP").split(",")
+                     if h.strip()]
+# Fallback when none of those headers is present: proxies that add to X-Forwarded-For.
 TRUSTED_PROXY_COUNT = env_int("TRUSTED_PROXY_COUNT", 1)
 
 # ---- Email (sign-up and password-reset codes) ----

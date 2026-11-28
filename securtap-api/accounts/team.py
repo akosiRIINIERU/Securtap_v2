@@ -102,7 +102,8 @@ MAX_PASSWORD_TRIES = 5
 
 def confirm_password(request, body):
     """None if the signed-in owner typed their password correctly, otherwise an error Response."""
-    from django.core.cache import cache
+    from django.core.cache import caches
+    cache = caches["security"]  # shared by every server process (settings.CACHES)
 
     key = f"team-password-fail:{request.user.id}"
     if (cache.get(key) or 0) >= MAX_PASSWORD_TRIES:

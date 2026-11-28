@@ -1,11 +1,13 @@
 import re
 from unittest import mock
 
-from django.core.cache import cache
+from django.core.cache import caches
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from accounts.models import AdminInvite, EmailCode, RefreshToken, User
+
+cache = caches["security"]  # sign-in locks and code limits (settings.CACHES)
 
 
 @override_settings(EMAIL_PROVIDER="console", EMAIL_RESEND_SECONDS=0)
@@ -268,7 +270,6 @@ class RoleTests(TestCase):
 @override_settings(EMAIL_PROVIDER="console")
 class PasswordConfirmTests(TestCase):
     def setUp(self):
-        from django.core.cache import cache
         from accounts.tokens import make_access_token
         cache.clear()
         self.owner = User(email="o@example.com", email_verified=True, role="owner")
@@ -456,3 +457,43 @@ class SignInLockTests(TestCase):
         for _ in range(3):
             r = self.login("wrong")
         self.assertIn("2 attempts left", r.json()["error"])
+
+
+class ClientIpTests(TestCase):
+    """Behind Cloudflare the real phone IP is in CF-Connecting-IP; X-Forwarded-For only shows
+    Cloudflare relays, which change between requests (that split the sign-in count)."""
+
+    def setUp(self):
+        u = User(email="owner@example.com", email_verified=True, role="owner")
+        u.set_password("password123")
+        u.save()
+
+    def test_lock_counts_one_phone_across_cloudflare_relays(self):
+        c = APIClient()
+        codes = []
+        for i in range(5):
+            r = c.post("/api/auth/login/", {"email": "owner@example.com", "password": "wrong"}, format="json",
+                       HTTP_CF_CONNECTING_IP="203.0.113.7", HTTP_X_FORWARDED_FOR=f"203.0.113.7, 172.70.{i}.1")
+            codes.append(r.status_code)
+        self.assertEqual(codes, [400, 400, 400, 400, 429])
+
+    def test_counters_survive_a_server_restart(self):
+        # Stored in the database cache, not in one process's memory.
+        from django.core.cache import caches as fresh
+        fresh["security"].set("probe", 1, 60)
+        self.assertEqual(fresh["security"].get("probe"), 1)
+        self.assertEqual(fresh["security"].__class__.__name__, "DatabaseCache")
+
+
+@override_settings(LOGIN_MAX_FAILURES=5, LOGIN_LOCK_SECONDS=60)
+class FiveAttemptsTests(TestCase):
+    def test_every_wrong_try_shows_the_count_and_the_fifth_locks(self):
+        u = User(email="owner@example.com", email_verified=True, role="owner")
+        u.set_password("password123")
+        u.save()
+        c = APIClient()
+        msgs = [c.post("/api/auth/login/", {"email": "owner@example.com", "password": "wrong"}, format="json",
+                       HTTP_CF_CONNECTING_IP="203.0.113.9").json()["error"] for _ in range(5)]
+        self.assertIn("4 attempts left", msgs[0])
+        self.assertIn("1 attempt left", msgs[3])
+        self.assertIn("Try again in 1 minute", msgs[4])
