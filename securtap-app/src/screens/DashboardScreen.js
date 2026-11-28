@@ -25,6 +25,7 @@ import { FadeInView } from '../components/Motion';
 import { propertyStatus, statusCounts } from '../lib/propertyStatus';
 import { useTheme } from '../context/ThemeContext';
 import { useLiveLockStatus } from '../lib/useLiveLockStatus';
+import { demoActivity, onDemoChange } from '../lib/demo'; // TEMPORARY demo (client screenshot)
 
 const RECENT_COUNT = 10;
 const ALL_COUNT = 200;
@@ -94,6 +95,10 @@ export default function DashboardScreen() {
   const [clearedAt, setClearedAt] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [allActivities, setAllActivities] = useState([]);
+  // TEMPORARY demo: a "Battery low" entry on top of Recent Activities (lib/demo.js).
+  const [demoItem, setDemoItem] = useState(demoActivity());
+  useEffect(() => onDemoChange(() => setDemoItem(demoActivity())), []);
+  const shownActivities = demoItem ? [demoItem, ...activities] : activities;
   const [loadingAll, setLoadingAll] = useState(false);
   const clearedAtRef = useRef(null);
 
@@ -663,14 +668,14 @@ export default function DashboardScreen() {
             </View>
           </View>
 
-          {activities.length === 0 ? (
+          {shownActivities.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyText}>
                 {clearedAt ? 'No new activities since you cleared them.' : 'No recent activities.'}
               </Text>
             </View>
           ) : (
-            activities.map((activity) => {
+            shownActivities.map((activity) => {
               const look = activityLook(activity.activity_type);
               return (
                 <View

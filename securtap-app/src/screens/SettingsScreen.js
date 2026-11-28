@@ -28,6 +28,7 @@ import { APP_NAME, ORGANIZATION_NAME } from '../constants';
 import { APP_LOCK_KEY } from '../components/AppLock';
 import { PageTitle } from '../components/PageTitle';
 import { FadeInView } from '../components/Motion';
+import { DEMO_ENABLED, triggerLowBatteryDemo } from '../lib/demo'; // TEMPORARY demo (client screenshot)
 
 const NOTIFICATIONS_KEY = '@securtap_notifications';
 const THEMES = [
@@ -446,6 +447,40 @@ export default function SettingsScreen({ navigation, onLogout }) {
             last
           />
         </FadeInView>
+
+        {/* TEMPORARY demo for a client screenshot (lib/demo.js). Remove after use. */}
+        {DEMO_ENABLED ? (
+          <>
+            <Text style={s.section}>DEMO</Text>
+            <FadeInView style={s.card}>
+              <Row
+                icon="battery-dead-outline"
+                tint={colors.danger}
+                title="Demo: low battery alert"
+                subtitle="Shows a phone notification in 5 seconds and a Dashboard entry. Nothing is saved."
+                onPress={async () => {
+                  let lockName = 'Front door';
+                  try {
+                    const { data } = await api.from('smart_locks').select('lock_name').limit(1);
+                    if (data?.[0]?.lock_name) lockName = data[0].lock_name;
+                  } catch {
+                    // keep the default name
+                  }
+                  try {
+                    await triggerLowBatteryDemo({ lockName, level: 15, delaySeconds: 5 });
+                    Alert.alert(
+                      'Demo started',
+                      'The "Battery low" notification appears in 5 seconds: go to the home screen or lock the phone now to capture it.\n\nThe Dashboard also shows it under Recent Activities until the app restarts.'
+                    );
+                  } catch (error) {
+                    Alert.alert('Demo failed', error?.message || 'Could not show the notification.');
+                  }
+                }}
+                last
+              />
+            </FadeInView>
+          </>
+        ) : null}
 
         {/* Guest data */}
         <Text style={s.section}>GUEST DATA</Text>
