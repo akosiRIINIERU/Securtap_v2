@@ -110,7 +110,8 @@ erDiagram
         uuid guest_id
         text label
         text passcode
-        text status
+        text status "active | revoking | revoked"
+        timestamptz delete_requested_at
         timestamptz valid_from
         timestamptz valid_until
         text tuya_password_id
@@ -226,7 +227,7 @@ erDiagram
 | `auth_admin_invites` | Emails allowed to sign up (Mesa Verde staff only); removed when the person verifies |
 | `properties`, `property_units` | The owner's properties and their rooms or units |
 | `smart_locks` | Tuya locks linked to a property, with their status and battery |
-| `lock_passcodes` | Door PINs created through the app or the check-in automation. `kind` is `online` (normal Tuya PIN) or `offline` (Tuya offline PIN made while the lock had no internet; it has no `tuya_password_id` and cannot be deleted early) |
+| `lock_passcodes` | Door PINs created through the app or the check-in automation. `kind` is `online` (normal Tuya PIN) or `offline` (Tuya offline PIN made while the lock had no internet; it has no `tuya_password_id` and cannot be deleted early). `status` `revoking` (with `delete_requested_at`) means the delete was sent but the lock has not confirmed it yet, so the PIN may still work; the scheduled sync keeps checking until it is `revoked` |
 | `guests` | Bookings from the Google Form, with stay status. `offline_warning_sent_at` records the "lock offline before check-in" warning, so it is sent once |
 | `entry_logs` | Door events read from Tuya (unlocks and failed attempts) |
 | `activity_logs` | "Recent activities" on the dashboard (check-ins, PINs sent, cancellations, ...) |

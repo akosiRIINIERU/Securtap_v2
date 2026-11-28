@@ -170,23 +170,27 @@ def revoke_guest_pins(guest, token=None):
     if not rows:
         return 0, 0
     locks = {l.id: l for l in SmartLock.objects.filter(id__in={r.lock_id for r in rows})}
-    revoked, failed = [], 0
+    revoked, failed = 0, 0
+    by_lock = {}
     for row in rows:
-        lock = locks.get(row.lock_id)
         if row.kind == "offline":
             failed += 1  # cannot be removed; stays active until it expires
             continue
+        by_lock.setdefault(row.lock_id, []).append(row)
+    for lock_id, lock_rows in by_lock.items():
+        lock = locks.get(lock_id)
         try:
-            if row.tuya_password_id and lock and lock.device_id:
+            states = {}
+            if lock and lock.device_id and any(r.tuya_password_id for r in lock_rows):
                 token = token or tuya.get_access_token()
-                pins.delete_tuya_pin(lock.device_id, token, row.tuya_password_id)
-            revoked.append(row.id)
+                # Confirmed against the lock; ones it has not dropped yet stay "revoking".
+                states = pins.delete_and_confirm(lock.device_id, token, [r.tuya_password_id for r in lock_rows])
+            pins.record_removal(lock_rows, states)
+            revoked += len(lock_rows)
         except Exception:
-            failed += 1
-            logger.exception("Could not revoke PIN %s for guest %s", row.id, guest.id)
-    if revoked:
-        LockPasscode.objects.filter(id__in=revoked).update(status="revoked", updated_at=_now())
-    return len(revoked), failed
+            failed += len(lock_rows)
+            logger.exception("Could not revoke PINs on lock %s for guest %s", lock_id, guest.id)
+    return revoked, failed
 
 
 def reset_lock_pins(lock, token, keep_tuya_ids=()):
@@ -219,9 +223,24 @@ def reset_lock_pins(lock, token, keep_tuya_ids=()):
             failed_ids.add(tuya_id)
             logger.exception("Could not delete PIN %s from %s", tuya_id, lock.lock_name)
 
-    LockPasscode.objects.filter(lock_id=lock.id, status="active").exclude(kind="offline").exclude(
+    # Check which deletes the lock has not applied yet: those PINs can still open the door,
+    # so they become "revoking" and the scheduled sync keeps checking until they are gone.
+    pending = set()
+    sent = targets - failed_ids
+    if sent:
+        try:
+            states = pins.pin_states(lock.device_id, token, sent)
+            pending = {tid for tid, s in states.items() if s != pins.GONE}
+        except Exception:
+            pending = set(sent)
+            logger.exception("Could not check the PIN list on %s after the reset", lock.lock_name)
+
+    rows = LockPasscode.objects.filter(lock_id=lock.id, status="active").exclude(kind="offline").exclude(
         tuya_password_id__in=keep | failed_ids
-    ).update(status="revoked", updated_at=_now())
+    )
+    now = _now()
+    rows.filter(tuya_password_id__in=pending).update(status="revoking", delete_requested_at=now, updated_at=now)
+    rows.exclude(tuya_password_id__in=pending).update(status="revoked", updated_at=now)
     return deleted, len(failed_ids)
 
 

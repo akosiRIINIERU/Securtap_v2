@@ -532,6 +532,12 @@ def sync_all(debug=False):
         purge_deleted_entry_logs()
     except Exception:
         logger.exception("Purging deleted entry logs failed")
+    try:
+        # Old PINs whose delete the lock has not applied yet: check again, re-send if lost.
+        from .pins import confirm_pending_deletes
+        confirm_pending_deletes()
+    except Exception:
+        logger.exception("Checking pending PIN deletes failed")
 
     locks = list(SmartLock.objects.exclude(device_id__isnull=True).exclude(device_id=""))
 

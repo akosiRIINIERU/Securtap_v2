@@ -56,6 +56,7 @@ const ACTIVITY_LOOKS = {
   pin_updated: { icon: 'time', color: '#1565c0' },
   pin_revoked: { icon: 'close-circle', color: '#c62828' },
   pin_reset: { icon: 'refresh-circle', color: '#c62828' },
+  pin_delete_pending: { icon: 'hourglass', color: '#c62828' },
 };
 
 function activityLook(type) {

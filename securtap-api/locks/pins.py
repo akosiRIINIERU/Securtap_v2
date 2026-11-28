@@ -18,7 +18,7 @@ from .tuya import TuyaApiError, encode_id
 
 logger = logging.getLogger(__name__)
 
-PIN_ACTIONS = ["pin_create", "pin_modify", "pin_revoke", "pin_regenerate", "pin_reset_all"]
+PIN_ACTIONS = ["pin_create", "pin_modify", "pin_revoke", "pin_regenerate", "pin_reset_all", "pin_offline_create"]
 
 # Wi-Fi lock phases: 0 deleted, 1 to be sent, 2 sent, 3 to be deleted.
 # (Zigbee uses 4 = deleted and 5 = failed, so those count as gone too.)
@@ -255,7 +255,8 @@ def purge_lock_pins(device_id, token, keep_tuya_id):
         list_failed = True
 
     if list_failed:
-        return {"deleted": 0, "remaining_ids": [], "pending": 0, "list_failed": True, "verify_failed": True}
+        return {"deleted": 0, "remaining_ids": [], "pending": 0, "pending_ids": [], "list_failed": True,
+                "verify_failed": True}
 
     deleted, errors, seen = 0, {}, set()
     for pin in pins:
@@ -272,9 +273,11 @@ def purge_lock_pins(device_id, token, keep_tuya_id):
                          pid, phase, pin.get("name"), getattr(error, "tuya_message", error))
 
     remaining_ids, problems, expired, pending, verify_failed = [], [], 0, 0, False
+    pending_ids = []
     try:
         after = list_tuya_pins(device_id, token)
-        pending = sum(1 for p in after if _phase(p) == PHASE_PENDING_DELETE)
+        pending_ids = [str(p.get("id")) for p in after if _phase(p) == PHASE_PENDING_DELETE and not _expired(p)]
+        pending = len(pending_ids)
         for p in after:
             pid = str(p.get("id"))
             if pid == keep_tuya_id or _phase(p) in PHASE_GONE or _phase(p) == PHASE_PENDING_DELETE:
@@ -289,18 +292,191 @@ def purge_lock_pins(device_id, token, keep_tuya_id):
     except Exception:
         verify_failed = True
 
-    return {"deleted": deleted, "remaining_ids": remaining_ids, "pending": pending, "expired": expired,
-            "problems": problems, "list_failed": False, "verify_failed": verify_failed}
+    return {"deleted": deleted, "remaining_ids": remaining_ids, "pending": pending, "pending_ids": pending_ids,
+            "expired": expired, "problems": problems, "list_failed": False, "verify_failed": verify_failed}
 
 
-def _mark_revoked(lock_id, ids=None, except_tuya_ids=None):
+# ---------------------------------------------------------------------------
+# Confirmed deletion
+# ---------------------------------------------------------------------------
+# Tuya deletes a temporary PIN asynchronously: DELETE only queues it ("phase 3, to be
+# deleted"), and the lock drops the PIN the next time it talks to the cloud. A sleeping
+# battery lock can therefore still accept the old PIN for a while. So every deletion is
+# checked against the lock's PIN list, re-sent if Tuya lost it, and PINs that are still
+# waiting are kept as status "revoking" until the lock confirms (confirm_pending_deletes).
+
+GONE, PENDING, PRESENT = "gone", "pending", "present"
+
+
+def pin_states(device_id, token, tuya_ids):
+    """{tuya_id: "gone" | "pending" | "present"} from one read of the lock's PIN list.
+    A PIN past its end time counts as gone (it cannot open the door any more)."""
+    wanted = {str(t) for t in tuya_ids if t}
+    listed = {str(p.get("id")): p for p in list_tuya_pins(device_id, token) if str(p.get("id")) in wanted}
+    states = {}
+    for tid in wanted:
+        p = listed.get(tid)
+        if p is None or _phase(p) in PHASE_GONE or _expired(p):
+            states[tid] = GONE
+        elif _phase(p) == PHASE_PENDING_DELETE:
+            states[tid] = PENDING
+        else:
+            states[tid] = PRESENT
+    return states
+
+
+def delete_and_confirm(device_id, token, tuya_ids):
+    """Delete these PINs, then check the lock's list; a PIN Tuya still shows as active gets
+    its delete sent once more. Returns {tuya_id: "gone" | "pending"}. A PIN that could not
+    be checked counts as "pending", so it is followed up instead of being trusted."""
+    ids = [str(t) for t in tuya_ids if t]
+    if not ids:
+        return {}
+    refused = {}  # tuya_id -> the error Tuya gave (the PIN may already be gone: the check decides)
+    for tid in ids:
+        try:
+            delete_tuya_pin(device_id, token, tid)
+        except Exception as error:
+            refused[tid] = error
+            logger.warning("Deleting PIN %s returned an error: %s", tid, getattr(error, "tuya_message", error))
+    states = {}
+    for attempt in range(2):
+        if settings.PIN_DELETE_CONFIRM_DELAY:
+            time.sleep(settings.PIN_DELETE_CONFIRM_DELAY)
+        try:
+            states = pin_states(device_id, token, ids)
+        except Exception:
+            logger.exception("Could not check the lock's PIN list after deleting")
+            return {tid: PENDING for tid in ids}
+        still = [tid for tid, s in states.items() if s == PRESENT]
+        if not still or attempt == 1:
+            break
+        for tid in still:  # Tuya did not register the delete: send it again
+            try:
+                delete_tuya_pin(device_id, token, tid)
+                refused.pop(tid, None)
+            except Exception as error:
+                refused[tid] = error
+                logger.exception("Re-sending the delete for PIN %s failed", tid)
+    # Tuya refused every delete and the PIN is still active on the lock: that is a failure the
+    # admin must see now (the PIN stays active in SecurTap), not something to wait for.
+    for tid, s in states.items():
+        if s == PRESENT and tid in refused:
+            raise refused[tid]
+    return {tid: (GONE if s == GONE else PENDING) for tid, s in states.items()}
+
+
+def record_removal(rows, states):
+    """Updates PIN rows after delete_and_confirm: gone -> revoked; otherwise -> revoking.
+    Returns the number still waiting for the lock."""
+    now = datetime.now(timezone.utc)
+    waiting = 0
+    for row in rows:
+        if not row.tuya_password_id or states.get(str(row.tuya_password_id)) == GONE:
+            row.status, row.delete_requested_at = "revoked", None
+        else:
+            row.status, row.delete_requested_at = "revoking", row.delete_requested_at or now
+            waiting += 1
+        row.updated_at = now
+        row.save(update_fields=["status", "delete_requested_at", "updated_at"])
+    return waiting
+
+
+def confirm_pending_deletes():
+    """Run by the scheduled sync: re-checks every PIN still "revoking", re-sends deletes
+    Tuya lost, marks the confirmed ones revoked, and warns the admins once if a lock has
+    not removed an old PIN within PIN_DELETE_WARN_MINUTES. Returns a short report."""
+    from django.core.cache import cache
+    from .models import SmartLock
+    from . import workspace
+
+    rows = list(LockPasscode.objects.filter(status="revoking"))
+    if not rows:
+        return {"waiting": 0}
+    if tuya.over_budget():
+        return {"waiting": len(rows), "skipped": "daily Tuya budget used up"}
+    now = datetime.now(timezone.utc)
+    locks = {l.id: l for l in SmartLock.objects.filter(id__in={r.lock_id for r in rows})}
+    token = tuya.get_access_token()
+    confirmed = waiting = 0
+    by_lock = {}
+    for row in rows:
+        by_lock.setdefault(row.lock_id, []).append(row)
+    for lock_id, lock_rows in by_lock.items():
+        lock = locks.get(lock_id)
+        if lock is None or not lock.device_id:
+            for row in lock_rows:  # the lock was removed from SecurTap
+                row.status, row.delete_requested_at = "revoked", None
+                row.save(update_fields=["status", "delete_requested_at"])
+            continue
+        try:
+            states = pin_states(lock.device_id, token, [r.tuya_password_id for r in lock_rows])
+        except Exception:
+            logger.exception("Checking pending PIN deletes on %s failed", lock.lock_name)
+            waiting += len(lock_rows)
+            continue
+        resent = False
+        for tid, state in states.items():
+            if state == PRESENT:  # Tuya lost the delete: send it again
+                try:
+                    delete_tuya_pin(lock.device_id, token, tid)
+                    resent = True
+                except Exception:
+                    logger.exception("Re-sending the delete for PIN %s failed", tid)
+        if resent:
+            try:
+                states = pin_states(lock.device_id, token, [r.tuya_password_id for r in lock_rows])
+            except Exception:
+                logger.exception("Re-checking %s after re-sending deletes failed", lock.lock_name)
+        waiting_rows = []
+        for row in lock_rows:
+            expired = row.valid_until is not None and row.valid_until <= now
+            if states.get(str(row.tuya_password_id)) == GONE or expired:
+                row.status, row.delete_requested_at, row.updated_at = "revoked", None, now
+                row.save(update_fields=["status", "delete_requested_at", "updated_at"])
+                confirmed += 1
+            else:
+                waiting_rows.append(row)
+        waiting += len(waiting_rows)
+        late = [r for r in waiting_rows if r.delete_requested_at
+                and (now - r.delete_requested_at).total_seconds() >= settings.PIN_DELETE_WARN_MINUTES * 60]
+        for row in late:
+            key = f"pin-delete-warned:{row.id}"
+            if cache.get(key):
+                continue
+            cache.set(key, True, 7 * 24 * 3600)
+            name = lock.lock_name or "the lock"
+            title = "Old PIN still on the lock"
+            text = (f"\"{row.label}\" was deleted, but {name} has not confirmed it yet, so that PIN may still "
+                    "open the door. Touch the keypad to wake the lock and check its Wi-Fi. If it stays, use "
+                    "Reset all PINs on this lock.")
+            try:
+                from .models import Property
+                prop = Property.objects.filter(id=lock.property_id).first()
+                recipients = workspace.recipients(prop) if prop else []
+                ActivityLog.objects.create(admin_id=recipients[0] if recipients else None, property_id=lock.property_id,
+                                           lock_id=lock.id, activity_type="pin_delete_pending", title=title,
+                                           description=text, status="warning")
+                send_notices([Notice(admin_id=a, type="pin_delete_pending", title=title, body=text) for a in recipients])
+            except Exception:
+                logger.exception("Warning about a pending PIN delete failed")
+    return {"waiting": waiting, "confirmed": confirmed}
+
+
+def _mark_revoked(lock_id, ids=None, except_tuya_ids=None, pending_tuya_ids=()):
     # Offline PINs keep working until they expire, so they are never shown as revoked.
+    # PINs the lock has not dropped yet (pending_tuya_ids) become "revoking" and are followed up.
+    now = datetime.now(timezone.utc)
     qs = LockPasscode.objects.filter(lock_id=lock_id, status="active").exclude(kind="offline")
     if ids is not None:
         qs = qs.filter(id__in=ids)
     if except_tuya_ids:
         qs = qs.exclude(tuya_password_id__in=except_tuya_ids)
-    qs.update(status="revoked", updated_at=datetime.now(timezone.utc))
+    pending = [str(p) for p in pending_tuya_ids if p]
+    if pending:
+        qs.filter(tuya_password_id__in=pending).update(status="revoking", delete_requested_at=now, updated_at=now)
+        qs = qs.exclude(tuya_password_id__in=pending)
+    qs.update(status="revoked", updated_at=now)
 
 
 def _create_pin_flow(lock, device_id, token, label, guest_id, window):
@@ -358,7 +534,7 @@ def _revoke_other_pins(lock, device_id, token, keep_id, keep_tuya_id):
     rows = LockPasscode.objects.filter(lock_id=lock.id, status="active").exclude(id=keep_id)
     ids = [r.id for r in rows if not r.tuya_password_id or r.tuya_password_id not in purge["remaining_ids"]]
     if ids:
-        _mark_revoked(lock.id, ids=ids)
+        _mark_revoked(lock.id, ids=ids, pending_tuya_ids=purge["pending_ids"])
 
     return {"replaced": purge["deleted"], "failed": len(purge["remaining_ids"]),
             "pending": purge["pending"], "lookupFailed": False}
@@ -427,21 +603,52 @@ def handle_pin_action(action, body, lock, device_id, token):
     if action == "pin_revoke":
         row = _load_active_pin(lock, body.get("passcodeId"))
         _refuse_offline(row)
-        if row.tuya_password_id:
-            delete_tuya_pin(device_id, token, row.tuya_password_id)
-        _mark_revoked(lock.id, ids=[row.id])
-        return {"success": True, "action": action, "deviceId": device_id}
+        states = delete_and_confirm(device_id, token, [row.tuya_password_id])
+        waiting = record_removal([row], states)
+        return {"success": True, "action": action, "deviceId": device_id, "pending": waiting,
+                "confirmed": waiting == 0}
 
     if action == "pin_regenerate":
         row = _load_active_pin(lock, body.get("passcodeId"))
+        if getattr(row, "kind", "online") == "offline":
+            raise ApiError(
+                "This is an offline PIN. The lock checks it by itself, so it cannot be replaced or cancelled early: "
+                "it keeps working until its end time. Create a new PIN instead if the guest needs a different one.",
+                400)
         window = resolve_window(None, row.valid_until)
         if not window:
             raise ApiError("This PIN is about to expire or has expired. Create a new PIN instead.", 400)
 
-        # Create the replacement first so the guest is never left without access.
+        # Create the replacement first so the guest is never left without access, then
+        # remove ONLY the old PIN (other guests' PINs on a shared door stay).
         created = _create_pin_flow(lock, device_id, token, row.label or "Guest PIN", row.guest_id, window)
-        cleanup = _revoke_other_pins(lock, device_id, token, created["passcodeId"], created["tuyaPasswordId"])
-        return {"success": True, "action": action, "deviceId": device_id, **created, **cleanup}
+        states = delete_and_confirm(device_id, token, [row.tuya_password_id])
+        waiting = record_removal([row], states)
+        return {"success": True, "action": action, "deviceId": device_id, **created,
+                "replaced": 1, "failed": 0, "pending": waiting, "lookupFailed": False}
+
+    if action == "pin_offline_create":
+        # An offline PIN on demand (Settings > Offline PINs): for a lock with no internet.
+        # Tuya computes it on the server side and the lock checks it by itself, so only the
+        # phone needs internet. It cannot be deleted early, so keep it short.
+        try:
+            hours = int(body.get("hours"))
+        except (TypeError, ValueError):
+            raise ApiError("Choose how long the offline PIN should work.", 400)
+        if not 1 <= hours <= settings.OFFLINE_PIN_MAX_HOURS:
+            raise ApiError(f"An offline PIN can work from 1 to {settings.OFFLINE_PIN_MAX_HOURS} hours.", 400)
+        label = clean_label(body.get("label"), "Offline PIN")
+        now = int(time.time())
+        made = create_offline_pin(device_id, token, label, now, now + hours * 3600)
+        row = LockPasscode.objects.create(
+            lock_id=lock.id, property_id=lock.property_id, guest_id=_uuid_or_none(body.get("guestId")),
+            label=label, passcode=made["pin"], status="active", kind="offline",
+            valid_from=_ts(made["effective"]), valid_until=_ts(made["invalid"]), tuya_password_id=None,
+        )
+        return {"success": True, "action": action, "deviceId": device_id, "pin": made["pin"],
+                "passcodeId": str(row.id), "label": label,
+                "validFrom": _ts(made["effective"]).isoformat().replace("+00:00", "Z"),
+                "validUntil": _ts(made["invalid"]).isoformat().replace("+00:00", "Z")}
 
     if action == "pin_reset_all":
         clear_error = None
@@ -456,7 +663,7 @@ def handle_pin_action(action, body, lock, device_id, token):
 
         if not purge["list_failed"]:
             remaining = purge["remaining_ids"]
-            _mark_revoked(lock.id, except_tuya_ids=remaining)
+            _mark_revoked(lock.id, except_tuya_ids=remaining, pending_tuya_ids=purge["pending_ids"])
             return {"success": True, "action": action, "deviceId": device_id, "deleted": purge["deleted"],
                     "remaining": len(remaining), "pending": purge["pending"], "expired": purge["expired"],
                     "problems": purge["problems"], "verified": not purge["verify_failed"]}
@@ -500,6 +707,9 @@ def record_pin_activity(action, body, lock, actor_id, recipients):
         "pin_revoke": ("pin_revoked", "PIN revoked", f"A PIN was deleted from {lock_name}."),
         "pin_regenerate": ("pin_regenerated", "PIN regenerated", f"A PIN on {lock_name} was replaced with a new one."),
         "pin_reset_all": ("pin_reset", "All PINs reset", f"Every PIN on {lock_name} was deleted."),
+        "pin_offline_create": ("pin_offline", "Offline PIN created",
+                               f"An offline PIN{label_text} was made for {lock_name}. It works without internet "
+                               "and cannot be deleted early."),
     }
     entry = texts.get(action)
     if not entry:

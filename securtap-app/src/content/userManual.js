@@ -1081,11 +1081,41 @@ export const MANUAL = [
       },
       {
         "type": "heading",
+        "text": "WHY AN OLD PIN CAN STILL WORK FOR A SHORT WHILE"
+      },
+      {
+        "type": "text",
+        "text": "Tuya removes a PIN the next time the lock connects. A battery lock sleeps to save power, so it may still accept the old PIN until it wakes up. SecurTap now checks with the lock after every Revoke / New PIN:"
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "\"PIN removed\": the lock confirmed it. The old PIN no longer works."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "\"Old PIN is being removed\": the lock has not confirmed yet. The PIN is listed in red under \"Being removed from the lock\". Touch the keypad so the lock wakes up and connects. SecurTap keeps checking (and re-sends the delete if Tuya lost it) and moves it away once the lock confirms."
+      },
+      {
+        "type": "item",
+        "marker": "•",
+        "level": 0,
+        "text": "Still there after an hour: you get an \"Old PIN still on the lock\" notification. Check the lock's Wi-Fi, or use Reset all PINs."
+      },
+      {
+        "type": "text",
+        "text": "Check-out works the same way for guest PINs."
+      },
+      {
+        "type": "heading",
         "text": "C. OTHER ACTIVE PINS"
       },
       {
         "type": "text",
-        "text": "Lists every PIN on this lock with its label and time left. Each one has \"New PIN\" (replace it with a new number) and \"Revoke\"."
+        "text": "Lists every PIN on this lock with its label and time left. Each one has \"New PIN\" (replace it with a new number) and \"Revoke\". \"New PIN\" replaces only that PIN; other guests' PINs on the same door stay. Offline PINs cannot get a new number (they keep working until their end time)."
       },
       {
         "type": "heading",

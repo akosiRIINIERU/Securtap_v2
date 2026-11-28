@@ -433,7 +433,7 @@ export default function LockManagementScreen() {
   const reloadPins = async (lock) => {
     const { data, error } = await api
       .from('lock_passcodes')
-      .select('id, label, passcode, status, valid_from, valid_until, created_at, guest_id, tuya_password_id, kind')
+      .select('id, label, passcode, status, valid_from, valid_until, created_at, guest_id, tuya_password_id, kind, delete_requested_at')
       .eq('lock_id', lock.id)
       .order('created_at', { ascending: false });
 
@@ -467,6 +467,12 @@ Enter it on the lock keypad.`,
       console.warn('Share failed:', error?.message);
     }
   };
+
+  // Deleted, but the lock has not confirmed it yet (a sleeping lock applies it when it wakes),
+  // so these can still open the door. The server keeps checking and re-sending.
+  const removingPins = passcodes.filter(
+    (p) => p.status === 'revoking' && (!p.valid_until || new Date(p.valid_until).getTime() > Date.now())
+  );
 
   const activePins = passcodes.filter(
     (p) =>
@@ -507,8 +513,9 @@ Enter it on the lock keypad.`,
       );
     } else if (result?.pending > 0) {
       Alert.alert(
-        'Old PIN deletion queued',
-        'The lock has been told to delete the older PIN. Touch the keypad so the lock wakes up and applies it.'
+        'Old PIN is being removed',
+        'The lock has not confirmed the delete yet, so the OLD PIN may still open the door until it does.\n\n' +
+          'Touch the keypad now so the lock wakes up and connects. SecurTap keeps checking and tells you if it is still there after an hour.'
       );
     }
   };
@@ -536,7 +543,7 @@ Enter it on the lock keypad.`,
   const regeneratePin = (pinRow) => {
     Alert.alert(
       'Generate a new PIN?',
-      `"${pinRow.label}" gets a new PIN with the same expiry. The old PIN stops working.`,
+      `"${pinRow.label}" gets a new PIN with the same expiry. The old PIN is removed from the lock (other PINs stay).`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -567,10 +574,16 @@ Enter it on the lock keypad.`,
           text: 'Revoke',
           style: 'destructive',
           onPress: async () => {
-            await runPinAction(
+            const result = await runPinAction(
               { action: 'pin_revoke', passcodeId: pinRow.id },
               'Unable to revoke PIN'
             );
+            if (!result) return;
+            if (result.pending > 0) {
+              warnIfOldPinsRemain(result);
+            } else {
+              Alert.alert('PIN removed', 'The lock confirmed it: this PIN no longer opens the door.');
+            }
           },
         },
       ]
@@ -1025,6 +1038,26 @@ Enter it on the lock keypad.`,
                   </View>
                 )}
               </TouchableOpacity>
+
+              {/* Deleted PINs the lock has not dropped yet: they may still open the door */}
+              {removingPins.length ? (
+                <>
+                  <Text style={[styles.sectionHeading, { color: '#b42318' }]}>Being removed from the lock</Text>
+                  {removingPins.map((p) => (
+                    <View key={p.id} style={[styles.pinRow, { backgroundColor: colors.card, borderColor: '#b4231855', borderWidth: 1 }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.pinRowCode, { color: colors.secondaryText, textDecorationLine: 'line-through' }]}>
+                          {p.passcode}
+                        </Text>
+                        <Text style={[styles.pinRowMeta, { color: '#b42318' }]}>
+                          {p.label} · waiting for the lock to confirm. It may still open the door: touch the keypad to wake the lock.
+                        </Text>
+                      </View>
+                      <Ionicons name="hourglass-outline" size={20} color="#b42318" />
+                    </View>
+                  ))}
+                </>
+              ) : null}
 
               {/* Other active PINs (normally none, since a new PIN replaces older ones) */}
               {activePins.length > 1 ? (

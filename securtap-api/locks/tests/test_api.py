@@ -38,6 +38,8 @@ class FakeTuya:
         self.offline_requests = []          # bodies sent to the offline-PIN API
         self.record_status = []             # status list inside the device record
         self.status_list = None             # override GET .../status (None = default)
+        self.delete_queues = False          # like a sleeping lock: DELETE only queues it (phase 3)
+        self.lose_deletes = False           # Tuya accepts the DELETE but forgets it
 
     def __call__(self, method, path, access_token=None, body=None):
         self.calls.append((method, path, body))
@@ -61,6 +63,13 @@ class FakeTuya:
             return {"result": [dict(p) for p in self.on_lock]}
         if method == "DELETE" and "/temp-passwords/" in path:
             pid = path.rsplit("/", 1)[1]
+            if self.lose_deletes:
+                return {"result": True}
+            if self.delete_queues:
+                for p in self.on_lock:
+                    if p["id"] == pid:
+                        p["phase"] = 3
+                return {"result": True}
             self.on_lock[:] = [p for p in self.on_lock if p["id"] != pid]
             return {"result": True}
         if path.endswith("/temp-passwords/rest-password"):
@@ -72,6 +81,10 @@ class FakeTuya:
         if method == "GET" and path == "/v1.0/devices/dev123":
             return {"result": {"id": "dev123", "online": self.device_online, "status": self.record_status}}
         raise AssertionError(f"Unexpected Tuya call: {method} {path}")
+
+    def lock_wakes_up(self):
+        """The lock connects and applies the queued deletes."""
+        self.on_lock[:] = [p for p in self.on_lock if p.get("phase") != 3]
 
     def deleted_ids(self):
         return [p.rsplit("/", 1)[1] for m, p, _ in self.calls if m == "DELETE"]
@@ -314,6 +327,7 @@ class ApiTests(TransactionTestCase):
 
     def test_failed_delete_keeps_pin_active(self):
         row = LockPasscode.objects.create(lock_id=self.lock.id, label="x", passcode="1357924", status="active", tuya_password_id="P9")
+        self.tuya.on_lock.append({"id": "P9", "phase": 2})   # still on the lock
         original = self.tuya.__call__
 
         def failing(method, path, token=None, body=None):

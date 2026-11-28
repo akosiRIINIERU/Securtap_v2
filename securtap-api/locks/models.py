@@ -72,7 +72,11 @@ class LockPasscode(models.Model):
     guest_id = models.UUIDField(null=True, blank=True)
     label = models.TextField()
     passcode = models.TextField()
+    # active | revoking | revoked. "revoking": the delete was sent, but the lock has not
+    # confirmed it yet (Tuya removes a PIN the next time the lock connects, so until then
+    # the old PIN can still open the door). The server keeps checking (pins.confirm_pending_deletes).
     status = models.TextField()
+    delete_requested_at = models.DateTimeField(null=True, blank=True)
     valid_from = models.DateTimeField(null=True, blank=True)
     valid_until = models.DateTimeField(null=True, blank=True)
     tuya_password_id = models.TextField(null=True, blank=True)

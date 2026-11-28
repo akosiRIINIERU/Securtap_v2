@@ -206,6 +206,13 @@ PIN_LABEL_MAX_LENGTH = env_int("PIN_LABEL_MAX_LENGTH", 60)
 PIN_DEFAULT_HOURS = env_int("PIN_DEFAULT_HOURS", 24)        # when no end time is sent
 PIN_MIN_SECONDS = env_int("PIN_MIN_SECONDS", 60)
 PIN_MAX_DAYS = env_int("PIN_MAX_DAYS", 365)
+# Longest offline PIN an admin can create by hand (Settings > Offline PINs). It cannot be
+# deleted early, so it is kept short (7 days).
+OFFLINE_PIN_MAX_HOURS = env_int("OFFLINE_PIN_MAX_HOURS", 168)
+# After deleting a PIN, wait this long before checking the lock's PIN list (Tuya needs a moment).
+PIN_DELETE_CONFIRM_DELAY = float(os.environ.get("PIN_DELETE_CONFIRM_DELAY", "2"))
+# Warn the admins if a lock has not removed a deleted PIN after this many minutes.
+PIN_DELETE_WARN_MINUTES = env_int("PIN_DELETE_WARN_MINUTES", 60)
 
 SYNC_SECRET = os.environ.get("SYNC_SECRET", "")
 FORM_SECRET = os.environ.get("FORM_SECRET", "")
