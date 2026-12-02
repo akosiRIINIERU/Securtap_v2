@@ -48,7 +48,7 @@ const METHODS = [
   [/finger/, 'fingerprint', 'finger-print-outline'],
   [/card|nfc|rfid|ic\b/, 'NFC card', 'card-outline'],
   [/face/, 'face', 'happy-outline'],
-  [/app|remote|ble|bluetooth|phone/, 'the app / remote', 'phone-portrait-outline'],
+  [/app|remote|ble|bluetooth|phone/, 'Smart Life app', 'phone-portrait-outline'],
   [/key|mechanical/, 'mechanical key', 'key-outline'],
   [/hand|palm|vein/, 'palm / vein', 'hand-left-outline'],
 ];

@@ -22,12 +22,12 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
   by one admin shows up for the others within seconds, and every admin gets the alerts
 - **Invite-only sign-up**: an admin invites an email in **Settings › Admin accounts**; anyone else who installs the
   APK cannot create an account. Admins can cancel invitations and remove (or restore) other admins
-- **Owner and Staff roles**: owners can do everything; staff do the daily work (guests, check-in / out, PINs, lock /
-  unlock, complaints) but cannot remove properties or locks, delete records or entry logs, change data retention or
+- **Owner and Staff roles**: owners can do everything; staff do the daily work (guests, check-in / out, PINs,
+  complaints) but cannot remove properties or locks, delete records or entry logs, change data retention or
   manage admins. Enforced by the server, and the buttons are hidden in the app. Changing a role, removing an account or
   inviting an Owner asks for the owner's **password** first (checked by the server; 5 wrong tries lock it for 5 minutes)
-- **Who did what**: every action from the app is stamped with the admin's name ("Unlocked from the app · by Juan",
-  "PIN created · by Maria") in Recent Activities, push notifications and, for app unlocks, the Entry Logs
+- **Who did what**: every action from the app is stamped with the admin's name ("Guest checked in · by Juan",
+  "PIN created · by Maria") in Recent Activities and push notifications
 - **Property status** on the PROPERTY page and the Dashboard: **AVAILABLE**, **RESERVED** (next guest and check-in) or
   **OCCUPIED** (who and until when), with totals on the Dashboard
 
@@ -36,7 +36,6 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 - "Locked" shows again a few seconds after the door relocks (faster checks while a lock is unlocked)
 - Battery for every common Tuya format: exact percentages, or an estimate for locks that only report bars (high / medium / low)
 - **Technical details** in each lock, showing exactly what the lock reports, for troubleshooting
-- Lock and unlock from the app
 - Create, share and reset door PINs (one-tap **Reset all PINs**)
 - Supports Tuya Wi-Fi and gateway smart locks through the Tuya Cloud API
 
@@ -219,7 +218,7 @@ DJANGO_SECRET_KEY=x DATABASE_URL=sqlite:///:memory: python manage.py test
 - **Low cost and easy to maintain:** mostly free services; server settings change on Render without rebuilding the app; 74 automated backend tests.
 
 ### ⚠️ Limitations
-- **Needs internet:** the phone, server and lock must be online. Without Wi-Fi the lock's keypad and fingerprint reader still work, but remote PINs, unlocking and logs do not.
+- **Needs internet:** the phone, server and lock must be online. Without Wi-Fi the lock's keypad and fingerprint reader still work, but remote PINs and logs do not.
 - **Near real-time, not instant:** door events arrive through the every-minute server check, so alerts can lag by about a minute.
 - **Android only:** no iPhone version.
 - **Depends on Tuya Cloud:** API changes or limits on Tuya's free plan affect the lock features (see [Tuya API limit](#tuya-api-limit)).
@@ -267,7 +266,7 @@ How the server saves calls:
 - **Door logs: one call per check.** Many locks return their whole history (page 1 = oldest). The server learns once per lock whether the newest records are on the first or the last page, and remembers the record count, so later checks read just that one page (it used to read 3 pages for unlocks and 3 for alarms every time).
 - **The working Tuya API is remembered per lock** (7 days), so a lock that only answers on a fallback API doesn't cost a failed call every time.
 - **The scheduled check** (Apps Script `runSync`, every 10 min by default) reads online/battery at most every `SYNC_DEVICE_CHECK_SECONDS` (30 min). With the app open, door events are also checked at most every `LIVE_EVENT_CHECK_SECONDS` (60 s), and right away when the lock state changes.
-- **Daily safety limit:** `TUYA_DAILY_BUDGET` (900 in render.yaml). Once today's calls reach it, live polls and scheduled checks pause and the app shows the last known state. PINs and lock/unlock still work. `GET /api/tuya-usage/` (signed in) and each sync-events response show the calls since the last restart.
+- **Daily safety limit:** `TUYA_DAILY_BUDGET` (900 in render.yaml). Once today's calls reach it, live polls and scheduled checks pause and the app shows the last known state. PINs still work. `GET /api/tuya-usage/` (signed in) and each sync-events response show the calls since the last restart.
 
 Rough calls per lock (estimates):
 

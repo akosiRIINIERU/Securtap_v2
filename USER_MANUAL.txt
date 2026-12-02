@@ -181,17 +181,16 @@ F. ADMIN ACCOUNTS (ONE SHARED MESA VERDE ACCOUNT)
     OWNER   Everything, including inviting / removing admins and changing
             roles, removing properties and locks, deleting guest records,
             complaints and entry logs, and the data retention period.
-    STAFF   Day-to-day work: guests, check-in and check-out, PINs, lock and
-            unlock, complaints, adding and editing properties and locks.
+    STAFF   Day-to-day work: guests, check-in and check-out, PINs,
+            complaints, adding and editing properties and locks.
             Buttons staff cannot use are hidden.
   The first account is an Owner. Accounts made before roles existed are
   Owners too. New admins are Staff unless the owner picks Owner when inviting.
   There is always at least one Owner.
 
   WHO DID WHAT: every action done in the app shows the admin's name, for
-  example "PIN created ... by Maria" or "Unlocked from the app ... by Juan" in
-  Recent Activities, and push notifications end with "(by Juan)". An unlock
-  from the app also shows "(by Juan)" in the Entry Logs. Automatic events
+  example "PIN created ... by Maria" or "Guest checked in ... by Juan" in
+  Recent Activities, and push notifications end with "(by Juan)". Automatic events
   (a guest's PIN, the lock going offline, auto check-out) have no name.
   Deleting entry logs is itself recorded ("Entry logs deleted ... by ...").
 
@@ -747,7 +746,7 @@ SETTINGS > Records > Entry Logs lists every door event, grouped by day
 (Today, Yesterday, ...):
 
   - Unlocks, shown as "Unlocked with PIN / fingerprint / NFC card / face /
-    the app / mechanical key" (green).
+    Smart Life app / mechanical key" (green).
   - Denied attempts: "Wrong PIN alarm", "Wrong fingerprint alarm",
     "Wrong NFC / card alarm", "Wrong face alarm" (red).
   - Alerts: tamper, duress code, door left open, low battery, mechanical key (amber).
@@ -1121,7 +1120,7 @@ NOTIFICATIONS
   LIMITATIONS
   -----------
   - Needs internet (see section 16). Without Wi-Fi, the lock's keypad and
-    fingerprint reader still work, but remote PINs, unlocking and logs do not.
+    fingerprint reader still work, but remote PINs and logs do not.
   - Near real-time, not instant: alerts can arrive about 1 minute late.
   - Android only. There is no iPhone version.
   - Depends on Tuya's cloud service and its free-plan limits (see below).

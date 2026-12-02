@@ -28,7 +28,7 @@ Gmail SMTP still works if you move the API to a paid Render instance: set
 3. Fill the values Render asks for:
    - `BREVO_API_KEY`: from step 1
    - `EMAIL_FROM_ADDRESS`: the sender you verified in Brevo
-   - `TUYA_ACCESS_ID`, `TUYA_ACCESS_SECRET` (and the 4 lock/unlock command values if you use them)
+   - `TUYA_ACCESS_ID`, `TUYA_ACCESS_SECRET`
    `DJANGO_SECRET_KEY`, `SYNC_SECRET`, `FORM_SECRET` and `DATABASE_URL` are filled in for you.
 4. Open `https://securtap-api.onrender.com/api/health/` (your service URL) -> `{"ok": true}`.
 

@@ -421,7 +421,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "STAFF",
-        "desc": "Day-to-day work: guests, check-in and check-out, PINs, lock and unlock, complaints, adding and editing properties and locks. Buttons staff cannot use are hidden."
+        "desc": "Day-to-day work: guests, check-in and check-out, PINs, complaints, adding and editing properties and locks. Buttons staff cannot use are hidden."
       },
       {
         "type": "text",
@@ -434,11 +434,11 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "example \"PIN created",
-        "desc": "by Maria\" or \"Unlocked from the app ... by Juan\" in"
+        "desc": "by Maria\" or \"Guest checked in ... by Juan\" in"
       },
       {
         "type": "text",
-        "text": "Recent Activities, and push notifications end with \"(by Juan)\". An unlock from the app also shows \"(by Juan)\" in the Entry Logs. Automatic events (a guest's PIN, the lock going offline, auto check-out) have no name."
+        "text": "Recent Activities, and push notifications end with \"(by Juan)\". Automatic events (a guest's PIN, the lock going offline, auto check-out) have no name."
       },
       {
         "type": "row",
@@ -1579,7 +1579,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Unlocks, shown as \"Unlocked with PIN / fingerprint / NFC card / face / the app / mechanical key\" (green)."
+        "text": "Unlocks, shown as \"Unlocked with PIN / fingerprint / NFC card / face / Smart Life app / mechanical key\" (green)."
       },
       {
         "type": "item",
@@ -2338,7 +2338,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Needs internet (see section 16). Without Wi-Fi, the lock's keypad and fingerprint reader still work, but remote PINs, unlocking and logs do not."
+        "text": "Needs internet (see section 16). Without Wi-Fi, the lock's keypad and fingerprint reader still work, but remote PINs and logs do not."
       },
       {
         "type": "item",

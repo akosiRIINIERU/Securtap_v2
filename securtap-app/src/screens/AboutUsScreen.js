@@ -21,7 +21,7 @@ import { PageTitleRow } from '../components/PageTitle';
 const APP_VERSION = Constants?.expoConfig?.version || '1.0.0';
 
 const FEATURES = [
-  { icon: 'lock-open-outline', title: 'Remote lock control', text: 'Check status and unlock your Tuya smart locks from anywhere.' },
+  { icon: 'lock-closed-outline', title: 'Lock monitoring', text: 'Check the status and battery of your Tuya smart locks from anywhere.' },
   { icon: 'keypad-outline', title: 'Guest PIN codes', text: 'Create time-limited door PINs for every booking.' },
   { icon: 'document-text-outline', title: 'Entry logs', text: 'See every unlock, denied attempt and alarm as it happens.' },
   { icon: 'notifications-outline', title: 'Instant alerts', text: 'Tamper, low battery, wrong PIN and new guest notifications.' },
