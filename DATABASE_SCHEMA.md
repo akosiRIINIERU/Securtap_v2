@@ -24,14 +24,12 @@ erDiagram
     properties ||--o{ property_units : "property_id"
     properties ||--o{ smart_locks : "property_id"
     properties ||--o{ guests : "property_id"
-    properties ||--o{ complaints : "property_id"
     property_units |o--o{ smart_locks : "unit_id"
     property_units |o--o{ guests : "unit_id"
 
     smart_locks ||--o{ lock_passcodes : "lock_id"
     smart_locks ||--o{ entry_logs : "lock_device_id"
     guests |o--o{ lock_passcodes : "guest_id"
-    guests |o--o{ complaints : "guest_id"
     guests |o--o{ activity_logs : "guest_id"
     entry_logs |o--o{ app_notifications : "entry_log_id"
 
@@ -196,26 +194,6 @@ erDiagram
         timestamptz activities_cleared_at
         timestamptz updated_at
     }
-    complaints {
-        uuid id PK
-        uuid property_id
-        uuid guest_id
-        text reference UK
-        text full_name
-        text email
-        text phone
-        text booking_reference
-        text room
-        text category
-        text urgency "low | medium | high"
-        text description
-        date incident_date
-        text status "open | in_progress | resolved"
-        text admin_notes
-        timestamptz resolved_at
-        timestamptz created_at
-        timestamptz updated_at
-    }
 ```
 
 ## Tables at a glance
@@ -233,7 +211,6 @@ erDiagram
 | `activity_logs` | "Recent activities" on the dashboard (check-ins, PINs sent, cancellations, ...) |
 | `app_notifications`, `admin_push_tokens` | In-app notifications and the phone tokens used for push |
 | `admin_settings` | Settings for each owner (data retention, cleared activities) |
-| `complaints` | Guest complaints from the complaints form |
 
 ## Joining tables in SQL
 

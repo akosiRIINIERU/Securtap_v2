@@ -2,8 +2,8 @@ import React from 'react';
 import { Image } from 'react-native';
 import { useOptionalTheme } from '../context/ThemeContext';
 
-// Transparent, tightly-cropped versions of assets/Logo.png and
-// assets/Title_logo.png. They are black-on-transparent, so `tintColor`
+// Transparent, tightly-cropped versions of the app logo and the title
+// logo. They are black-on-transparent, so `tintColor`
 // recolours them (white in dark mode, etc.).
 const MARK = require('../../assets/logo-mark.png');
 const TITLE = require('../../assets/title-logo.png');

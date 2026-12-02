@@ -18,12 +18,12 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 ## Features
 
 ### 🏢 One shared Mesa Verte account
-- **Every admin account shares everything**: properties, locks, guests, complaints, entry logs and activity. A change
+- **Every admin account shares everything**: properties, locks, guests, entry logs and activity. A change
   by one admin shows up for the others within seconds, and every admin gets the alerts
 - **Invite-only sign-up**: an admin invites an email in **Settings › Admin accounts**; anyone else who installs the
   APK cannot create an account. Admins can cancel invitations and remove (or restore) other admins
-- **Owner and Staff roles**: owners can do everything; staff do the daily work (guests, check-in / out, PINs,
-  complaints) but cannot remove properties or locks, delete records or entry logs, change data retention or
+- **Owner and Staff roles**: owners can do everything; staff do the daily work (guests, check-in / out, PINs)
+  but cannot remove properties or locks, delete records or entry logs, change data retention or
   manage admins. Enforced by the server, and the buttons are hidden in the app. Changing a role, removing an account or
   inviting an Owner asks for the owner's **password** first (checked by the server; 5 wrong tries lock it for 5 minutes)
 - **Who did what**: every action from the app is stamped with the admin's name ("Guest checked in · by Juan",
@@ -61,11 +61,10 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
 - Detailed failed-attempt alerts: *Wrong PIN*, *Wrong fingerprint*, *Wrong NFC / card*
 - Push notifications for door events, low battery and tamper alarms, even while the app is closed (Firebase Cloud Messaging, set up for the APK)
 - Properties can be added, edited and **removed** (blocked while guests are booked or staying)
-- Complaints form for guests, managed in the app
 
 ### 📱 App
 - Five tabs with a clear page title on each: **DASHBOARD**, **PROPERTY**, **GUESTS**, **LOCK**, **SETTINGS**
-- Everything else lives in the Settings tab: Entry Logs, Complaints, security, notifications, data retention, theme, **About Us**, the in-app **User Manual**, and Log Out
+- Everything else lives in the Settings tab: Entry Logs, security, notifications, data retention, theme, **About Us**, the in-app **User Manual**, and Log Out
 - Email sign-up with a 6-digit verification code
 - Password reset with a 6-digit email code, from the sign-in screen (**Forgot password?**) or while signed in (**Settings › Reset password**)
 - Offline warning: a popup and a red banner (with **Retry**) when the phone has no internet, including when the app is opened offline
@@ -88,8 +87,8 @@ SecurTap is an Android app built with **React Native (Expo)** and a Django cloud
                                                    │     ┌──────────────┐
                               ┌────────────────────┴─┐   │ cron-job.org │
                               │ Google Apps Script    │   └──────────────┘
-                              │ guest and complaint   │
-                              │ forms,                │
+                              │ guest registration    │
+                              │ form,                 │
                               │ PIN emails via Gmail  │
                               └───────────────────────┘
 ```
@@ -116,7 +115,7 @@ Securtap_v2/
 │   │   └── build-manual.js  # USER_MANUAL.txt -> src/content/userManual.js
 │   └── src/
 │       ├── screens/       # Dashboard, Properties, Guests, Lock, Settings, Entry Logs,
-│       │                  # Complaints, About Us, User Manual, auth screens
+│       │                  # Offline PINs, Admin accounts, About Us, User Manual, auth screens
 │       ├── components/    # PageTitle, BrandLogo, AuthLayout, AppLock, NetworkStatus
 │       ├── content/       # userManual.js (generated, do not edit by hand)
 │       ├── context/       # Theme (light / dark / system)
@@ -124,7 +123,7 @@ Securtap_v2/
 ├── securtap-api/          # Django REST API
 │   ├── accounts/          # Sign-up, login, tokens, email codes
 │   └── locks/             # Tuya client, PINs, guests, events, entry logs
-├── google-form/Code.gs    # Builds the forms, sends PIN emails
+├── google-form/Code.gs    # Builds the guest form, sends PIN emails
 ├── render.yaml            # Render Blueprint
 ├── SETUP.md               # Full deployment guide
 ├── BUILD.md               # Building and publishing the APK
@@ -133,17 +132,16 @@ Securtap_v2/
 
 ---
 
-## Guest forms (live)
+## Guest form (live)
 
-Share these links with guests (booking messages, a QR code at the door, etc.). Guests don't need to install anything.
+Share this link with guests (booking messages, a QR code at the door, etc.). Guests don't need to install anything.
 
 | Form | What guests use it for | Link |
 |---|---|---|
 | 📝 **Guest Registration** | Book a stay: property, name, contact details, check-in / check-out | [Open form](https://docs.google.com/forms/d/e/1FAIpQLSdJ3kvO912p5F17nhWurqZHizMDV_NGLynNHHYj1MBEINGfMg/viewform) |
-| 💬 **Complaints** | Report a problem during their stay | [Open form](https://docs.google.com/forms/d/e/1FAIpQLScs3le2WzFNXi4uswRgorWGfyPrpsjrwhD0M_lg4OoD1rnjuA/viewform) |
 
-If the forms are ever rebuilt (`setupForms` after deleting a
-form ID), copy the new links from the Apps Script execution log and update this table.
+If the form is ever rebuilt (`setupForms` after deleting
+`GUEST_FORM_ID`), copy the new link from the Apps Script execution log and update this table.
 
 ---
 

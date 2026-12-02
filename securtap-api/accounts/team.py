@@ -6,8 +6,8 @@ PATCH  /api/auth/team/  {"userId", "role"}      -> make an admin an owner or sta
 DELETE /api/auth/team/  {"email"} | {"userId"}  -> cancel an invitation / remove an admin's access
 
 Roles: an OWNER can do everything, including the changes above, removing properties and
-locks, deleting guest records, complaints and entry logs, and the data retention period.
-STAFF do the day-to-day work (guests, check-in / out, PINs, lock / unlock, complaints).
+locks, deleting guest records and entry logs, and the data retention period.
+STAFF do the day-to-day work (guests, check-in / out, PINs, lock / unlock).
 Every admin can see the list; only owners can change it. At least one owner always remains.
 
 Sensitive changes need the owner's own password in the request ("password"): changing a

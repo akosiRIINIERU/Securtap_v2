@@ -95,30 +95,28 @@ Push notifications do not work in Expo Go. Everything else works. Use a build (4
 - The manual in **Settings › User Manual** is generated from `USER_MANUAL.txt` in the repo root. After editing it, run
   `npm run manual` in `securtap-app/` and reload the app. Never edit `src/content/userManual.js` by hand.
 
-## 5. Google Forms (guest registration + complaints)
-One Apps Script builds **both** forms in your Google account and sends their answers to the API.
+## 5. Google Form (guest registration)
+One Apps Script builds the guest registration form in your Google account and sends its answers to the API.
 1. Go to https://script.google.com > **New project**, name it "SecurTap Forms".
 2. Delete the sample code, paste `google-form/Code.gs`, and save.
 3. **Project Settings** (gear) > **Script properties** > add:
    - `API_URL` = `https://securtap-api.onrender.com`
    - `FORM_SECRET` = same value as `FORM_SECRET` in Render > securtap-api > Environment
-   - optional `PROPERTY_NAME` (shown on the forms and in guest emails, default "Mesa Verte"), `SEND_GUEST_EMAIL=false`
+   - optional `PROPERTY_NAME` (shown on the form and in guest emails, default "Mesa Verte"), `SEND_GUEST_EMAIL=false`
      to turn off guest emails
-   - `PROPERTY_ID` is **not needed** any more. The guest and complaint forms get a **"Which property are you staying
+   - `PROPERTY_ID` is **not needed** any more. The guest form gets a **"Which property are you staying
      at?"** dropdown that lists every property in the app. The `refreshPropertyChoices` trigger updates it every
-     5 minutes, so adding, renaming or removing a property in the app needs no script change. On the guest form
-     the property is required (first come, first served); only the complaints form also offers "Not sure yet".
+     5 minutes, so adding, renaming or removing a property in the app needs no script change. The property is
+     required (first come, first served).
 4. In the toolbar choose **setupForms** > **Run**. Approve the permissions (Google warns because it is your own
    unverified script: Advanced > Go to SecurTap Forms).
-5. Open **Execution log**: it prints each form's link. Share the "share this" links with guests
+5. Open **Execution log**: it prints the form's link. Share the "share this" link with guests
    (booking messages, QR code at the door, etc.).
 
 What happens:
 - **Guest registration** -> the guest appears in the app's Guests tab as "reserved" at the property they chose
   (if those times are still free; otherwise the guest is emailed the free times), every admin gets a push, and the guest gets an email with their booking reference. No PIN is created automatically: an admin approves the guest and
   generates the PIN in the app.
-- **Complaints** -> the complaint appears in the app under Settings › Complaints (and Guests › Complaints), admins get a push ("Urgent complaint" for
-  high urgency), it shows in Recent Activities, and the guest gets an email with a reference number.
 - **PIN at check-in time:** every 5 minutes the script asks the server which guests' check-in time has arrived
   (the PIN goes out 5 to 10 minutes before check-in; `PIN_SEND_MINUTES_BEFORE`, default 5). The server creates a new PIN on the guest's lock(s), valid
   until their check-out time, and the script emails it **from your Gmail**. A guest checked in early with the Check In
@@ -154,13 +152,13 @@ What happens:
   every 30 minutes), so AM/PM is always clear. Google's own time box was not used because it shows 24-hour time for
   some guests depending on their language setting. Running **setupForms** again upgrades an older form in place
   (same link).
-- Gmail can send about 100 emails a day from a free account, which covers registrations, PINs and complaint replies for
+- Gmail can send about 100 emails a day from a free account, which covers registrations and PINs for
   a small property.
 - If the server rejects a response (for example check-out before check-in), you get an email with the reason. Every
-  response also stays in each form's Responses tab.
+  response also stays in the form's Responses tab.
 
-To rebuild a form from scratch, delete `GUEST_FORM_ID` or `COMPLAINT_FORM_ID` in Script properties and run
-**setupForms** again. If you used the old form script, you can delete that old form's trigger.
+To rebuild the form from scratch, delete `GUEST_FORM_ID` in Script properties and run **setupForms** again.
+On a setup that still has the old complaints form, running **setupForms** closes it (the feature was removed). If you used the old form script, you can delete that old form's trigger.
 
 ---
 

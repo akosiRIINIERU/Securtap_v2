@@ -211,32 +211,3 @@ class Guest(models.Model):
 
     class Meta:
         db_table = "guests"
-
-
-class Complaint(models.Model):
-    """A guest complaint sent from the complaints Google Form."""
-
-    STATUSES = ["open", "in_progress", "resolved"]
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
-    # Empty when the guest did not say which property and no booking matched.
-    property_id = models.UUIDField(null=True, blank=True, db_index=True)
-    guest_id = models.UUIDField(null=True, blank=True)
-    reference = models.TextField(unique=True)
-    full_name = models.TextField()
-    email = models.TextField(null=True, blank=True)
-    phone = models.TextField(null=True, blank=True)
-    booking_reference = models.TextField(null=True, blank=True)
-    room = models.TextField(null=True, blank=True)
-    category = models.TextField()
-    urgency = models.TextField(default="medium")  # low | medium | high
-    description = models.TextField()
-    incident_date = models.DateField(null=True, blank=True)
-    status = models.TextField(default="open")  # open | in_progress | resolved
-    admin_notes = models.TextField(null=True, blank=True)
-    resolved_at = models.DateTimeField(null=True, blank=True)
-    created_at = models.DateTimeField(default=timezone.now)
-    updated_at = models.DateTimeField(default=timezone.now)
-
-    class Meta:
-        db_table = "complaints"

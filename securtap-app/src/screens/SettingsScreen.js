@@ -374,13 +374,6 @@ export default function SettingsScreen({ navigation, onLogout }) {
             title="Entry Logs"
             subtitle="Every door event: unlocks, denied attempts, alerts"
             onPress={() => navigation?.navigate('EntryLogs')}
-          />
-          <Row
-            icon="chatbox-ellipses-outline"
-            tint={colors.warning}
-            title="Complaints"
-            subtitle="Guest concerns from the complaints form"
-            onPress={() => navigation?.navigate('Complaints')}
             last
           />
         </FadeInView>

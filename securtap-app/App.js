@@ -17,7 +17,6 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import NetworkStatus from './src/components/NetworkStatus';
 import SignUpScreen from './src/screens/SignUpScreen';
 import EntryLogsScreen from './src/screens/EntryLogsScreen';
-import ComplaintsScreen from './src/screens/ComplaintsScreen';
 import AboutUsScreen from './src/screens/AboutUsScreen';
 import UserManualScreen from './src/screens/UserManualScreen';
 import TeamScreen from './src/screens/TeamScreen';
@@ -26,7 +25,6 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import AppLock from './src/components/AppLock';
 import { api } from './src/lib/api';
 import { registerForPush, unregisterPush } from './src/lib/notifications';
-import { APP_NAME } from './src/constants';
 import { LogoMark, TitleLogo } from './src/components/BrandLogo';
 
 const Tab = createBottomTabNavigator();
@@ -82,7 +80,6 @@ function MainAppTabs({ onLogout }) {
               {(props) => <SettingsScreen {...props} onLogout={onLogout} />}
             </SettingsStack.Screen>
             <SettingsStack.Screen name="EntryLogs" component={EntryLogsScreen} />
-            <SettingsStack.Screen name="Complaints" component={ComplaintsScreen} />
             <SettingsStack.Screen name="AboutUs" component={AboutUsScreen} />
             <SettingsStack.Screen name="UserManual" component={UserManualScreen} />
             <SettingsStack.Screen name="Team" component={TeamScreen} />

@@ -47,7 +47,6 @@ const ACTIVITY_LOOKS = {
   guest_registered: { icon: 'person-add', color: '#1565c0' },
   booking_conflict: { icon: 'calendar', color: '#c62828' },
   booking_time_changed: { icon: 'calendar', color: '#1565c0' },
-  complaint_received: { icon: 'chatbox-ellipses', color: '#c62828' },
   booking_cancelled: { icon: 'close-circle', color: '#b42318' },
   guest_checked_in: { icon: 'log-in', color: '#2e7d32' },
   guest_checked_out: { icon: 'log-out', color: '#8a8a8a' },

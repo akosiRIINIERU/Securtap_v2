@@ -1,10 +1,9 @@
 /**
- * SecurTap Google Forms: builds and runs two forms.
+ * SecurTap Google Forms: builds and runs the guest registration form.
  * SecurTap is set up for Mesa Verte: one shared workspace, so every admin account sees the
  * same properties and guests.
  *
- *   1. Guest registration  -> creates a "reserved" guest in the SecurTap app
- *   2. Complaints          -> creates a complaint in the app and notifies admins
+ *   Guest registration  -> creates a "reserved" guest in the SecurTap app
  *
  * SETUP (once, about 5 minutes)
  *   1. Go to https://script.google.com > New project. Name it "SecurTap Forms".
@@ -14,11 +13,10 @@
  *        FORM_SECRET   same value as FORM_SECRET on Render (securtap-api > Environment)
  *      Optional:
  *        PROPERTY_NAME      shown on the forms and in emails (default "Mesa Verte")
- *        PROPERTY_ID        not needed any more. The guest and complaint forms have a
- *                           "Which property" dropdown that lists every property in the app and
- *                           updates itself every 5 minutes (no script changes when you add one).
- *                           Bookings must choose a property (first come, first served); only the
- *                           complaints form also offers "Not sure yet".
+ *        PROPERTY_ID        not needed any more. The guest form has a "Which property"
+ *                           dropdown that lists every property in the app and updates itself
+ *                           every 5 minutes (no script changes when you add one). Bookings must
+ *                           choose a property (first come, first served).
  *        SEND_GUEST_EMAIL   "false" to stop emailing guests their reference number
  *        AUTO_SEND_PINS     "false" to stop emailing guests their door PIN at check-in time
  *        PIN_SEND_MINUTES_BEFORE  email the PIN at least this many minutes before the check-in time
@@ -33,13 +31,14 @@
  *        CHECK_IN_TIME      default 14:00:00
  *        CHECK_OUT_TIME     default 11:00:00
  *   4. In the dropdown next to Run, choose "setupForms" and click Run. Approve the permissions.
- *      (It is the only function listed besides the two form handlers, which run automatically.)
- *   5. Open View > Logs (or Execution log): it prints the link of each form to share with guests.
+ *      (The form handler and the timed checks run automatically.)
+ *   5. Open View > Logs (or Execution log): it prints the link of the form to share with guests.
  *
- * Running setupForms again is safe: it keeps the existing forms and only re-installs the triggers.
+ * Running setupForms again is safe: it keeps the existing form and only re-installs the triggers.
+ * On older setups it also closes the old complaints form (that feature was removed).
  * It also upgrades the guest form in place (same link): check-in/out = a date picker plus a
  * 12-hour time dropdown (12:00 AM ... 11:30 PM), so every guest clearly sees AM or PM.
- * To rebuild a form from scratch, delete GUEST_FORM_ID or COMPLAINT_FORM_ID in Script properties first.
+ * To rebuild the form from scratch, delete GUEST_FORM_ID in Script properties first.
  */
 
 // ---------------------------------------------------------------------------
@@ -77,11 +76,9 @@ function apiUrl_(path) {
 }
 
 // Question titles. Responses are read by title, so keep these in sync with the forms.
-// The "Which property" dropdown on the guest and complaint forms. Its choices are the
-// property names in the SecurTap app (refreshPropertyChoices, every 5 minutes); the
-// complaints form also has this one.
+// The "Which property" dropdown on the guest form. Its choices are the property names in
+// the SecurTap app (refreshPropertyChoices, every 5 minutes).
 var PROPERTY_Q = 'Which property are you staying at?';
-var NOT_SURE_CHOICE = 'Not sure yet (the host will assign it)';
 
 var GUEST_Q = {
   property: PROPERTY_Q,
@@ -99,42 +96,11 @@ var GUEST_Q = {
   consent: 'Data privacy consent'
 };
 
-var COMPLAINT_Q = {
-  property: PROPERTY_Q,
-  fullName: 'Full name',
-  email: 'Email',
-  phone: 'Phone number',
-  bookingReference: 'Booking reference',
-  room: 'Room or unit',
-  category: 'What is the problem about?',
-  urgency: 'How urgent is it?',
-  incidentDate: 'When did it happen?',
-  description: 'Describe the problem',
-  consent: 'Data privacy consent'
-};
-
 // The payment feature was removed. setupForms deletes this question from older guest forms.
 var OLD_PAYMENT_Q = 'Mode of payment';
 
-var CATEGORIES = [
-  'Noise',
-  'Cleanliness',
-  'Maintenance or repair',
-  'Door lock or access',
-  'Wi-Fi or utilities',
-  'Safety or security',
-  'Staff or service',
-  'Other'
-];
-
-var URGENCIES = [
-  'Low - it can wait',
-  'Medium - please fix it today',
-  'High - needs attention now'
-];
-
 // ---------------------------------------------------------------------------
-// Setup: builds both forms and installs their submit triggers
+// Setup: builds the guest form and installs its triggers
 // ---------------------------------------------------------------------------
 
 function setupForms() {
@@ -142,9 +108,9 @@ function setupForms() {
   setting_('FORM_SECRET'); // fail early if anything is missing
 
   var guestForm = getOrCreateForm_('GUEST_FORM_ID', buildGuestForm_);
-  var complaintForm = getOrCreateForm_('COMPLAINT_FORM_ID', buildComplaintForm_);
   upgradeStayQuestions_(guestForm); // older forms asked for a date only; now date + time
   removePaymentFeature_(guestForm); // older setups had a payment question and a GCash form
+  closeComplaintsForm_(); // the complaints feature was removed
 
   // Remove old triggers for these handlers, then add fresh ones.
   ScriptApp.getProjectTriggers().forEach(function (t) {
@@ -155,14 +121,13 @@ function setupForms() {
     }
   });
   ScriptApp.newTrigger('onGuestSubmit').forForm(guestForm).onFormSubmit().create();
-  ScriptApp.newTrigger('onComplaintSubmit').forForm(complaintForm).onFormSubmit().create();
-  // Every 5 minutes: copy the property names from the app into the forms' dropdown.
+  // Every 5 minutes: copy the property names from the app into the form's dropdown.
   ScriptApp.newTrigger('refreshPropertyChoices').timeBased().everyMinutes(5).create();
   PropertiesService.getScriptProperties().deleteProperty('PROPERTY_CHOICES'); // force a fresh copy
   var names = refreshPropertyChoices();
   Logger.log(names
     ? 'Property dropdown: ' + (names.length ? names.join(', ') : 'no properties in the app yet') +
-      ' (the complaints form also has "' + NOT_SURE_CHOICE + '"). Updates every 5 minutes.'
+      '. Updates every 5 minutes.'
     : 'Property dropdown: could not read the properties from the server yet (it may be waking up). ' +
       'It is filled in automatically within 5 minutes.');
   if (setting_('AUTO_SEND_PINS') !== 'false') {
@@ -182,8 +147,21 @@ function setupForms() {
 
   Logger.log('Guest registration form (share this): ' + guestForm.getPublishedUrl());
   Logger.log('Guest registration form (edit):       ' + guestForm.getEditUrl());
-  Logger.log('Complaints form (share this):         ' + complaintForm.getPublishedUrl());
-  Logger.log('Complaints form (edit):               ' + complaintForm.getEditUrl());
+}
+
+// Older setups had a complaints form (the feature was removed): stop it accepting responses
+// and forget it. Does nothing on a setup that never had one.
+function closeComplaintsForm_() {
+  var id = optional_('COMPLAINT_FORM_ID');
+  if (!id) return;
+  try {
+    FormApp.openById(id).setAcceptingResponses(false)
+      .setCustomClosedFormMessage('This form is no longer used. Please contact the host directly.');
+    Logger.log('Closed the old complaints form. You can delete it from Google Drive.');
+  } catch (err) {
+    Logger.log('Could not close the old complaints form (' + err + '). Delete it from Google Drive if it still exists.');
+  }
+  PropertiesService.getScriptProperties().deleteProperty('COMPLAINT_FORM_ID');
 }
 
 // Removes what the old payment feature left behind: the "Mode of payment" question on the
@@ -226,10 +204,13 @@ function checkSetup() {
 
   // Triggers: without them, form submissions never reach this script.
   var handlers = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-  ['onGuestSubmit', 'onComplaintSubmit', 'sendDuePins', 'runSync', 'refreshPropertyChoices'].forEach(function (fn) {
+  ['onGuestSubmit', 'sendDuePins', 'runSync', 'refreshPropertyChoices'].forEach(function (fn) {
     Logger.log((handlers.indexOf(fn) >= 0 ? 'OK      ' : 'MISSING ') + 'trigger ' + fn +
       (handlers.indexOf(fn) >= 0 ? '' : '  -> run setupForms'));
   });
+  if (handlers.indexOf('onComplaintSubmit') >= 0 || optional_('COMPLAINT_FORM_ID')) {
+    Logger.log('INFO    the old complaints form is still set up  -> run setupForms to close it');
+  }
   if (handlers.indexOf('onPaymentSubmit') >= 0 || optional_('PAYMENT_FORM_ID')) {
     Logger.log('INFO    the old GCash payment form is still set up  -> run setupForms to remove it');
   }
@@ -258,7 +239,7 @@ function checkSetup() {
 
   // An almost-empty request: a correct secret gives HTTP 400 ("name required"), so nothing
   // is saved. 401 = wrong FORM_SECRET.
-  [['/api/guest-registration/', 'Guest form'], ['/api/complaint/', 'Complaints form']].forEach(function (pair) {
+  [['/api/guest-registration/', 'Guest form']].forEach(function (pair) {
     var res;
     try {
       res = UrlFetchApp.fetch(apiUrl_(pair[0]), {
@@ -310,41 +291,37 @@ function fetchPropertyNames_() {
 }
 
 // Runs every 5 minutes (installed by setupForms); you can also run it yourself after adding
-// a property. Updates the dropdown on the guest and complaint forms only when the list changed.
+// a property. Updates the dropdown on the guest form only when the list changed.
 function refreshPropertyChoices() {
   var names = fetchPropertyNames_();
   if (!names) return null;
   var props = PropertiesService.getScriptProperties();
-  var choices = names.concat([NOT_SURE_CHOICE]);
-  var key = JSON.stringify(['v2', choices]); // v2: the guest form has no "Not sure yet"
+  var key = JSON.stringify(['v3', names]); // v3: guest form only, no "Not sure yet"
   if (props.getProperty('PROPERTY_CHOICES') === key) return names;
 
-  // The guest form lists only real properties: a booking must name its property, so it can be
-  // checked against the other bookings there (first come, first served). The complaints form
-  // keeps "Not sure yet"; the booking reference then tells SecurTap the property.
-  [['GUEST_FORM_ID', GUEST_Q.checkIn, names, GUEST_PROPERTY_HELP],
-   ['COMPLAINT_FORM_ID', COMPLAINT_Q.room, choices, COMPLAINT_PROPERTY_HELP]].forEach(function (row) {
-    var id = optional_(row[0]);
-    if (!id) return;
-    if (!row[2].length) {
+  // Only real properties: a booking must name its property, so it can be checked against the
+  // other bookings there (first come, first served).
+  var id = optional_('GUEST_FORM_ID');
+  if (id) {
+    if (!names.length) {
       console.error('No properties in the app yet: the guest form dropdown was left as it is.');
-      return;
+    } else {
+      try {
+        var form = FormApp.openById(id);
+        ensurePropertyQuestion_(form, GUEST_Q.checkIn, GUEST_PROPERTY_HELP).setChoiceValues(names)
+          .setHelpText(GUEST_PROPERTY_HELP);
+      } catch (err) {
+        console.error('Could not update the property dropdown on the guest form: ' + err);
+        key = null; // try again next time
+      }
     }
-    try {
-      var form = FormApp.openById(id);
-      ensurePropertyQuestion_(form, row[1], row[3]).setChoiceValues(row[2]).setHelpText(row[3]);
-    } catch (err) {
-      console.error('Could not update the property dropdown on ' + row[0] + ': ' + err);
-      key = null; // try again next time
-    }
-  });
+  }
   if (key) props.setProperty('PROPERTY_CHOICES', key);
   return names;
 }
 
 var GUEST_PROPERTY_HELP = 'Choose the place you want to book. Bookings are first come, first served: if ' +
   'someone else already has it at your time, we email you the free times.';
-var COMPLAINT_PROPERTY_HELP = 'Choose the place you stayed at. If you are not sure, choose "' + NOT_SURE_CHOICE + '".';
 
 // The dropdown on this form, created just before the question titled `beforeTitle` if missing.
 function ensurePropertyQuestion_(form, beforeTitle, help) {
@@ -358,14 +335,13 @@ function ensurePropertyQuestion_(form, beforeTitle, help) {
   return list;
 }
 
-// What to send for the dropdown answer: the property name, or nothing for "Not sure"
-// (complaints form only; the guest form has no such choice).
+// What to send for the dropdown answer: the property name.
 // Forms without the dropdown (older setups) still use PROPERTY_ID if it is set.
 function chosenProperty_(answer) {
   if (answer === undefined || answer === null || answer === '') {
     return { propertyName: null, propertyId: optional_('PROPERTY_ID') };
   }
-  return { propertyName: answer === NOT_SURE_CHOICE ? null : String(answer), propertyId: null };
+  return { propertyName: String(answer), propertyId: null };
 }
 
 function getOrCreateForm_(propertyKey, builder) {
@@ -523,42 +499,6 @@ function upgradeStayQuestions_(form) {
   });
 }
 
-function buildComplaintForm_() {
-  var name = setting_('PROPERTY_NAME');
-  var form = FormApp.create(name + ' - Complaints & Concerns');
-  form.setDescription(
-    'Something wrong during your stay? Tell us here and the host is notified right away.\n' +
-    'For emergencies (fire, medical, crime) call 911 first.'
-  );
-  form.setConfirmationMessage(
-    'Thank you. Your concern was sent to the host. If you gave your email, you will receive a ' +
-    'reference number you can mention when you follow up.'
-  );
-  form.setAllowResponseEdits(false);
-
-  form.addSectionHeaderItem().setTitle('About you');
-  form.addTextItem().setTitle(COMPLAINT_Q.fullName).setRequired(true);
-  form.addTextItem().setTitle(COMPLAINT_Q.email).setRequired(true).setValidation(emailValidation_());
-  form.addTextItem().setTitle(COMPLAINT_Q.phone).setRequired(false).setValidation(phoneValidation_());
-  form.addTextItem().setTitle(COMPLAINT_Q.bookingReference).setRequired(false)
-    .setHelpText('Optional. From your registration email, e.g. SEC-20261201-AB12.');
-  form.addTextItem().setTitle(COMPLAINT_Q.room).setRequired(false);
-
-  form.addSectionHeaderItem().setTitle('The problem');
-  var category = form.addMultipleChoiceItem().setTitle(COMPLAINT_Q.category).setRequired(true);
-  category.setChoiceValues(CATEGORIES);
-  var urgency = form.addMultipleChoiceItem().setTitle(COMPLAINT_Q.urgency).setRequired(true);
-  urgency.setChoiceValues(URGENCIES);
-  form.addDateItem().setTitle(COMPLAINT_Q.incidentDate).setRequired(false);
-  form.addParagraphTextItem().setTitle(COMPLAINT_Q.description).setRequired(true)
-    .setHelpText('What happened, where, and anything that would help us fix it quickly.')
-    .setValidation(FormApp.createParagraphTextValidation().requireTextLengthGreaterThanOrEqualTo(10).build());
-
-  var consent = form.addCheckboxItem().setTitle(COMPLAINT_Q.consent).setRequired(true);
-  consent.setChoices([consent.createChoice(consentText_())]);
-  return form;
-}
-
 // ---------------------------------------------------------------------------
 // Submit handlers (run by the triggers that setupForms installs)
 // ---------------------------------------------------------------------------
@@ -659,37 +599,6 @@ function tellGuestRegistrationFailed_(payload, reason, code, freeTimes) {
       ? 'Tip: choose the property from the "Which property" list.\n\n'
       : 'Tip: check-out must be after check-in. For an overnight stay, choose the next day as the check-out date.\n\n') +
     setting_('PROPERTY_NAME'));
-}
-
-function onComplaintSubmit(e) {
-  var a = answersOf_(e);
-  var property = chosenProperty_(a[COMPLAINT_Q.property]);
-  var payload = {
-    propertyId: property.propertyId,
-    propertyName: property.propertyName,
-    fullName: a[COMPLAINT_Q.fullName],
-    email: a[COMPLAINT_Q.email],
-    phone: a[COMPLAINT_Q.phone],
-    bookingReference: a[COMPLAINT_Q.bookingReference],
-    room: a[COMPLAINT_Q.room],
-    category: a[COMPLAINT_Q.category],
-    urgency: a[COMPLAINT_Q.urgency],
-    incidentDate: a[COMPLAINT_Q.incidentDate] || null,
-    description: a[COMPLAINT_Q.description]
-  };
-  var result = post_('/api/complaint/', payload, 'complaint from ' + payload.fullName);
-  if (!result || !result.reference || !payload.email) return;
-
-  emailGuest_(
-    payload.email,
-    'We received your concern - ' + result.reference,
-    'Hi ' + payload.fullName + ',\n\n' +
-    'Thank you for telling us. Your concern was sent to the host.\n\n' +
-    'Reference: ' + result.reference + '\n' +
-    'Topic: ' + payload.category + '\n\n' +
-    'We will get back to you as soon as possible. For emergencies call 911.\n\n' +
-    setting_('PROPERTY_NAME')
-  );
 }
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 """One shared workspace: SecurTap is run for Mesa Verte only.
 
 Every admin account (active, email verified) sees and manages the same properties,
-locks, guests, complaints, entry logs and activity, and every admin gets the alerts.
+locks, guests, entry logs and activity, and every admin gets the alerts.
 Who may have an account is controlled by invitations (accounts/team.py): only
 invited emails can sign up, and an admin can remove another admin's access.
 

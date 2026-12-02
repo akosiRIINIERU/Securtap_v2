@@ -18,18 +18,17 @@ CONTENTS
    7.  Connecting a Tuya smart lock (step by step)
    8.  Managing door PINs
    9.  Guests
-  10.  Complaints
-  11.  Dashboard, activities and notifications
-  12.  Entry logs
-  13.  Settings (also: Entry Logs, Complaints, About Us, this manual)
-  14.  What your guests see
-  15.  Owner setup (one time, for the person who runs the system)
-  16.  Internet connection (important)
-  17.  App updates and configuration
-  18.  Troubleshooting
-  19.  Privacy and data
-  20.  Advantages, limitations and costs
-  21.  Quick reference
+  10.  Dashboard, activities and notifications
+  11.  Entry logs
+  12.  Settings (also: Entry Logs, About Us, this manual)
+  13.  What your guests see
+  14.  Owner setup (one time, for the person who runs the system)
+  15.  Internet connection (important)
+  16.  App updates and configuration
+  17.  Troubleshooting
+  18.  Privacy and data
+  19.  Advantages, limitations and costs
+  20.  Quick reference
 
 
 ===============================================================================
@@ -47,7 +46,6 @@ SecurTap lets you run short-stay rentals with Tuya-compatible smart locks:
       * check guests out 30 minutes after their check-out time,
       * reset all PINs on the door when a guest checks out,
       * delete old guest records after 3 years.
-  - Receive guest complaints through a Google Form.
   - Get alerts for unlocks, failed PIN attempts, tampering, low battery and more.
   - Keep guests able to get in during power or internet outages:
       * a warning a few hours before check-in if the guest's lock is offline,
@@ -170,19 +168,19 @@ E. RESET YOUR PASSWORD WHILE SIGNED IN (WITH A CODE)
   "Change password" (just above it) changes the password without a code, but
   asks for your current password first.
 
-F. ADMIN ACCOUNTS (ONE SHARED MESA VERDE ACCOUNT)
+F. ADMIN ACCOUNTS (ONE SHARED MESA VERTE ACCOUNT)
 --------------------------------------------------
-  Every admin account shares the same properties, locks, guests, complaints,
-  entry logs and activities. What one admin adds or changes, every admin sees
+  Every admin account shares the same properties, locks, guests, entry logs
+  and activities. What one admin adds or changes, every admin sees
   within a few seconds, and every admin gets the alerts. Each person still signs
   in with their own email and password.
 
   ROLES: every admin is an OWNER or STAFF.
     OWNER   Everything, including inviting / removing admins and changing
-            roles, removing properties and locks, deleting guest records,
-            complaints and entry logs, and the data retention period.
+            roles, removing properties and locks, deleting guest records
+            and entry logs, and the data retention period.
     STAFF   Day-to-day work: guests, check-in and check-out, PINs,
-            complaints, adding and editing properties and locks.
+            adding and editing properties and locks.
             Buttons staff cannot use are hidden.
   The first account is an Owner. Accounts made before roles existed are
   Owners too. New admins are Staff unless the owner picks Owner when inviting.
@@ -232,16 +230,16 @@ letters at the top:
                activities.
   PROPERTIES   PROPERTY page: your properties, their status and their
                units / rooms.
-  GUESTS       GUESTS page: current guests, past guests and complaints.
+  GUESTS       GUESTS page: current guests and past guests.
   LOCK         LOCK page: your smart locks and their PINs.
-  SETTINGS     SETTINGS page: your profile, Entry Logs, Complaints, Admin
+  SETTINGS     SETTINGS page: your profile, Entry Logs, Admin
                accounts, security,
                notifications, data retention, theme, About Us, this User
                Manual, and Log Out.
 
 Screens refresh by themselves every few seconds while open. You can also pull
 down on a list to refresh it. Pages opened from Settings (Entry Logs,
-Complaints, About Us, User Manual) have a back arrow at the top left.
+About Us, User Manual) have a back arrow at the top left.
 
 
 ===============================================================================
@@ -264,8 +262,8 @@ C. PROPERTY ID
 --------------
   Every property has a Property ID (a long code). Tap the property to see it.
   The Google Forms do NOT need it any more: guests choose the property by its
-  name (section 14), so give every property a clear name, for example
-  "Mesa Verte Unit 3". A new or renamed property shows up in the forms within
+  name (section 13), so give every property a clear name, for example
+  "Mesa Verte Unit 3". A new or renamed property shows up in the form within
   5 minutes, without changing the script.
 
 D. REMOVE A PROPERTY
@@ -442,7 +440,7 @@ F. KEEPING LOCKS CONNECTED (WI-FI AND ROUTER CHANGES)
      connect to the gateway instead of Wi-Fi, so a Wi-Fi change does not
      affect them at all. A new router only means plugging the gateway into it.
   5. Keep the router (and gateway) on a small UPS so brownouts do not take the
-     locks offline (see section 16).
+     locks offline (see section 15).
 
   IF A LOCK REALLY MUST MOVE TO A DIFFERENT WI-FI
     (new Wi-Fi name or password, lock moved to another building)
@@ -575,7 +573,6 @@ A. THE GUESTS SCREEN
   The cards at the top switch between:
     - Current: reserved and checked-in guests.
     - Past Guests: checked out and cancelled.
-    - Complaints: guest complaints (see section 10).
 
   Use the search box (name, booking reference, phone or email) and the sort
   buttons (Name A-Z, Check-in, Newest). Tap a guest to open their details.
@@ -592,7 +589,7 @@ B. REGISTER A GUEST IN THE APP
   5. Choose the booking status, add notes if needed.
   6. Tap "Register".
 
-  Guests can also register themselves with the Google Form (section 14).
+  Guests can also register themselves with the Google Form (section 13).
 
   No double bookings: SecurTap refuses a booking whose times overlap another
   reserved or checked-in guest in the same place, and shows who has it and
@@ -700,25 +697,7 @@ H. DATA RETENTION
 
 
 ===============================================================================
-10. COMPLAINTS
-===============================================================================
-
-Guests send complaints with the Complaints Google Form. You get a notification
-("Urgent complaint" for high urgency).
-
-  Open: GUESTS > Complaints card, or SETTINGS > Records > Complaints.
-  Filters: Open, Resolved, All.
-  Tap a complaint to see the details, then:
-    - Call / Text / Email the guest,
-    - write admin notes,
-    - change the status (Open, In progress, Resolved),
-    - "Delete complaint".
-  "Clear" deletes all complaints in the current filter. Guests are never deleted
-  by this.
-
-
-===============================================================================
-11. DASHBOARD, ACTIVITIES AND NOTIFICATIONS
+10. DASHBOARD, ACTIVITIES AND NOTIFICATIONS
 ===============================================================================
 
 HOME shows each lock's status and battery, current guests and Recent Activities
@@ -728,7 +707,7 @@ with date and time, for example:
   Wrong face alarm, Tamper alert,
   Door left open, Low battery, Lock offline / online, PIN created / revoked /
   reset, New guest registration, Guest checked in / out, Booking cancelled,
-  Complaint received, Lock offline before check-in, Offline PIN sent.
+  Lock offline before check-in, Offline PIN sent.
 
   - "View all": full list (last 200).
   - "Clear": hides the current list (new activities still appear).
@@ -739,7 +718,7 @@ Alerts usually arrive within a few seconds of the event while the lock is online
 
 
 ===============================================================================
-12. ENTRY LOGS
+11. ENTRY LOGS
 ===============================================================================
 
 SETTINGS > Records > Entry Logs lists every door event, grouped by day
@@ -767,7 +746,7 @@ SETTINGS > Records > Entry Logs lists every door event, grouped by day
 
 
 ===============================================================================
-13. SETTINGS
+12. SETTINGS
 ===============================================================================
 
 Tap the SETTINGS tab (gear icon, last tab). Everything is on this one page,
@@ -777,8 +756,7 @@ from top to bottom:
 
   RECORDS
   Entry Logs        Every door event: unlocks, denied attempts, alerts
-                    (section 12).
-  Complaints        Guest concerns from the complaints form (section 10).
+                    (section 11).
 
   TEAM
   Admin accounts    Everyone who shares this Mesa Verte account. Invite a new
@@ -796,7 +774,7 @@ from top to bottom:
 
   NOTIFICATIONS
   Push notifications
-                    On: this phone receives door, guest and complaint
+                    On: this phone receives door and guest
                     alerts even when the app is closed. Off: this phone stops
                     receiving them (other phones signed in to your account still
                     do).
@@ -824,7 +802,7 @@ from top to bottom:
 
 
 ===============================================================================
-14. WHAT YOUR GUESTS SEE
+13. WHAT YOUR GUESTS SEE
 ===============================================================================
 
 Share these links with guests (your administrator gets them from the setup log):
@@ -843,17 +821,11 @@ Share these links with guests (your administrator gets them from the setup log):
      and from / until times. If a door had no internet, the email shows a
      separate PIN for that door ("Your PIN for Front door is ...").
 
-  3. COMPLAINTS FORM
-     Which property, name, email, booking reference, room, category, urgency,
-     date, description. (No property chosen: the booking reference tells
-     SecurTap which property it is.)
-     -> Guest receives a reference number by email.
-
 Guests do not need to install anything.
 
 
 ===============================================================================
-15. OWNER SETUP (ONE TIME, FOR THE PERSON WHO RUNS THE SYSTEM)
+14. OWNER SETUP (ONE TIME, FOR THE PERSON WHO RUNS THE SYSTEM)
 ===============================================================================
 
 Detailed technical steps are in SETUP.md (server, forms) and BUILD.md (building
@@ -875,7 +847,7 @@ and publishing the app). Summary:
      cleanup.
   4. GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs.
      Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not
-     needed: the forms list the properties from the app by themselves.
+     needed: the form lists the properties from the app by itself.
      Optional: PROPERTY_NAME (default "Mesa Verte"), PIN_SEND_MINUTES_BEFORE.
      Run "setupForms" (copy the form links from the log), then "checkSetup"
      (all lines should say OK).
@@ -884,7 +856,7 @@ and publishing the app). Summary:
 
 
 ===============================================================================
-16. INTERNET CONNECTION (IMPORTANT)
+15. INTERNET CONNECTION (IMPORTANT)
 ===============================================================================
 
 SecurTap works online only. The app has no offline mode: all properties, locks,
@@ -950,7 +922,7 @@ a stable power supply.
 
 
 ===============================================================================
-17. APP UPDATES AND CONFIGURATION
+16. APP UPDATES AND CONFIGURATION
 ===============================================================================
 
 WHAT IS INSIDE THE APP
@@ -984,7 +956,7 @@ WILL IT WORK AFTER BUILDING THE SAME AS BEFORE?
 
 
 ===============================================================================
-18. TROUBLESHOOTING
+17. TROUBLESHOOTING
 ===============================================================================
 
 SIGN-UP / LOGIN
@@ -992,7 +964,7 @@ SIGN-UP / LOGIN
                                    (Owner: check Brevo is set up.)
   "Request failed" on first open   The free server was asleep. Wait 30-60
                                    seconds and try again.
-  "Network request failed"         No internet on the phone (section 16).
+  "Network request failed"         No internet on the phone (section 15).
   Red "No internet" bar            Turn on Wi-Fi or mobile data, then tap
                                    Retry on the bar.
   Server offline?                  SETTINGS > About Us > Server shows whether
@@ -1016,7 +988,7 @@ LOCKS
   Lock was reset / re-paired       It has a new Device ID: remove the old lock
                                    in SecurTap and add it again (section 7-F).
   Lock shows offline               Touch the keypad; check the lock's Wi-Fi /
-                                   gateway and batteries (section 16).
+                                   gateway and batteries (section 15).
   Router replaced, lock offline    Set the new router's Wi-Fi name and
                                    password exactly as before (2.4 GHz). If
                                    that is not possible, re-pair the lock
@@ -1080,11 +1052,11 @@ NOTIFICATIONS
 
 
 ===============================================================================
-19. PRIVACY AND DATA
+18. PRIVACY AND DATA
 ===============================================================================
 
   - SecurTap stores guest names, contact details and stay dates to manage
-    stays, in line with the Data Privacy Act of 2012 (RA 10173). Guests agree to this in the forms.
+    stays, in line with the Data Privacy Act of 2012 (RA 10173). Guests agree to this in the form.
   - Guest records are deleted automatically after the retention period
     (default 3 years after check-out or cancellation).
   - PINs are never shown in notifications or activity history.
@@ -1099,7 +1071,7 @@ NOTIFICATIONS
 
 
 ===============================================================================
-20. ADVANTAGES, LIMITATIONS AND COSTS
+19. ADVANTAGES, LIMITATIONS AND COSTS
 ===============================================================================
 
   ADVANTAGES
@@ -1119,7 +1091,7 @@ NOTIFICATIONS
 
   LIMITATIONS
   -----------
-  - Needs internet (see section 16). Without Wi-Fi, the lock's keypad and
+  - Needs internet (see section 15). Without Wi-Fi, the lock's keypad and
     fingerprint reader still work, but remote PINs and logs do not.
   - Near real-time, not instant: alerts can arrive about 1 minute late.
   - Android only. There is no iPhone version.
@@ -1174,7 +1146,7 @@ NOTIFICATIONS
 
 
 ===============================================================================
-21. QUICK REFERENCE
+20. QUICK REFERENCE
 ===============================================================================
 
   Add a property ............ PROPERTIES > Add Property > name, address, units > Save
@@ -1195,7 +1167,6 @@ NOTIFICATIONS
   Check in early ............ GUESTS > guest > Check In
   Check out / early ......... GUESTS > guest > Check Out / Check Out Early
   Cancel a booking .......... GUESTS > guest > Cancel Booking
-  View complaints ........... GUESTS > Complaints, or SETTINGS > Complaints
   View entry logs ........... SETTINGS > Entry Logs
   Clear activities .......... HOME > Recent Activities > Clear
   Change password ........... SETTINGS > Change password

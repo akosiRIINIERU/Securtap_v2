@@ -29,7 +29,7 @@ import { useRole } from '../lib/useRole';
 import { PageTitle } from '../components/PageTitle';
 import { AnimatedLockIcon, FadeInView, PulseDot } from '../components/Motion';
 import PinDigits from '../components/PinDigits';
-import { APP_NAME, DEFAULT_PIN_HOURS, LOCK_POLL_INTERVAL_MS } from '../constants';
+import { APP_NAME, DEFAULT_PIN_HOURS } from '../constants';
 
 const LOCK_COLUMNS = [
   'id',

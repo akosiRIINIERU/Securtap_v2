@@ -54,14 +54,14 @@ Add `{"debug": true}` as the JSON body once to see what Tuya returns for your lo
 Auth (`/api/auth/`): `signup/`, `verify/`, `resend/`, `recover/`, `login/`, `refresh/`, `logout/`, `user/` (GET, PATCH),
 `team/` (GET list admins + invitations, POST `{email}` invite, DELETE `{email}` cancel invite / `{userId}` remove admin).
 
-**One shared workspace (Mesa Verte).** Every active, verified admin sees every property, lock, guest, complaint,
+**One shared workspace (Mesa Verte).** Every active, verified admin sees every property, lock, guest,
 entry log and activity, and every admin is notified (`locks/workspace.py`). Only invited emails can sign up
 (`accounts/team.py`); the first account and emails in `ADMIN_EMAILS` need no invitation. Removing an admin
 deactivates the account, signs it out and deletes its push tokens. Per-admin rows stay private: notifications,
 settings and push tokens. Set the organization name with `ORGANIZATION_NAME` (default "Mesa Verte").
 
 **Roles.** `users.role` is `owner` or `staff` (`team/` PATCH `{userId, role}`, owners only; one owner always remains).
-Owner-only: managing admins, deleting properties / locks / guests / complaints (`Table.owner_ops`), entry-log
+Owner-only: managing admins, deleting properties / locks / guests (`Table.owner_ops`), entry-log
 deletion, and `admin_settings.guest_data_retention_months` (`Table.owner_columns`). Refusals are HTTP 403 with
 `"code": "owner_only"`.
 
@@ -69,10 +69,10 @@ deletion, and `admin_settings.guest_data_retention_months` (`Table.owner_columns
 `actor_id` / `actor_name`. Push notices sent during that request end with "(by name)". App unlocks also name the
 admin on the matching entry log ("by name" in `guest_name`).
 
-**Forms.** `GET /api/form/properties/` (header `X-Form-Secret`) returns the property names for the forms' dropdown.
-`/api/guest-registration/` and `/api/complaint/` take `propertyName` (the chosen name) or the older `propertyId`.
+**Forms.** `GET /api/form/properties/` (header `X-Form-Secret`) returns the property names for the form's dropdown.
+`/api/guest-registration/` takes `propertyName` (the chosen name) or the older `propertyId`.
 A registration with an unknown or missing property is refused (400, `{"code": "property_required"}`), so every
-booking is checked for clashes (first come, first served). A complaint without one is still saved. Older guests saved
+booking is checked for clashes (first come, first served). Older guests saved
 without a property are never auto-checked-in and get no PIN until an admin assigns one.
 
 **No double bookings** (`locks/bookings.py`). A guest save (form registration, or `/api/data/guests/` insert or

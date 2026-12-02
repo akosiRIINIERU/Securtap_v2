@@ -73,12 +73,6 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Receive guest complaints through a Google Form."
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
         "text": "Get alerts for unlocks, failed PIN attempts, tampering, low battery and more."
       },
       {
@@ -403,11 +397,11 @@ export const MANUAL = [
       },
       {
         "type": "heading",
-        "text": "F. ADMIN ACCOUNTS (ONE SHARED MESA VERDE ACCOUNT)"
+        "text": "F. ADMIN ACCOUNTS (ONE SHARED MESA VERTE ACCOUNT)"
       },
       {
         "type": "text",
-        "text": "Every admin account shares the same properties, locks, guests, complaints, entry logs and activities. What one admin adds or changes, every admin sees within a few seconds, and every admin gets the alerts. Each person still signs in with their own email and password."
+        "text": "Every admin account shares the same properties, locks, guests, entry logs and activities. What one admin adds or changes, every admin sees within a few seconds, and every admin gets the alerts. Each person still signs in with their own email and password."
       },
       {
         "type": "text",
@@ -416,12 +410,12 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "OWNER",
-        "desc": "Everything, including inviting / removing admins and changing roles, removing properties and locks, deleting guest records, complaints and entry logs, and the data retention period."
+        "desc": "Everything, including inviting / removing admins and changing roles, removing properties and locks, deleting guest records and entry logs, and the data retention period."
       },
       {
         "type": "row",
         "term": "STAFF",
-        "desc": "Day-to-day work: guests, check-in and check-out, PINs, complaints, adding and editing properties and locks. Buttons staff cannot use are hidden."
+        "desc": "Day-to-day work: guests, check-in and check-out, PINs, adding and editing properties and locks. Buttons staff cannot use are hidden."
       },
       {
         "type": "text",
@@ -524,7 +518,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "GUESTS",
-        "desc": "GUESTS page: current guests, past guests and complaints."
+        "desc": "GUESTS page: current guests and past guests."
       },
       {
         "type": "row",
@@ -534,11 +528,11 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "SETTINGS",
-        "desc": "SETTINGS page: your profile, Entry Logs, Complaints, Admin accounts, security, notifications, data retention, theme, About Us, this User Manual, and Log Out."
+        "desc": "SETTINGS page: your profile, Entry Logs, Admin accounts, security, notifications, data retention, theme, About Us, this User Manual, and Log Out."
       },
       {
         "type": "text",
-        "text": "Screens refresh by themselves every few seconds while open. You can also pull down on a list to refresh it. Pages opened from Settings (Entry Logs, Complaints, About Us, User Manual) have a back arrow at the top left."
+        "text": "Screens refresh by themselves every few seconds while open. You can also pull down on a list to refresh it. Pages opened from Settings (Entry Logs, About Us, User Manual) have a back arrow at the top left."
       }
     ]
   },
@@ -594,7 +588,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Every property has a Property ID (a long code). Tap the property to see it. The Google Forms do NOT need it any more: guests choose the property by its name (section 14), so give every property a clear name, for example \"Mesa Verte Unit 3\". A new or renamed property shows up in the forms within 5 minutes, without changing the script."
+        "text": "Every property has a Property ID (a long code). Tap the property to see it. The Google Forms do NOT need it any more: guests choose the property by its name (section 13), so give every property a clear name, for example \"Mesa Verte Unit 3\". A new or renamed property shows up in the form within 5 minutes, without changing the script."
       },
       {
         "type": "heading",
@@ -993,7 +987,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "5.",
         "level": 0,
-        "text": "Keep the router (and gateway) on a small UPS so brownouts do not take the locks offline (see section 16)."
+        "text": "Keep the router (and gateway) on a small UPS so brownouts do not take the locks offline (see section 15)."
       },
       {
         "type": "heading",
@@ -1278,12 +1272,6 @@ export const MANUAL = [
         "text": "Past Guests: checked out and cancelled."
       },
       {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "Complaints: guest complaints (see section 10)."
-      },
-      {
         "type": "text",
         "text": "Use the search box (name, booking reference, phone or email) and the sort buttons (Name A-Z, Check-in, Newest). Tap a guest to open their details. Guests registered through the Google Form show a \"GOOGLE FORM\" badge."
       },
@@ -1329,7 +1317,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Guests can also register themselves with the Google Form (section 14)."
+        "text": "Guests can also register themselves with the Google Form (section 13)."
       },
       {
         "type": "text",
@@ -1497,48 +1485,6 @@ export const MANUAL = [
   },
   {
     "number": 10,
-    "title": "COMPLAINTS",
-    "blocks": [
-      {
-        "type": "text",
-        "text": "Guests send complaints with the Complaints Google Form. You get a notification (\"Urgent complaint\" for high urgency)."
-      },
-      {
-        "type": "text",
-        "text": "Open: GUESTS > Complaints card, or SETTINGS > Records > Complaints. Filters: Open, Resolved, All. Tap a complaint to see the details, then:"
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "Call / Text / Email the guest,"
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "write admin notes,"
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "change the status (Open, In progress, Resolved),"
-      },
-      {
-        "type": "item",
-        "marker": "•",
-        "level": 0,
-        "text": "\"Delete complaint\"."
-      },
-      {
-        "type": "text",
-        "text": "\"Clear\" deletes all complaints in the current filter. Guests are never deleted by this."
-      }
-    ]
-  },
-  {
-    "number": 11,
     "title": "DASHBOARD, ACTIVITIES AND NOTIFICATIONS",
     "blocks": [
       {
@@ -1547,7 +1493,7 @@ export const MANUAL = [
       },
       {
         "type": "text",
-        "text": "Door unlocked, Wrong PIN alarm, Wrong fingerprint alarm, Wrong NFC / card alarm, Wrong face alarm, Tamper alert, Door left open, Low battery, Lock offline / online, PIN created / revoked / reset, New guest registration, Guest checked in / out, Booking cancelled, Complaint received, Lock offline before check-in, Offline PIN sent."
+        "text": "Door unlocked, Wrong PIN alarm, Wrong fingerprint alarm, Wrong NFC / card alarm, Wrong face alarm, Tamper alert, Door left open, Low battery, Lock offline / online, PIN created / revoked / reset, New guest registration, Guest checked in / out, Booking cancelled, Lock offline before check-in, Offline PIN sent."
       },
       {
         "type": "item",
@@ -1568,7 +1514,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 12,
+    "number": 11,
     "title": "ENTRY LOGS",
     "blocks": [
       {
@@ -1642,7 +1588,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 13,
+    "number": 12,
     "title": "SETTINGS",
     "blocks": [
       {
@@ -1661,12 +1607,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Entry Logs",
-        "desc": "Every door event: unlocks, denied attempts, alerts (section 12)."
-      },
-      {
-        "type": "row",
-        "term": "Complaints",
-        "desc": "Guest concerns from the complaints form (section 10)."
+        "desc": "Every door event: unlocks, denied attempts, alerts (section 11)."
       },
       {
         "type": "heading",
@@ -1703,7 +1644,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Push notifications",
-        "desc": "On: this phone receives door, guest and complaint alerts even when the app is closed. Off: this phone stops receiving them (other phones signed in to your account still do)."
+        "desc": "On: this phone receives door and guest alerts even when the app is closed. Off: this phone stops receiving them (other phones signed in to your account still do)."
       },
       {
         "type": "heading",
@@ -1746,7 +1687,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 14,
+    "number": 13,
     "title": "WHAT YOUR GUESTS SEE",
     "blocks": [
       {
@@ -1774,21 +1715,13 @@ export const MANUAL = [
         "text": "5 to 10 minutes before check-in: the PIN in large numbers, the door(s), and from / until times. If a door had no internet, the email shows a separate PIN for that door (\"Your PIN for Front door is ...\")."
       },
       {
-        "type": "heading",
-        "text": "3. COMPLAINTS FORM"
-      },
-      {
-        "type": "text",
-        "text": "Which property, name, email, booking reference, room, category, urgency, date, description. (No property chosen: the booking reference tells SecurTap which property it is.) -> Guest receives a reference number by email."
-      },
-      {
         "type": "text",
         "text": "Guests do not need to install anything."
       }
     ]
   },
   {
-    "number": 15,
+    "number": 14,
     "title": "OWNER SETUP (ONE TIME, FOR THE PERSON WHO RUNS THE SYSTEM)",
     "blocks": [
       {
@@ -1817,7 +1750,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "4.",
         "level": 0,
-        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not needed: the forms list the properties from the app by themselves. Optional: PROPERTY_NAME (default \"Mesa Verte\"), PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK)."
+        "text": "GOOGLE FORMS: script.google.com > new project > paste google-form/Code.gs. Script properties: API_URL, FORM_SECRET (from Render). PROPERTY_ID is not needed: the form lists the properties from the app by itself. Optional: PROPERTY_NAME (default \"Mesa Verte\"), PIN_SEND_MINUTES_BEFORE. Run \"setupForms\" (copy the form links from the log), then \"checkSetup\" (all lines should say OK)."
       },
       {
         "type": "item",
@@ -1828,7 +1761,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 16,
+    "number": 15,
     "title": "INTERNET CONNECTION (IMPORTANT)",
     "blocks": [
       {
@@ -1978,7 +1911,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 17,
+    "number": 16,
     "title": "APP UPDATES AND CONFIGURATION",
     "blocks": [
       {
@@ -2054,7 +1987,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 18,
+    "number": 17,
     "title": "TROUBLESHOOTING",
     "blocks": [
       {
@@ -2074,7 +2007,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "\"Network request failed\"",
-        "desc": "No internet on the phone (section 16)."
+        "desc": "No internet on the phone (section 15)."
       },
       {
         "type": "row",
@@ -2123,7 +2056,7 @@ export const MANUAL = [
       {
         "type": "row",
         "term": "Lock shows offline",
-        "desc": "Touch the keypad; check the lock's Wi-Fi / gateway and batteries (section 16)."
+        "desc": "Touch the keypad; check the lock's Wi-Fi / gateway and batteries (section 15)."
       },
       {
         "type": "row",
@@ -2245,14 +2178,14 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 19,
+    "number": 18,
     "title": "PRIVACY AND DATA",
     "blocks": [
       {
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "SecurTap stores guest names, contact details and stay dates to manage stays, in line with the Data Privacy Act of 2012 (RA 10173). Guests agree to this in the forms."
+        "text": "SecurTap stores guest names, contact details and stay dates to manage stays, in line with the Data Privacy Act of 2012 (RA 10173). Guests agree to this in the form."
       },
       {
         "type": "item",
@@ -2281,7 +2214,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 20,
+    "number": 19,
     "title": "ADVANTAGES, LIMITATIONS AND COSTS",
     "blocks": [
       {
@@ -2338,7 +2271,7 @@ export const MANUAL = [
         "type": "item",
         "marker": "•",
         "level": 0,
-        "text": "Needs internet (see section 16). Without Wi-Fi, the lock's keypad and fingerprint reader still work, but remote PINs and logs do not."
+        "text": "Needs internet (see section 15). Without Wi-Fi, the lock's keypad and fingerprint reader still work, but remote PINs and logs do not."
       },
       {
         "type": "item",
@@ -2498,7 +2431,7 @@ export const MANUAL = [
     ]
   },
   {
-    "number": 21,
+    "number": 20,
     "title": "QUICK REFERENCE",
     "blocks": [
       {
@@ -2580,11 +2513,6 @@ export const MANUAL = [
         "type": "row",
         "term": "Cancel a booking",
         "desc": "GUESTS > guest > Cancel Booking"
-      },
-      {
-        "type": "row",
-        "term": "View complaints",
-        "desc": "GUESTS > Complaints, or SETTINGS > Complaints"
       },
       {
         "type": "row",

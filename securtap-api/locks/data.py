@@ -22,7 +22,7 @@ from rest_framework.views import APIView
 
 from . import bookings
 from .errors import ApiError
-from .models import (ActivityLog, AdminPushToken, AdminSettings, AppNotification, Complaint, EntryLog, Guest,
+from .models import (ActivityLog, AdminPushToken, AdminSettings, AppNotification, EntryLog, Guest,
                      LockPasscode, Property, PropertyUnit, SmartLock)
 
 MAX_ROWS = 1000
@@ -147,11 +147,6 @@ def _check_booking_times(row, before):
                        {**bookings.conflict_details(other), "availability": bookings.availability_json(info)})
 
 
-def _check_complaint(user, row):
-    if row.status not in Complaint.STATUSES:
-        raise ApiError("Status must be open, in_progress or resolved.", 400)
-
-
 def _delete_guest_children(queryset, user=None):
     if user:
         for g in queryset:
@@ -243,14 +238,6 @@ TABLES = {
         on_delete=_delete_guest_children,
         owner_ops={"delete"},
         after_update=_guest_updated,
-    ),
-    "complaints": Table(
-        # Created only by the complaints form; admins update the status and notes.
-        Complaint, {"select", "update", "delete"},
-        scope=SHARED,
-        writable={"status", "admin_notes", "resolved_at"},
-        check=_check_complaint,
-        owner_ops={"delete"},
     ),
     "activity_logs": Table(
         ActivityLog, {"select"},

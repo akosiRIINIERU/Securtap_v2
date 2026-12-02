@@ -34,7 +34,6 @@ import { useRole } from '../lib/useRole';
 import { PageTitle } from '../components/PageTitle';
 import { FadeInView, PressableScale } from '../components/Motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ComplaintsList } from './ComplaintsScreen';
 
 // Months to keep a checked-out guest's record before it is deleted.
 // 36 months (3 years) is the default.
@@ -95,16 +94,6 @@ function formatDateTime(dateString) {
     hour: 'numeric',
     minute: '2-digit',
   });
-}
-
-function addMonths(date, months) {
-  const result = new Date(date);
-
-  result.setMonth(
-    result.getMonth() + months
-  );
-
-  return result;
 }
 
 function generateBookingReference() {
@@ -195,22 +184,6 @@ export default function GuestsScreen() {
   const [expandedId, setExpandedId] = useState(null);
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('name');
-  const [openComplaints, setOpenComplaints] = useState(0);
-
-  useEffect(() => {
-    const loadComplaintCount = async () => {
-      const { data, error } = await api.from('complaints').select('id, status');
-      if (!error) {
-        setOpenComplaints((data || []).filter((c) => c.status !== 'resolved').length);
-      }
-    };
-    loadComplaintCount();
-    const channel = api
-      .channel('guests-complaint-count')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'complaints' }, loadComplaintCount)
-      .subscribe();
-    return () => api.removeChannel(channel);
-  }, []);
 
   const [
     drawerVisible,
@@ -2443,38 +2416,8 @@ export default function GuestsScreen() {
           </View>
         </Pressable>
 
-        <Pressable
-          style={[styles.statCard, selectedSection === 'complaints' && styles.statCardActive]}
-          onPress={() => switchSection('complaints')}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: selectedSection === 'complaints' }}
-        >
-          <View>
-            <Ionicons
-              name="chatbox-ellipses-outline"
-              size={22}
-              color={openComplaints > 0 ? '#c62828' : colors.primary}
-            />
-            {openComplaints > 0 ? <View style={styles.tabDot} /> : null}
-          </View>
-
-          <View>
-            <Text style={[styles.statValue, openComplaints > 0 && { color: '#c62828' }]}>
-              {openComplaints}
-            </Text>
-
-            <Text style={styles.statLabel}>
-              Open Complaints
-            </Text>
-          </View>
-        </Pressable>
-
       </View>
 
-      {selectedSection === 'complaints' ? (
-        <ComplaintsList horizontalPadding={20} />
-      ) : (
-        <>
       <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color={colors.secondaryText} />
         <TextInput
@@ -2562,8 +2505,6 @@ export default function GuestsScreen() {
           onRefresh={loadGuests}
           keyboardShouldPersistTaps="handled"
         />
-      )}
-        </>
       )}
 
       {renderRegisterModal()}
@@ -3035,15 +2976,6 @@ function createStyles(
       gap: 6,
     },
 
-    tabDot: {
-      position: 'absolute',
-      top: -2,
-      right: -4,
-      width: 9,
-      height: 9,
-      borderRadius: 5,
-      backgroundColor: '#c62828',
-    },
 
     statValue: {
       fontSize: 19,
