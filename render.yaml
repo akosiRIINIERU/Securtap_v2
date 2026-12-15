@@ -21,7 +21,7 @@ services:
     rootDir: securtap-api
     region: singapore
     # Paid plan (about $7/month): always on, no 15-minute sleep.
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements.txt
     # Migrations run at start-up because free instances cannot use preDeployCommand.
     startCommand: python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
@@ -35,7 +35,7 @@ services:
         value: "false"
       - key: DATABASE_URL
         fromDatabase:
-          name: securtap-db
+          name: securtap-db2
           property: connectionString
       - key: APP_NAME
         value: SecurTap
