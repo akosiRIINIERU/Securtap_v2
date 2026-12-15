@@ -5,13 +5,13 @@
 # Every env var can also be edited later in the dashboard.
 
 databases:
-  - name: securtap-db
-    databaseName: securtap
-    user: securtap
+  - name: securtap-db2
+    databaseName: securtap_db
+    user: securtap_db_user
     region: singapore
     # Paid plan (about $6/month): does not expire and includes backups.
     # (The free plan is deleted 30 days after creation, so never use it for real guest data.)
-    plan: basic-256mb
+    plan: free
     ipAllowList: []   # only reachable from your Render services
 
 services:
