@@ -199,6 +199,9 @@ BATTERY_LOW_PERCENT = env_int("BATTERY_LOW_PERCENT", 20)            # notify at 
 BATTERY_CRITICAL_PERCENT = env_int("BATTERY_CRITICAL_PERCENT", 10)  # urgent at or below
 BATTERY_RESET_PERCENT = env_int("BATTERY_RESET_PERCENT", 30)        # re-arm alert above this
 BATTERY_COOLDOWN_LOW_HOURS = env_int("BATTERY_COOLDOWN_LOW_HOURS", 24)
+# Failed unlock attempts are only notified once this many happen in a row (the lock then
+# goes into its cooldown); a successful unlock resets the count. Every attempt is still logged.
+FAILED_ATTEMPT_ALERT_THRESHOLD = env_int("FAILED_ATTEMPT_ALERT_THRESHOLD", 5)
 BATTERY_COOLDOWN_CRITICAL_HOURS = env_int("BATTERY_COOLDOWN_CRITICAL_HOURS", 6)
 # Some locks report low/middle/high instead of a percentage
 BATTERY_LEVEL_LOW = env_int("BATTERY_LEVEL_LOW", 15)

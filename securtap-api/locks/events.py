@@ -116,6 +116,17 @@ def _alarm_kind(code, value, extra=""):
     return "lock_alert", "Lock alert", f"Lock alert: {code}" + (f" ({value})" if value is not None else "")
 
 
+def _failed_streak(lock, until_ms):
+    """Failed attempts on this lock since its last successful unlock, up to the given time."""
+    until = datetime.fromtimestamp(until_ms / 1000, tz=timezone.utc)
+    last_ok = (EntryLog.objects.filter(lock_device_id=lock.id, result="success", event_time__lte=until)
+               .order_by("-event_time").values_list("event_time", flat=True).first())
+    failed = EntryLog.objects.filter(lock_device_id=lock.id, result="failed", event_time__lte=until)
+    if last_ok:
+        failed = failed.filter(event_time__gt=last_ok)
+    return failed.count()
+
+
 def _activity(lock, admin_id, kind, title, text, method=None, status=None, when=None):
     """Write a Recent Activities row; never let a logging failure stop the sync."""
     try:
@@ -463,6 +474,7 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True, check_door_ev
     seen = set(EntryLog.objects.filter(
         lock_device_id=lock.id, tuya_record_id__in=[ev["record_id"] for ev in events]
     ).values_list("tuya_record_id", flat=True)) if events else set()
+    events.sort(key=lambda e: e["time_ms"])  # oldest first, so the failed-attempt streak counts in order
     for ev in events:
         if ev["record_id"] in seen:
             continue
@@ -488,7 +500,20 @@ def _sync_lock(lock, recipients, token, debug, device_checks=True, check_door_ev
         if not inserted:
             continue
 
-        notices += [Notice(a, ev["title"], ev["body"], ev["notif"], r["id"]) for r in inserted for a in recipients]
+        if ev["kind"] == "failed_attempt":
+            # A single mistyped PIN / fingerprint / card is not worth a notification. Notify when
+            # the 5th failed attempt in a row happens (the lock's cooldown), and again every 5 after.
+            streak = _failed_streak(lock, ev["time_ms"])
+            threshold = max(1, settings.FAILED_ATTEMPT_ALERT_THRESHOLD)
+            if streak % threshold == 0:
+                notices += [
+                    Notice(a, "Door locked after failed attempts",
+                           f"{name}: {streak} failed unlock attempts in a row. The lock is in its cooldown.",
+                           ev["notif"], r["id"])
+                    for r in inserted for a in recipients
+                ]
+        else:
+            notices += [Notice(a, ev["title"], ev["body"], ev["notif"], r["id"]) for r in inserted for a in recipients]
 
         _activity(
             lock, recipients[0], ev["kind"], ev["title"], ev["body"], method=ev["method"], status=ev["result"],
