@@ -34,7 +34,8 @@
     "web": "expo start --web",
     "manual": "node scripts/build-manual.js",
     "build:apk": "eas build -p android --profile preview",
-    "build:apk:release": "eas build -p android --profile production"
+    "build:apk:release": "eas build -p android --profile production",
+    "manual:pdf": "node scripts/build-manual-pdf.js"
   },
   "private": true,
   "devDependencies": {

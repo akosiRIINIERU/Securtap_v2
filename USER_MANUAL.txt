@@ -305,25 +305,34 @@ Parts A, C and D are done for every new lock.
 
 A. PAIR THE LOCK IN THE SMART LIFE APP
 --------------------------------------
-  1. Install the batteries in the lock. Set the lock's admin / master code as
-     explained in the lock's own manual (keep it private).
-  2. On your Android phone, install "Smart Life - Smart Living" from the Play
+  1. Install the batteries in the lock.
+  2. NEW LOCK ONLY: create the lock's admin on its keypad first.
+       a. Touch the keypad to wake it. Press * then #.
+       b. Enter the factory admin code 123456, then press #.
+          The admin menu opens.
+       c. Press 1 (admin settings), then 1 again (add admin).
+       d. Enter a new PIN, OR put your finger on the reader, OR tap an NFC
+          card on the keypad. This becomes the lock's admin. Keep it private.
+       e. When it is saved, press * twice to go back to the main menu.
+     Once an admin exists, open the menu with * then # and the admin's PIN,
+     finger or card (123456 no longer works).
+  3. On your Android phone, install "Smart Life - Smart Living" from the Play
      Store (or "Tuya Smart"; use the same one for all locks).
-  3. Open it and create an account (email or phone). Choose your real country
+  4. Open it and create an account (email or phone). Choose your real country
      (Philippines). Remember this account: SecurTap is linked to it in part B.
-  4. Turn on the phone's Bluetooth, Wi-Fi and Location.
+  5. Turn on the phone's Bluetooth, Wi-Fi and Location.
      Connect the phone to a 2.4 GHz Wi-Fi network (most smart locks do not
      support 5 GHz).
-  5. In Smart Life, tap "+" (top right) > "Add Device".
-     The app usually finds the lock automatically. If not, choose
-     "Security & Video Surveillance" (or "Security Sensors") > "Lock (Wi-Fi)" /
-     "Lock (BLE)" depending on your model.
-  6. Wake the lock (touch the keypad) and put it in pairing mode as described in
-     its manual (often: enter the admin code, then the pairing menu, or hold the
-     setup button until it beeps).
-  7. Enter the Wi-Fi name and password when asked. Wait until the app shows
-     "Added successfully". Give the lock a clear name (e.g. "Front door").
-  8. Test it: the lock should appear in Smart Life and show its battery.
+  6. Put the lock in pairing mode: in the lock's admin menu press 3
+     (network configuration).
+  7. In Smart Life, tap "Add Device" (or "+" at the top right > "Add Device").
+     The app usually finds the lock automatically. If not, tap the lock type
+     under "Add Manually" (for example "Smart lock MINI", or
+     "Security & Video Surveillance" > "Lock (Wi-Fi)" on other models).
+  8. Enter the Wi-Fi name and password when asked (2.4 GHz) and tap Confirm.
+     Wait until the app shows "Device Added Successfully". Give the lock a
+     clear name (e.g. "Front door") and tap Done.
+  9. Test it: the lock should appear in Smart Life and show its battery.
 
   Bluetooth-only locks need a Tuya gateway (hub) to be reachable from the
   internet. Add the gateway in Smart Life first, then add the lock through it.

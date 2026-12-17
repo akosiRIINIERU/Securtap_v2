@@ -681,47 +681,87 @@ export const MANUAL = [
         "type": "item",
         "marker": "1.",
         "level": 0,
-        "text": "Install the batteries in the lock. Set the lock's admin / master code as explained in the lock's own manual (keep it private)."
+        "text": "Install the batteries in the lock."
       },
       {
         "type": "item",
         "marker": "2.",
         "level": 0,
-        "text": "On your Android phone, install \"Smart Life - Smart Living\" from the Play Store (or \"Tuya Smart\"; use the same one for all locks)."
+        "text": "NEW LOCK ONLY: create the lock's admin on its keypad first."
+      },
+      {
+        "type": "item",
+        "marker": "a.",
+        "level": 1,
+        "text": "Touch the keypad to wake it. Press * then #."
+      },
+      {
+        "type": "item",
+        "marker": "b.",
+        "level": 1,
+        "text": "Enter the factory admin code 123456, then press #. The admin menu opens."
+      },
+      {
+        "type": "item",
+        "marker": "c.",
+        "level": 1,
+        "text": "Press 1 (admin settings), then 1 again (add admin)."
+      },
+      {
+        "type": "item",
+        "marker": "d.",
+        "level": 1,
+        "text": "Enter a new PIN, OR put your finger on the reader, OR tap an NFC card on the keypad. This becomes the lock's admin. Keep it private."
+      },
+      {
+        "type": "item",
+        "marker": "e.",
+        "level": 1,
+        "text": "When it is saved, press * twice to go back to the main menu."
+      },
+      {
+        "type": "text",
+        "text": "Once an admin exists, open the menu with * then # and the admin's PIN, finger or card (123456 no longer works)."
       },
       {
         "type": "item",
         "marker": "3.",
         "level": 0,
-        "text": "Open it and create an account (email or phone). Choose your real country (Philippines). Remember this account: SecurTap is linked to it in part B."
+        "text": "On your Android phone, install \"Smart Life - Smart Living\" from the Play Store (or \"Tuya Smart\"; use the same one for all locks)."
       },
       {
         "type": "item",
         "marker": "4.",
         "level": 0,
-        "text": "Turn on the phone's Bluetooth, Wi-Fi and Location. Connect the phone to a 2.4 GHz Wi-Fi network (most smart locks do not support 5 GHz)."
+        "text": "Open it and create an account (email or phone). Choose your real country (Philippines). Remember this account: SecurTap is linked to it in part B."
       },
       {
         "type": "item",
         "marker": "5.",
         "level": 0,
-        "text": "In Smart Life, tap \"+\" (top right) > \"Add Device\". The app usually finds the lock automatically. If not, choose \"Security & Video Surveillance\" (or \"Security Sensors\") > \"Lock (Wi-Fi)\" / \"Lock (BLE)\" depending on your model."
+        "text": "Turn on the phone's Bluetooth, Wi-Fi and Location. Connect the phone to a 2.4 GHz Wi-Fi network (most smart locks do not support 5 GHz)."
       },
       {
         "type": "item",
         "marker": "6.",
         "level": 0,
-        "text": "Wake the lock (touch the keypad) and put it in pairing mode as described in its manual (often: enter the admin code, then the pairing menu, or hold the setup button until it beeps)."
+        "text": "Put the lock in pairing mode: in the lock's admin menu press 3 (network configuration)."
       },
       {
         "type": "item",
         "marker": "7.",
         "level": 0,
-        "text": "Enter the Wi-Fi name and password when asked. Wait until the app shows \"Added successfully\". Give the lock a clear name (e.g. \"Front door\")."
+        "text": "In Smart Life, tap \"Add Device\" (or \"+\" at the top right > \"Add Device\"). The app usually finds the lock automatically. If not, tap the lock type under \"Add Manually\" (for example \"Smart lock MINI\", or \"Security & Video Surveillance\" > \"Lock (Wi-Fi)\" on other models)."
       },
       {
         "type": "item",
         "marker": "8.",
+        "level": 0,
+        "text": "Enter the Wi-Fi name and password when asked (2.4 GHz) and tap Confirm. Wait until the app shows \"Device Added Successfully\". Give the lock a clear name (e.g. \"Front door\") and tap Done."
+      },
+      {
+        "type": "item",
+        "marker": "9.",
         "level": 0,
         "text": "Test it: the lock should appear in Smart Life and show its battery."
       },
